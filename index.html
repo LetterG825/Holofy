@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="description" content="闪卡工坊 Holofy — 纯前端实时 3D 全息分层卡与双图光栅收藏卡制作工坊，支持多画幅智能抠图、光学微调与 USDZ / GLB / HTML / PNG / 视频本地导出。" />
+    <meta name="description" content="闪卡工坊 Holofy — 纯前端实时 3D 全息分层卡与双图光栅收藏卡制作工坊，支持多画幅智能抠图、光学微调与离线 HTML / 视频 / PNG 本地导出。" />
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23ff7eb3'/%3E%3Cstop offset='50%25' stop-color='%23ffd86f'/%3E%3Cstop offset='100%25' stop-color='%236ce5ff'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='10' y='4' width='44' height='56' rx='8' fill='%23121622' stroke='url(%23g)' stroke-width='4'/%3E%3Cpolygon points='32,16 36,28 48,32 36,36 32,48 28,36 16,32 28,28' fill='url(%23g)'/%3E%3C/svg%3E" />
     <title>闪卡工坊 Holofy v1.4.0 · by @Letter_G</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -58,29 +58,15 @@
             <div class="export-menu-title">导出文件</div>
             <button class="export-item" id="btn-export-html" role="menuitem">
               <span class="exp-badge accent">HTML</span>
-              <span class="exp-text"><strong>独立交互网页（HTML）</strong><small>100% 所见即所得 · 完整全息/光栅着色器与陀螺仪</small></span>
+              <span class="exp-text"><strong>独立交互网页（HTML）</strong><small>离线单文件，含完整全息/光栅着色器与深浅切换</small></span>
             </button>
             <button class="export-item" id="btn-record" role="menuitem">
-              <span class="exp-badge accent">MP4</span>
-              <span class="exp-text"><strong>旋转展示视频（MP4 / WebM）</strong><small>100% 所见即所得 · 2 圈 360° 录屏，适合社交分享</small></span>
+              <span class="exp-badge">MP4</span>
+              <span class="exp-text"><strong>旋转展示视频（MP4 / WebM）</strong><small>2 圈 360° 自动旋转展示录屏（约 8 秒）</small></span>
             </button>
-            <div class="export-sep"></div>
-            <button class="export-item" id="btn-export-usdz" role="menuitem">
-              <span class="exp-badge">USDZ</span>
-              <span class="exp-text"><strong>Apple 3D 资产（USDZ）</strong><small>iPhone / Mac 立体分层 PBR 模型与 AR 预览</small></span>
-            </button>
-            <button class="export-item" id="btn-export-glb" role="menuitem">
-              <span class="exp-badge">GLB</span>
-              <span class="exp-text"><strong>标准 3D 模型（GLB）</strong><small>标准 3D 立体分层模型（Blender / Windows / 网页）</small></span>
-            </button>
-            <div class="export-sep"></div>
             <button class="export-item" id="btn-save-png" role="menuitem">
               <span class="exp-badge">PNG</span>
               <span class="exp-text"><strong>透明卡面（PNG）</strong><small>按当前朝向导出透明圆角 PNG（正/背面）</small></span>
-            </button>
-            <button class="export-item" id="btn-export-json" role="menuitem">
-              <span class="exp-badge">JSON</span>
-              <span class="exp-text"><strong>配置文件（JSON）</strong><small>导出完整 card-config.json 参数文件</small></span>
             </button>
           </div>
 
@@ -102,7 +88,7 @@
           </footer>
         </div>
 
-        <p class="stage-hint">拖拽 360° 旋转 · 滚轮缩放 50%–200% · R 重置 · 空格 自动旋转</p>
+        <p class="stage-hint">左键 360° 旋转 · 右键上下左右平移 · 滚轮缩放 50%–200% · R 重置 · 空格 自动旋转</p>
       </main>
 
       <div class="panel-backdrop" id="panel-backdrop" aria-hidden="true"></div>
@@ -225,19 +211,19 @@
               </div>
               <div class="slider-item">
                 <div class="slider-head"><label for="sl-brightness">亮度</label><output id="val-brightness">100%</output></div>
-                <input type="range" id="sl-brightness" min="0.55" max="1.35" step="0.02" value="1.00" />
+                <input type="range" id="sl-brightness" min="0" max="2.0" step="0.02" value="1.00" />
               </div>
               <div class="slider-item" id="bg-brightness-row">
                 <div class="slider-head"><label for="sl-bg-brightness">背景亮度</label><output id="val-bg-brightness">100%</output></div>
-                <input type="range" id="sl-bg-brightness" min="0.35" max="1.30" step="0.02" value="1.00" />
+                <input type="range" id="sl-bg-brightness" min="0" max="2.0" step="0.02" value="1.00" />
               </div>
               <div class="slider-item">
                 <div class="slider-head"><label for="sl-contrast">对比度</label><output id="val-contrast">100%</output></div>
-                <input type="range" id="sl-contrast" min="0.70" max="1.45" step="0.02" value="1.00" />
+                <input type="range" id="sl-contrast" min="0" max="2.0" step="0.02" value="1.00" />
               </div>
               <div class="slider-item">
                 <div class="slider-head"><label for="sl-saturation">饱和度</label><output id="val-saturation">100%</output></div>
-                <input type="range" id="sl-saturation" min="0.40" max="1.50" step="0.02" value="1.00" />
+                <input type="range" id="sl-saturation" min="0" max="2.0" step="0.02" value="1.00" />
               </div>
             </div>
           </section>
@@ -643,7 +629,7 @@
       <div class="swatch-row" id="swatch-row"></div>
     </div>
 
-    <div class="toast hidden" id="toast"></div>
+    <div class="toast hidden" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

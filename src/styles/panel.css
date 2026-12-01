@@ -190,17 +190,17 @@
   overflow: hidden;
   flex-shrink: 0;
   border: 1px solid var(--border-strong);
-  background: #101420;
+  background: #141414;
 }
 
 .upload-thumb.checker {
-  background-image: linear-gradient(45deg, #252b3b 25%, transparent 25%),
-    linear-gradient(-45deg, #252b3b 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, #252b3b 75%),
-    linear-gradient(-45deg, transparent 75%, #252b3b 75%);
+  background-image: linear-gradient(45deg, #2b2b2b 25%, transparent 25%),
+    linear-gradient(-45deg, #2b2b2b 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #2b2b2b 75%),
+    linear-gradient(-45deg, transparent 75%, #2b2b2b 75%);
   background-size: 10px 10px;
   background-position: 0 0, 0 5px, 5px -5px, -5px 0;
-  background-color: #161b29;
+  background-color: #1c1c1c;
 }
 
 .upload-thumb img {

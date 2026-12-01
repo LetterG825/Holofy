@@ -1,15 +1,15 @@
-/* ==================== DESIGN TOKENS & TYPOGRAPHY SCALE ==================== */
+/* ==================== PURE NEUTRAL MONOCHROME DESIGN TOKENS ==================== */
 :root {
-  --bg-stage: #f4f5f8;
+  --bg-stage: #f2f2f2;
   --bg-panel: #ffffff;
-  --bg-subtle: #f1f3f7;
-  --bg-card: #f8f9fc;
-  --border: #e4e7f0;
-  --border-strong: #c8cfde;
-  --text-main: #111622;
-  --text-secondary: #334155;
-  --text-muted: #525e72;
-  --accent: #181c28;
+  --bg-subtle: #efefef;
+  --bg-card: #f7f7f7;
+  --border: #e4e4e4;
+  --border-strong: #cccccc;
+  --text-main: #141414;
+  --text-secondary: #3a3a3a;
+  --text-muted: #666666;
+  --accent: #181818;
   --accent-text: #ffffff;
   --brand-gold: #c99738;
   --focus-ring: color-mix(in srgb, var(--brand-gold) 45%, transparent);
@@ -24,22 +24,22 @@
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 16px;
-  --shadow-float: 0 8px 24px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.05);
+  --shadow-float: 0 8px 24px rgba(0, 0, 0, 0.08), 0 1px 2px rgba(0, 0, 0, 0.05);
 }
 
 body[data-theme='dark'] {
-  --bg-stage: #0b0e16;
-  --bg-panel: #111520;
-  --bg-subtle: #1c2334;
-  --bg-card: #181e2e;
-  --border: #252f45;
-  --border-strong: #394663;
-  --text-main: #f3f6fc;
-  --text-secondary: #d2dae8;
-  --text-muted: #9da8be;
+  --bg-stage: #121212;
+  --bg-panel: #181818;
+  --bg-subtle: #2a2a2a;
+  --bg-card: #212121;
+  --border: #2e2e2e;
+  --border-strong: #424242;
+  --text-main: #f5f5f5;
+  --text-secondary: #d4d4d4;
+  --text-muted: #9e9e9e;
   --accent: #f5d487;
-  --accent-text: #111520;
-  --shadow-float: 0 12px 32px rgba(0, 0, 0, 0.45), 0 1px 3px rgba(0, 0, 0, 0.32);
+  --accent-text: #121212;
+  --shadow-float: 0 12px 32px rgba(0, 0, 0, 0.52), 0 1px 3px rgba(0, 0, 0, 0.36);
 }
 
 * {

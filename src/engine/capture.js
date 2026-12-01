@@ -91,7 +91,7 @@ export function captureFrontalPNG(engine, filename = 'holofy-card.png') {
 
     engine.renderer.setPixelRatio(prevPixelRatio);
     engine.renderer.setSize(prevSize.x, prevSize.y, false);
-    engine.renderer.setClearColor(engine.theme === 'dark' ? 0x0b0e16 : 0xf4f5f8, 1);
+    engine.renderer.setClearColor(engine.theme === 'dark' ? 0x121212 : 0xf2f2f2, 1);
     engine.meshes.core.visible = prevCoreVis;
     engine.root.rotation.copy(prevRot);
     engine.root.position.copy(prevPos);
@@ -121,6 +121,8 @@ export function recordCardShowcaseVideo(engine, baseName = 'holofy-card') {
   const prevAuto = engine.auto;
   const prevX = engine.targetX;
   const prevY = engine.targetY;
+  const prevPanX = engine.targetPanX || 0;
+  const prevPanY = engine.targetPanY || 0;
 
   const stream = engine.renderer.domElement.captureStream(60);
   const stopStream = () => stream.getTracks().forEach((t) => t.stop());
@@ -129,6 +131,8 @@ export function recordCardShowcaseVideo(engine, baseName = 'holofy-card') {
     engine.auto = prevAuto;
     engine.targetX = prevX;
     engine.targetY = prevY;
+    engine.targetPanX = prevPanX;
+    engine.targetPanY = prevPanY;
     engine._emitState();
     stopStream();
   };
@@ -160,6 +164,10 @@ export function recordCardShowcaseVideo(engine, baseName = 'holofy-card') {
   engine.targetY = 0;
   engine.rotationX = 0.04;
   engine.targetX = 0.04;
+  engine.panX = 0;
+  engine.panY = 0;
+  engine.targetPanX = 0;
+  engine.targetPanY = 0;
   engine._recordAnim = { startTime: performance.now(), durationMs, turns: 2 };
   engine._emitState();
 

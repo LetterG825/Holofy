@@ -3,7 +3,6 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 import { createCardMeshGroup } from './geometry.js';
 import { captureFrontalPNG, recordCardShowcaseVideo } from './capture.js';
@@ -48,9 +47,13 @@ export class HoloCardStudioEngine {
     this.dragging = false;
     this.targetX = 0.04;
     this.targetY = -0.18;
+    this.targetPanX = 0;
+    this.targetPanY = 0;
     this.targetZoom = 1.0;
     this.rotationX = this.targetX;
     this.rotationY = this.targetY;
+    this.panX = 0;
+    this.panY = 0;
     this.lastPointer = { x: 0, y: 0 };
     this.lastTime = 0;
     this.elapsed = 0;
@@ -60,29 +63,16 @@ export class HoloCardStudioEngine {
       alpha: true,
       preserveDrawingBuffer: true
     });
-    this.renderer.setClearColor(0xf4f5f8, 1);
+    this.renderer.setClearColor(0xf2f2f2, 1);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.NeutralToneMapping;
     this.renderer.toneMappingExposure = 1.0;
+    this.renderer.domElement.setAttribute('role', 'img');
+    this.renderer.domElement.setAttribute('aria-label', '3D 卡片交互预览画布，左键旋转，右键平移，滚轮缩放');
     this.stageEl.appendChild(this.renderer.domElement);
 
     this.scene = new THREE.Scene();
-
-    const pmrem = new THREE.PMREMGenerator(this.renderer);
-    const roomEnv = new RoomEnvironment();
-    this.envRT = pmrem.fromScene(roomEnv, 0.04);
-    this.scene.environment = this.envRT.texture;
-    roomEnv.dispose();
-    pmrem.dispose();
-
-    const keyLight = new THREE.DirectionalLight(0xfff6e5, 2.2);
-    keyLight.position.set(6, 9, 12);
-    this.scene.add(keyLight);
-
-    const rimLight = new THREE.DirectionalLight(0x9bd0ff, 1.4);
-    rimLight.position.set(-8, -5, 8);
-    this.scene.add(rimLight);
 
     this.camera = new THREE.PerspectiveCamera(26, 1, 0.1, 100);
     this.camera.position.set(0, 0, 21.5);
@@ -269,7 +259,29 @@ export class HoloCardStudioEngine {
     this.resizeObserver.observe(this.stageEl);
     this.resize();
 
-    this.renderer.setAnimationLoop((now) => this._animate(now));
+    // Reactive prefers-reduced-motion support (ui-ux-pro-max Three.js rule #49)
+    this._reducedMotion = false;
+    if (typeof window.matchMedia === 'function') {
+      const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+      this._reducedMotion = mq.matches;
+      mq.addEventListener?.('change', (e) => {
+        this._reducedMotion = e.matches;
+        if (this._reducedMotion && this.auto) this.setAuto(false);
+      });
+    }
+
+    // Pause WebGL render loop when browser tab is hidden (ui-ux-pro-max Three.js rule #34)
+    this._loopFn = (now) => this._animate(now);
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        this.renderer.setAnimationLoop(null);
+      } else {
+        this.lastTime = performance.now();
+        this.renderer.setAnimationLoop(this._loopFn);
+      }
+    });
+
+    this.renderer.setAnimationLoop(this._loopFn);
   }
 
   setCardDimensions(layout) {
@@ -401,7 +413,7 @@ export class HoloCardStudioEngine {
 
   setTheme(theme) {
     this.theme = theme === 'dark' ? 'dark' : 'light';
-    this.renderer.setClearColor(this.theme === 'dark' ? 0x0b0e16 : 0xf4f5f8, 1);
+    this.renderer.setClearColor(this.theme === 'dark' ? 0x121212 : 0xf2f2f2, 1);
   }
 
   updateTexture(slot, canvasOrImage) {
@@ -471,6 +483,8 @@ export class HoloCardStudioEngine {
   resetView() {
     this.auto = false;
     this.targetZoom = 1.0;
+    this.targetPanX = 0;
+    this.targetPanY = 0;
     this.targetX = this.mode === 'lenticular' ? 0 : 0.04;
     this.targetY = this.mode === 'lenticular' ? 0 : -0.18;
     this._updateCameraFov();
@@ -546,10 +560,13 @@ export class HoloCardStudioEngine {
       const ease = 1 - Math.exp(-dt * 8.5);
       this.rotationX += (this.targetX - this.rotationX) * ease;
       this.rotationY += (this.targetY - this.rotationY) * ease;
+      this.panX += (this.targetPanX - this.panX) * ease;
+      this.panY += (this.targetPanY - this.panY) * ease;
     }
 
     this.root.rotation.set(this.rotationX, this.rotationY, 0);
-    this.root.position.y = 0.28 + Math.sin(this.elapsed * 1.4) * 0.04;
+    const bobOffset = this._reducedMotion ? 0 : Math.sin(this.elapsed * 1.4) * 0.04;
+    this.root.position.set(this.panX, 0.28 + this.panY + bobOffset, 0);
     this.root.updateMatrixWorld(true);
 
     this.rootInverse.copy(this.root.matrixWorld).invert();

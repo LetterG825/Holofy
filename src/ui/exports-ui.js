@@ -1,14 +1,20 @@
 /**
- * Export Dropdown (USDZ, GLB, HTML, PNG, MP4/WebM, JSON) & Meta-Prompt UI Bindings.
+ * Export Dropdown (Offline HTML, MP4/WebM Showcase Video, PNG) & Meta-Prompt UI Bindings.
  */
-import { exportCardGLB, exportCardUSDZ, exportStandaloneHTML, sanitizeFilename } from '../export/exporters.js';
+import { exportStandaloneHTML, sanitizeFilename } from '../export/exporters.js';
 import { buildMetaPrompt } from '../config/prompts.js';
 
 export function bindExportsAndPromptsUI({ $, state, engine, getCustomPaletteStops, showToast }) {
   const exportMenu = $('export-menu');
   const exportBtn = $('btn-export-toggle');
-  let isExporting3D = false;
+  let isExportingHtml = false;
   let isRecording = false;
+
+  const setBtnLabel = (btn, text) => {
+    const label = btn?.querySelector?.('.btn-label');
+    if (label) label.textContent = text;
+    else if (btn) btn.textContent = text;
+  };
 
   function closeExportMenu() {
     exportMenu.classList.add('hidden');
@@ -30,121 +36,70 @@ export function bindExportsAndPromptsUI({ $, state, engine, getCustomPaletteStop
     if (!exportMenu.contains(e.target) && e.target !== exportBtn) closeExportMenu();
   });
 
-  $('btn-export-usdz').addEventListener('click', async () => {
+  $('btn-export-html').addEventListener('click', async () => {
     closeExportMenu();
-    if (isExporting3D) {
-      showToast('正在生成 3D 文件，请稍候...');
-      return;
-    }
-    isExporting3D = true;
-    showToast('正在生成 USDZ 文件...');
+    if (isExportingHtml) return;
+    isExportingHtml = true;
+    showToast('正在打包离线 HTML 文件...');
     try {
-      await exportCardUSDZ({
+      await exportStandaloneHTML({
         mode: state.mode,
         meta: state.meta,
         canvases: state.canvases,
         layout: state.layout,
         metallicColor: engine.getMetallicHex(),
-        finishStyle: state.meta.edgeMode === 0 && state.meta.edgeColor1 === '#1B202C' ? 'obsidian' : 'gold',
         thicknessScale: engine.thicknessScale,
-        backColorHex: state.meta.backColor,
-        breakout: engine.holoUniforms.uBreakout.value > 0.5,
-        depth: engine.holoUniforms.uDepth.value
+        theme: engine.theme,
+        holoParams: {
+          uFoil: engine.holoUniforms.uFoil.value,
+          uScale: engine.holoUniforms.uScale.value,
+          uDepth: engine.holoUniforms.uDepth.value,
+          uBgDepth: engine.holoUniforms.uBgDepth.value,
+          uSparkle: engine.holoUniforms.uSparkle.value,
+          uLineGlow: engine.holoUniforms.uLineGlow.value,
+          uGloss: engine.holoUniforms.uGloss.value,
+          uGlare: engine.holoUniforms.uGlare.value,
+          uGlareStyle: engine.holoUniforms.uGlareStyle.value,
+          uEdgeSweep: engine.holoUniforms.uEdgeSweep.value,
+          uBreakout: engine.holoUniforms.uBreakout.value,
+          uTextureMode: engine.holoUniforms.uTextureMode.value,
+          uHoloPattern: engine.holoUniforms.uHoloPattern.value,
+          uDualLayer: engine.holoUniforms.uDualLayer.value,
+          uPaletteMode: engine.holoUniforms.uPaletteMode.value,
+          uMoodDark: engine.holoUniforms.uMoodDark.value,
+          uTextScrim: engine.holoUniforms.uTextScrim.value,
+          uBrightness: engine.holoUniforms.uBrightness.value,
+          uBgBrightness: engine.holoUniforms.uBgBrightness.value,
+          uContrast: engine.holoUniforms.uContrast.value,
+          uSaturation: engine.holoUniforms.uSaturation.value,
+          uMaxShift: [engine.holoUniforms.uMaxShift.value.x, engine.holoUniforms.uMaxShift.value.y],
+          uBackPattern: state.meta.backPattern,
+          uEdgeMode: state.meta.edgeMode,
+          uEdgeColor1: state.meta.edgeColor1,
+          uEdgeColor2: state.meta.edgeColor2,
+          customPaletteStops: getCustomPaletteStops()
+        },
+        lentParams: {
+          uFlip: engine.lentUniforms.uFlip.value,
+          uSoft: engine.lentUniforms.uSoft.value,
+          uPitch: engine.lentUniforms.uPitch.value,
+          uFoil: engine.lentUniforms.uFoil.value,
+          uParticles: engine.lentUniforms.uParticles.value,
+          uGlow: engine.lentUniforms.uGlow.value,
+          uGloss: engine.lentUniforms.uGloss.value,
+          uTextScrim: engine.lentUniforms.uTextScrim.value,
+          uBrightness: engine.lentUniforms.uBrightness.value,
+          uContrast: engine.lentUniforms.uContrast.value,
+          uSaturation: engine.lentUniforms.uSaturation.value
+        }
       });
-      showToast('已导出 USDZ 文件');
+      showToast('已导出离线交互 HTML');
     } catch (err) {
       console.error(err);
-      showToast('USDZ 导出失败');
+      showToast('HTML 导出失败');
     } finally {
-      isExporting3D = false;
+      isExportingHtml = false;
     }
-  });
-
-  $('btn-export-glb').addEventListener('click', async () => {
-    closeExportMenu();
-    if (isExporting3D) {
-      showToast('正在生成 3D 文件，请稍候...');
-      return;
-    }
-    isExporting3D = true;
-    showToast('正在生成 GLB 文件...');
-    try {
-      await exportCardGLB({
-        mode: state.mode,
-        meta: state.meta,
-        canvases: state.canvases,
-        layout: state.layout,
-        metallicColor: engine.getMetallicHex(),
-        finishStyle: state.meta.edgeMode === 0 && state.meta.edgeColor1 === '#1B202C' ? 'obsidian' : 'gold',
-        thicknessScale: engine.thicknessScale,
-        backColorHex: state.meta.backColor,
-        breakout: engine.holoUniforms.uBreakout.value > 0.5,
-        depth: engine.holoUniforms.uDepth.value
-      });
-      showToast('已导出 GLB 文件');
-    } catch (err) {
-      console.error(err);
-      showToast('GLB 导出失败');
-    } finally {
-      isExporting3D = false;
-    }
-  });
-
-  $('btn-export-html').addEventListener('click', () => {
-    closeExportMenu();
-    exportStandaloneHTML({
-      mode: state.mode,
-      meta: state.meta,
-      canvases: state.canvases,
-      layout: state.layout,
-      metallicColor: engine.getMetallicHex(),
-      finishStyle: 'gold',
-      thicknessScale: engine.thicknessScale,
-      theme: engine.theme,
-      holoParams: {
-        uFoil: engine.holoUniforms.uFoil.value,
-        uScale: engine.holoUniforms.uScale.value,
-        uDepth: engine.holoUniforms.uDepth.value,
-        uBgDepth: engine.holoUniforms.uBgDepth.value,
-        uSparkle: engine.holoUniforms.uSparkle.value,
-        uLineGlow: engine.holoUniforms.uLineGlow.value,
-        uGloss: engine.holoUniforms.uGloss.value,
-        uGlare: engine.holoUniforms.uGlare.value,
-        uGlareStyle: engine.holoUniforms.uGlareStyle.value,
-        uEdgeSweep: engine.holoUniforms.uEdgeSweep.value,
-        uBreakout: engine.holoUniforms.uBreakout.value,
-        uTextureMode: engine.holoUniforms.uTextureMode.value,
-        uHoloPattern: engine.holoUniforms.uHoloPattern.value,
-        uDualLayer: engine.holoUniforms.uDualLayer.value,
-        uPaletteMode: engine.holoUniforms.uPaletteMode.value,
-        uMoodDark: engine.holoUniforms.uMoodDark.value,
-        uTextScrim: engine.holoUniforms.uTextScrim.value,
-        uBrightness: engine.holoUniforms.uBrightness.value,
-        uBgBrightness: engine.holoUniforms.uBgBrightness.value,
-        uContrast: engine.holoUniforms.uContrast.value,
-        uSaturation: engine.holoUniforms.uSaturation.value,
-        uMaxShift: [engine.holoUniforms.uMaxShift.value.x, engine.holoUniforms.uMaxShift.value.y],
-        uBackPattern: state.meta.backPattern,
-        uEdgeMode: state.meta.edgeMode,
-        uEdgeColor1: state.meta.edgeColor1,
-        uEdgeColor2: state.meta.edgeColor2,
-        customPaletteStops: getCustomPaletteStops()
-      },
-      lentParams: {
-        uFlip: engine.lentUniforms.uFlip.value,
-        uSoft: engine.lentUniforms.uSoft.value,
-        uPitch: engine.lentUniforms.uPitch.value,
-        uFoil: engine.lentUniforms.uFoil.value,
-        uParticles: engine.lentUniforms.uParticles.value,
-        uGlow: engine.lentUniforms.uGlow.value,
-        uGloss: engine.lentUniforms.uGloss.value,
-        uTextScrim: engine.lentUniforms.uTextScrim.value,
-        uBrightness: engine.lentUniforms.uBrightness.value,
-        uContrast: engine.lentUniforms.uContrast.value,
-        uSaturation: engine.lentUniforms.uSaturation.value
-      }
-    });
-    showToast('已导出 HTML 文件');
   });
 
   $('btn-save-png').addEventListener('click', () => {
@@ -154,12 +109,6 @@ export function bindExportsAndPromptsUI({ $, state, engine, getCustomPaletteStop
     const sideLabel = res.facingBack ? '背面' : '正面';
     showToast(`已导出${sideLabel}透明 PNG（${res.width}×${res.height}）`);
   });
-
-  const setBtnLabel = (btn, text) => {
-    const label = btn?.querySelector?.('.btn-label');
-    if (label) label.textContent = text;
-    else if (btn) btn.textContent = text;
-  };
 
   $('btn-record').addEventListener('click', async () => {
     closeExportMenu();
@@ -181,86 +130,6 @@ export function bindExportsAndPromptsUI({ $, state, engine, getCustomPaletteStop
       exportBtn.classList.remove('recording');
       setBtnLabel(exportBtn, '导出');
     }
-  });
-
-  $('btn-export-json').addEventListener('click', () => {
-    closeExportMenu();
-    const cfg = {
-      version: '1.4.0',
-      mode: state.mode,
-      orientation: state.orientation,
-      aspect: state.aspect,
-      title: state.meta.title,
-      subtitle: state.meta.subtitle,
-      titleColor: state.meta.titleColor,
-      subtitleColor: state.meta.subtitleColor,
-      frontFont: state.meta.frontFont,
-      frontWeight: state.meta.frontWeight,
-      rarity: state.meta.rarity,
-      badgeStyle: state.meta.badgeStyle,
-      edition: state.meta.edition,
-      frameStyle: state.meta.frameStyle,
-      description: state.meta.backNote,
-      accentColor: state.meta.accentColor,
-      back: {
-        header: state.meta.backHeader,
-        headerColor: state.meta.backHeaderColor,
-        noteColor: state.meta.backNoteColor,
-        font: state.meta.backFont,
-        weight: state.meta.backWeight,
-        emblem: state.meta.backEmblem,
-        color: state.meta.backColor,
-        pattern: state.meta.backPattern
-      },
-      edge: {
-        mode: state.meta.edgeMode,
-        color1: state.meta.edgeColor1,
-        color2: state.meta.edgeColor2,
-        thicknessMm: Number((engine.thicknessScale * 0.4).toFixed(2))
-      },
-      grading: {
-        brightness: engine.holoUniforms.uBrightness.value,
-        bgBrightness: engine.holoUniforms.uBgBrightness.value,
-        contrast: engine.holoUniforms.uContrast.value,
-        saturation: engine.holoUniforms.uSaturation.value
-      },
-      parallax: {
-        pattern: engine.holoUniforms.uHoloPattern.value,
-        dualLayer: engine.holoUniforms.uDualLayer.value > 0.5,
-        palette: engine.holoUniforms.uPaletteMode.value,
-        customPaletteStops: getCustomPaletteStops(),
-        textureMode: engine.holoUniforms.uTextureMode.value,
-        foil: engine.holoUniforms.uFoil.value,
-        sparkle: engine.holoUniforms.uSparkle.value,
-        lineGlow: engine.holoUniforms.uLineGlow.value,
-        scale: engine.holoUniforms.uScale.value,
-        depth: engine.holoUniforms.uDepth.value,
-        backgroundDepth: engine.holoUniforms.uBgDepth.value,
-        gloss: engine.holoUniforms.uGloss.value,
-        glareStyle: engine.holoUniforms.uGlareStyle.value,
-        glare: engine.holoUniforms.uGlare.value,
-        edgeSweep: engine.holoUniforms.uEdgeSweep.value,
-        moodDark: engine.holoUniforms.uMoodDark.value,
-        breakout: engine.holoUniforms.uBreakout.value > 0.5
-      },
-      lenticular: {
-        flipAngle: engine.lentUniforms.uFlip.value,
-        softness: engine.lentUniforms.uSoft.value,
-        pitch: engine.lentUniforms.uPitch.value,
-        gloss: engine.lentUniforms.uGloss.value,
-        foil: engine.lentUniforms.uFoil.value,
-        particles: engine.lentUniforms.uParticles.value,
-        glow: engine.lentUniforms.uGlow.value
-      }
-    };
-    const blob = new Blob([JSON.stringify(cfg, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'card-config.json';
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 3000);
-    showToast('已导出配置文件');
   });
 
   // Meta-prompt panel (sync steps dynamically with input mode & card mode)
