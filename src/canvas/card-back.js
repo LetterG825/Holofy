@@ -32,6 +32,9 @@ export function renderBackCanvas(meta, customEmblemImg = null, layout = null) {
   const primaryText = isLightBack ? '#161b26' : '#ffffff';
   const secondaryText = isLightBack ? 'rgba(22, 27, 38, 0.78)' : 'rgba(235, 240, 250, 0.86)';
   const subtleLine = isLightBack ? 'rgba(22, 27, 38, 0.22)' : 'rgba(255, 255, 255, 0.24)';
+  const backHeaderColor = meta.backHeaderColor || accent;
+  const backNoteColor = meta.backNoteColor || secondaryText;
+  const backFont = meta.backFont || '"Noto Serif SC", "Songti SC", "Microsoft YaHei", serif';
 
   const m1 = 68 * s;
   const m2 = 88 * s;
@@ -50,8 +53,8 @@ export function renderBackCanvas(meta, customEmblemImg = null, layout = null) {
   const es = isWide ? s * 0.76 : s;
 
   if (backHeader) {
-    ctx.fillStyle = accent;
-    ctx.font = `700 ${Math.round(26 * s)}px "JetBrains Mono", "Microsoft YaHei", monospace`;
+    ctx.fillStyle = backHeaderColor;
+    ctx.font = `700 ${Math.round(26 * s)}px ${backFont}`;
     ctx.textAlign = 'center';
     ctx.fillText(backHeader, cx, m2 + 72 * s);
   }
@@ -158,7 +161,7 @@ export function renderBackCanvas(meta, customEmblemImg = null, layout = null) {
   const titleY = isWide ? H * 0.62 : H * 0.54;
   if (title) {
     ctx.fillStyle = primaryText;
-    ctx.font = `800 ${Math.round(54 * s)}px "Noto Serif SC", "Microsoft YaHei", serif`;
+    ctx.font = `800 ${Math.round(54 * s)}px ${backFont}`;
     ctx.textAlign = 'center';
     ctx.fillText(title, cx, titleY);
 
@@ -171,16 +174,16 @@ export function renderBackCanvas(meta, customEmblemImg = null, layout = null) {
   }
 
   if (desc) {
-    ctx.fillStyle = secondaryText;
-    ctx.font = `400 ${Math.round(30 * s)}px "PingFang SC", "Microsoft YaHei", sans-serif`;
+    ctx.fillStyle = backNoteColor;
+    ctx.font = `400 ${Math.round(30 * s)}px ${backFont}`;
     ctx.textAlign = 'center';
     wrapText(ctx, desc, cx, titleY + 96 * s, W - 260 * s, 48 * s);
   }
 
   const footer = [rarity, edition].filter(Boolean).join('  ·  ');
   if (footer) {
-    ctx.fillStyle = secondaryText;
-    ctx.font = `700 ${Math.round(25 * s)}px "JetBrains Mono", monospace`;
+    ctx.fillStyle = backNoteColor;
+    ctx.font = `700 ${Math.round(25 * s)}px ${backFont}`;
     ctx.textAlign = 'center';
     ctx.fillText(footer, cx, H - m2 - 58 * s);
   }

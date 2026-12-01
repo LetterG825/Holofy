@@ -64,9 +64,12 @@
 
 .panel-scroll {
   flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
   overflow-y: auto;
   scrollbar-gutter: stable;
-  padding: 16px 12px 24px 16px;
+  padding: 16px 12px 18px 16px;
   scrollbar-width: thin;
   scrollbar-color: var(--border-strong) transparent;
 }
@@ -77,6 +80,20 @@
 
 .tab-pane.active {
   display: block;
+}
+
+.tab-pane.prompts-pane.active {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.prompts-stretch-section {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 /* ==================== UNIFIED SECTION HEADINGS (LEVEL 2) ==================== */
@@ -150,10 +167,10 @@
 .upload-card {
   display: flex;
   align-items: center;
-  gap: 11px;
-  padding: 9px 10px;
+  gap: 10px;
+  padding: 8px 10px;
   border-radius: var(--radius-md);
-  border: 1px dashed var(--border-strong);
+  border: 1px solid var(--border-strong);
   background: var(--bg-card);
   cursor: pointer;
   transition: border-color 0.15s ease, background-color 0.15s ease;
@@ -162,17 +179,16 @@
 .upload-card:hover,
 .upload-card.dragover {
   border-color: var(--brand-gold);
-  border-style: solid;
   background: var(--bg-subtle);
 }
 
 .upload-thumb {
-  width: 44px;
-  height: 62px;
+  width: 40px;
+  height: 52px;
   border-radius: 6px;
   overflow: hidden;
   flex-shrink: 0;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   background: #101420;
 }
 
@@ -196,6 +212,9 @@
 .upload-info {
   flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
 }
 
 .upload-title {
@@ -205,7 +224,7 @@
   font-size: var(--fs-control);
   font-weight: 600;
   color: var(--text-main);
-  margin-bottom: 2px;
+  line-height: 1.25;
 }
 
 .badge {
@@ -216,6 +235,7 @@
   background: var(--bg-subtle);
   color: var(--text-muted);
   border: 1px solid var(--border);
+  white-space: nowrap;
 }
 
 .badge.accent {
@@ -230,34 +250,35 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  margin-bottom: 5px;
 }
 
 .upload-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
-}
-
-.upload-cta {
-  font-size: var(--fs-label);
-  font-weight: 600;
-  color: var(--brand-gold);
+  gap: 5px;
+  flex-shrink: 0;
 }
 
 .mini-btn {
-  padding: 3px 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 9px;
   border-radius: 6px;
   border: 1px solid var(--border-strong);
   background: var(--bg-panel);
   color: var(--text-main);
   font-size: var(--fs-meta);
   font-weight: 600;
+  line-height: 1.2;
   cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
 }
 
 .mini-btn:hover:not(:disabled) {
   border-color: var(--brand-gold);
+  color: var(--brand-gold);
 }
 
 .mini-btn:disabled {

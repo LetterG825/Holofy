@@ -179,6 +179,9 @@ export function renderTypographyCanvas(meta, layout = null) {
   const rarity = (meta.rarity || '').trim();
   const badgeStyle = meta.badgeStyle || 'plain';
   const accent = meta.accentColor || '#F5D487';
+  const titleColor = meta.titleColor || '#FFFFFF';
+  const subtitleColor = meta.subtitleColor || '#F5D487';
+  const frontFont = meta.frontFont || '"Noto Serif SC", "Songti SC", "Microsoft YaHei", serif';
 
   ctx.save();
   const topY = (style === 'slab' ? 111 : 108) * s;
@@ -295,40 +298,40 @@ export function renderTypographyCanvas(meta, layout = null) {
       const boxCenterY = barY + barH / 2;
       if (title && subtitle) {
         const fontSize = Math.round((title.length > 10 ? 56 : 68) * s);
-        ctx.font = `800 ${fontSize}px "Noto Serif SC", "Songti SC", "Microsoft YaHei", serif`;
-        ctx.fillStyle = '#ffffff';
+        ctx.font = `800 ${fontSize}px ${frontFont}`;
+        ctx.fillStyle = titleColor;
         ctx.fillText(title, W / 2, boxCenterY - 25 * s);
 
-        ctx.font = `600 ${Math.round(25 * s)}px "Inter", "Microsoft YaHei", sans-serif`;
-        ctx.fillStyle = accent;
+        ctx.font = `600 ${Math.round(25 * s)}px ${frontFont}`;
+        ctx.fillStyle = subtitleColor;
         ctx.fillText(subtitle.toUpperCase(), W / 2, boxCenterY + 40 * s);
       } else if (title) {
         const fontSize = Math.round((title.length > 10 ? 58 : 70) * s);
-        ctx.font = `800 ${fontSize}px "Noto Serif SC", "Songti SC", "Microsoft YaHei", serif`;
-        ctx.fillStyle = '#ffffff';
+        ctx.font = `800 ${fontSize}px ${frontFont}`;
+        ctx.fillStyle = titleColor;
         ctx.fillText(title, W / 2, boxCenterY);
       } else if (subtitle) {
-        ctx.font = `600 ${Math.round(28 * s)}px "Inter", "Microsoft YaHei", sans-serif`;
-        ctx.fillStyle = accent;
+        ctx.font = `600 ${Math.round(28 * s)}px ${frontFont}`;
+        ctx.fillStyle = subtitleColor;
         ctx.fillText(subtitle.toUpperCase(), W / 2, boxCenterY);
       }
     } else if (title && subtitle) {
       const fontSize = Math.round((title.length > 10 ? 58 : 72) * s);
-      ctx.font = `800 ${fontSize}px "Noto Serif SC", "Songti SC", "Microsoft YaHei", serif`;
-      ctx.fillStyle = '#ffffff';
+      ctx.font = `800 ${fontSize}px ${frontFont}`;
+      ctx.fillStyle = titleColor;
       ctx.fillText(title, W / 2, H - 176 * s);
 
-      ctx.font = `600 ${Math.round(26 * s)}px "Inter", "Microsoft YaHei", sans-serif`;
-      ctx.fillStyle = accent;
+      ctx.font = `600 ${Math.round(26 * s)}px ${frontFont}`;
+      ctx.fillStyle = subtitleColor;
       ctx.fillText(subtitle.toUpperCase(), W / 2, H - 110 * s);
     } else if (title) {
       const fontSize = Math.round((title.length > 10 ? 58 : 72) * s);
-      ctx.font = `800 ${fontSize}px "Noto Serif SC", "Songti SC", "Microsoft YaHei", serif`;
-      ctx.fillStyle = '#ffffff';
+      ctx.font = `800 ${fontSize}px ${frontFont}`;
+      ctx.fillStyle = titleColor;
       ctx.fillText(title, W / 2, H - 144 * s);
     } else if (subtitle) {
-      ctx.font = `600 ${Math.round(26 * s)}px "Inter", "Microsoft YaHei", sans-serif`;
-      ctx.fillStyle = accent;
+      ctx.font = `600 ${Math.round(26 * s)}px ${frontFont}`;
+      ctx.fillStyle = subtitleColor;
       ctx.fillText(subtitle.toUpperCase(), W / 2, H - 118 * s);
     }
     ctx.restore();

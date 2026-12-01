@@ -81,9 +81,78 @@
 }
 
 .palette-pop-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   font-size: var(--fs-label);
   font-weight: 700;
   color: var(--text-main);
+}
+
+.palette-pop-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.palette-mini-hex {
+  width: 72px;
+  padding: 3px 6px !important;
+  border-radius: 5px !important;
+  border: 1px solid var(--border-strong) !important;
+  background: var(--bg-card) !important;
+  color: var(--text-main);
+  font-family: ui-monospace, Consolas, monospace !important;
+  font-size: 11px !important;
+  font-weight: 600;
+  text-transform: uppercase;
+  text-align: center;
+}
+
+.text-color-row {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.text-color-row input[type='text'],
+.text-color-row textarea {
+  flex: 1;
+  min-width: 0;
+}
+
+.text-color-row.textarea-row {
+  align-items: flex-start;
+}
+
+.text-color-btn {
+  width: 34px;
+  height: 34px;
+  padding: 4px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-card);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.text-color-btn:hover,
+.text-color-row.open .text-color-btn {
+  border-color: var(--brand-gold);
+  box-shadow: 0 0 0 2px rgba(201, 166, 93, 0.16);
+}
+
+.text-color-swatch {
+  width: 100%;
+  height: 100%;
+  border-radius: 4px;
+  border: 1px solid var(--border-strong);
+  display: block;
 }
 
 .sv-pad-wrap {
@@ -290,13 +359,18 @@
 }
 
 .meta-prompt-preview-wrap {
+  flex: 1;
+  min-height: 220px;
+  display: flex;
+  flex-direction: column;
   border-radius: var(--radius-md);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   background: var(--bg-card);
   overflow: hidden;
 }
 
 .meta-preview-head {
+  flex-shrink: 0;
   padding: 7px 11px;
   border-bottom: 1px solid var(--border);
   font-size: var(--fs-label);
@@ -305,9 +379,10 @@
 }
 
 .meta-prompt-box {
+  flex: 1;
+  min-height: 0;
   margin: 0;
   padding: 11px;
-  max-height: 290px;
   overflow-y: auto;
   font-family: inherit;
   font-size: var(--fs-label);
@@ -450,6 +525,19 @@ body[data-theme='dark'] .cselect-menu {
 .cselect-opt-text {
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cselect-opt-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.cselect-opt-preview {
+  font-size: 11px;
+  opacity: 0.62;
   white-space: nowrap;
 }
 

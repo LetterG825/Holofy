@@ -91,6 +91,7 @@ export function bindExportsAndPromptsUI({ $, state, engine, getCustomPaletteStop
         uBreakout: engine.holoUniforms.uBreakout.value,
         uTextureMode: engine.holoUniforms.uTextureMode.value,
         uHoloPattern: engine.holoUniforms.uHoloPattern.value,
+        uDualLayer: engine.holoUniforms.uDualLayer.value,
         uPaletteMode: engine.holoUniforms.uPaletteMode.value,
         uMoodDark: engine.holoUniforms.uMoodDark.value,
         uTextScrim: engine.holoUniforms.uTextScrim.value,
@@ -173,6 +174,7 @@ export function bindExportsAndPromptsUI({ $, state, engine, getCustomPaletteStop
       },
       parallax: {
         pattern: engine.holoUniforms.uHoloPattern.value,
+        dualLayer: engine.holoUniforms.uDualLayer.value > 0.5,
         palette: engine.holoUniforms.uPaletteMode.value,
         customPaletteStops: getCustomPaletteStops(),
         foil: engine.holoUniforms.uFoil.value,
@@ -203,7 +205,7 @@ export function bindExportsAndPromptsUI({ $, state, engine, getCustomPaletteStop
     showToast('已导出配置文件');
   });
 
-  // Meta-prompt panel
+  // Meta-prompt panel (sync steps dynamically with input mode & card mode)
   let hasSubjectImage = true;
   function renderMetaPrompt() {
     const box = $('meta-prompt-box');
@@ -211,6 +213,19 @@ export function bindExportsAndPromptsUI({ $, state, engine, getCustomPaletteStop
     if (!box) return;
     box.textContent = buildMetaPrompt({ mode: state.mode, hasSubjectImage });
     if (badge) badge.textContent = state.mode === 'lenticular' ? '双图光栅卡' : '全息分层卡';
+    const step2 = $('meta-step-2');
+    const step3 = $('meta-step-3');
+    if (step2) {
+      step2.textContent = hasSubjectImage
+        ? '在任意多模态 AI 对话中附带主体图发送'
+        : '在任意 AI 对话中粘贴提示词，补充卡片主题后发送';
+    }
+    if (step3) {
+      step3.textContent =
+        state.mode === 'lenticular'
+          ? '按 AI 输出的提示词生成形态 A/B 图片，返回「素材」上传'
+          : '按 AI 输出的提示词生成配套图层，返回「素材」上传';
+    }
   }
 
   $('sel-meta-source').addEventListener('change', (e) => {

@@ -27,6 +27,7 @@ uniform float uEdgeSweep;
 uniform float uBreakout;
 uniform float uTextureMode;
 uniform float uHoloPattern;
+uniform float uDualLayer;
 uniform float uPaletteMode;
 uniform float uMoodDark;
 uniform float uTextScrim;

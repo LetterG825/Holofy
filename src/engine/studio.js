@@ -143,6 +143,7 @@ export class HoloCardStudioEngine {
       uBreakout: { value: 1.0 },
       uTextureMode: { value: 0.0 },
       uHoloPattern: { value: 0.0 },
+      uDualLayer: { value: 0.0 },
       uPaletteMode: { value: 0.0 },
       uMoodDark: { value: 0.0 },
       uTextScrim: { value: 1.0 },

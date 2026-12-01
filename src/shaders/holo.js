@@ -14,6 +14,155 @@ uniform sampler2D tFrame;
 uniform sampler2D tText;
 uniform sampler2D tLine;
 
+vec4 evalHoloLayer(vec2 uv, vec2 bu, vec3 Vopt, float viewYaw, float viewPitch, float cardSheen, vec3 inkFilter, float layerIdx) {
+  float isB = step(0.5, layerIdx);
+  vec2 pUv = uv + isB * vec2(0.37, 0.23);
+  vec2 pBu = bu + isB * vec2(0.29, 0.19);
+  float tiltDiag = isB < 0.5
+    ? ((uv.x - 0.5) * 0.74 + (uv.y - 0.5) * 0.48)
+    : ((uv.x - 0.5) * 0.74 - (uv.y - 0.5) * 0.48);
+  // High-sensitivity real-world tilt response: ~2.4 full sweeping cycles per 90 degrees in ANY direction
+  float beamPhase = tiltDiag + viewYaw * 2.38 - viewPitch * 2.38 + isB * 0.78;
+  float distFromBeam = abs(fract(beamPhase / 1.55 + 0.5) - 0.5) * 1.55;
+  float lightWindow = 0.36 + 0.64 * smoothstep(0.76, 0.0, distFromBeam);
+  float beamSharp = exp(-distFromBeam * distFromBeam * 22.0);
+
+  float basePhase = uv.x * 0.55 - uv.y * 0.38 + viewYaw * 3.15 - viewPitch * 3.15 + noise(pUv * 2.5) * 0.08 + isB * 0.28;
+  vec3 foilColor = getFoilColor(basePhase);
+  vec3 patternGlow = vec3(0.0);
+  float foilOverlayAmt = 0.0;
+
+  if (uHoloPattern < 0.5) {
+    // 0: 平滑斜闪
+    float beamCore = exp(-distFromBeam * distFromBeam * 54.0);
+    float beamHalo = exp(-distFromBeam * distFromBeam * 15.0);
+    foilOverlayAmt = uFoil * (0.04 + beamHalo * 0.12 + beamCore * 0.16);
+    patternGlow = foilColor * (beamCore * 0.48 + beamHalo * 0.12 + cardSheen * 0.08) * uFoil;
+  } else if (uHoloPattern < 1.5) {
+    // 1: 碎镜棱镜
+    vec2 prism = crackedIcePrism(pUv, Vopt);
+    vec3 shardColor = getFoilColor(prism.y + isB * 0.26);
+    float prismVis = pow(prism.x, 1.32) * (0.10 + 0.90 * lightWindow);
+    foilOverlayAmt = uFoil * (0.05 + prismVis * 0.16);
+    patternGlow = shardColor * (prismVis * 0.30 + beamSharp * 0.10) * uFoil;
+  } else if (uHoloPattern < 2.5) {
+    // 2: 宇宙星尘
+    float sBig = cosmosStars(pBu, Vopt, 14.0);
+    float sMid = cosmosStars(pBu + vec2(0.37, 0.19), Vopt, 24.0) * 0.60;
+    vec3 cosCol = getFoilColor(basePhase + 0.22);
+    float cosVis = (sBig + sMid) * (0.16 + 0.84 * lightWindow);
+    foilOverlayAmt = uFoil * (0.06 + lightWindow * 0.10);
+    patternGlow = (cosCol * cosVis * 0.40 + foilColor * beamSharp * 0.12) * uFoil;
+  } else if (uHoloPattern < 3.5) {
+    // 3: 激光微栅
+    float along = isB < 0.5 ? (uv.x * 0.72 + uv.y * 0.69) : (uv.x * 0.69 - uv.y * 0.72);
+    float across = isB < 0.5 ? (uv.x * 0.69 - uv.y * 0.72) : (uv.x * 0.72 + uv.y * 0.69);
+    vec2 lc1 = vec2(along * 2.8, across * 38.0 + Vopt.x * 2.8);
+    vec2 lc2 = vec2(along * 5.2, across * 76.0 - Vopt.y * 2.4);
+    float ribbon = noise(lc1) * 0.65 + noise(lc2) * 0.35 * aaFreqFade(lc2);
+    float scan = smoothstep(0.32, 0.84, ribbon);
+    vec3 laserCol = getFoilColor(across * 0.85 + Vopt.x * 1.8 - Vopt.y * 1.4 + isB * 0.30);
+    foilOverlayAmt = uFoil * (0.06 + beamSharp * 0.14);
+    patternGlow = laserCol * (beamSharp * (0.18 + scan * 0.28) + lightWindow * 0.07) * uFoil;
+  } else if (uHoloPattern < 4.5) {
+    // 4: 不规则金箔
+    float n1 = noise(vec2(pUv.x, pUv.y * uAspect) * 26.0);
+    float n2 = noise(vec2(pUv.x, pUv.y * uAspect) * 54.0 + 7.3);
+    float flake = smoothstep(0.70, 0.79, n1 * 0.64 + n2 * 0.44);
+    vec3 leafCol = getFoilColor(0.55 + Vopt.x * 0.7 - Vopt.y * 0.6 + n2 * 0.3 + isB * 0.24);
+    foilOverlayAmt = uFoil * 0.04;
+    patternGlow = leafCol * flake * (0.08 + lightWindow * 0.30 + cardSheen * 0.24) * uFoil;
+  } else if (uHoloPattern < 5.5) {
+    // 5: 水波涟漪
+    vec2 pc = vec2(uv.x - 0.5, (uv.y - 0.5) * uAspect);
+    float dist = length(pc);
+    float wave = 0.5 + 0.5 * aaSin(dist * 54.0 - (Vopt.x * 6.2 - Vopt.y * 5.8) + noise(pc * 5.5) * 2.0 + isB * 3.14159);
+    float crest = pow(wave, 3.0) * (0.12 + 0.88 * lightWindow);
+    vec3 waveCol = getFoilColor(dist * 1.5 + Vopt.x * 1.2 - Vopt.y * 1.1 + isB * 0.28);
+    foilOverlayAmt = uFoil * (0.05 + crest * 0.13);
+    patternGlow = waveCol * (crest * 0.26 + beamSharp * 0.10) * uFoil;
+  } else if (uHoloPattern < 6.5) {
+    // 6: 棋盘格栅
+    vec2 grid = vec2(uv.x * 18.0, uv.y * 18.0 * uAspect);
+    float fade = aaFreqFade(grid * 0.55);
+    vec2 cid = floor(grid);
+    vec2 cf = fract(grid);
+    float parity = mod(cid.x + cid.y + isB, 2.0);
+    float facetPhase = beamPhase + (parity - 0.5) * 0.24 + (hash(cid) - 0.5) * 0.14;
+    float facetDist = abs(fract(facetPhase / 1.55 + 0.5) - 0.5) * 1.55;
+    float bevel = smoothstep(0.0, 0.14, min(min(cf.x, 1.0 - cf.x), min(cf.y, 1.0 - cf.y)));
+    float facet = (0.14 + 0.86 * exp(-facetDist * facetDist * 14.0)) * mix(1.0, bevel, fade);
+    vec3 mosCol = getFoilColor(basePhase + parity * 0.25 + hash(cid) * 0.22);
+    foilOverlayAmt = uFoil * (0.05 + facet * 0.14);
+    patternGlow = mosCol * (facet * 0.30 + beamSharp * 0.06) * uFoil;
+  } else if (uHoloPattern < 7.5) {
+    // 7: 旋涡星云
+    vec2 pc = vec2(uv.x - 0.5, (uv.y - 0.5) * uAspect);
+    float r = length(pc);
+    float ang = atan(pc.y, pc.x);
+    float dirSign = mix(1.0, -1.0, isB);
+    float swirl = 0.5 + 0.5 * aaSin(ang * 5.0 * dirSign + r * 24.0 - Vopt.x * 6.8 + Vopt.y * 6.2 + isB * 3.14159);
+    float arms = pow(swirl, 3.8) * smoothstep(0.04, 0.28, r);
+    vec3 swCol = getFoilColor(ang * 0.31831 + r * 1.2 + Vopt.x * 1.1 - Vopt.y * 0.9 + isB * 0.30);
+    foilOverlayAmt = uFoil * (0.05 + arms * 0.13);
+    patternGlow = swCol * (arms * (0.14 + 0.86 * lightWindow) * 0.34 + beamSharp * 0.10) * uFoil;
+  } else if (uHoloPattern < 8.5) {
+    // 8: 蜂巢晶格
+    vec2 hq = vec2(pUv.x, pUv.y * uAspect) * 16.0;
+    float fade = aaFreqFade(hq * 0.55);
+    vec3 hx = hexGrid(hq);
+    float edgeLine = (1.0 - smoothstep(0.02, 0.10, hx.x)) * fade;
+    float cellRnd = hash(hx.yz);
+    float cellFlash = pow(0.5 + 0.5 * sin(cellRnd * 14.0 + Vopt.x * 7.2 - Vopt.y * 6.8), 4.2);
+    vec3 hexCol = getFoilColor(cellRnd * 0.75 + Vopt.x * 1.3 - Vopt.y * 1.1 + isB * 0.26);
+    float vis = (edgeLine * 0.52 + cellFlash * 0.46) * (0.12 + 0.88 * lightWindow);
+    foilOverlayAmt = uFoil * (0.04 + cellFlash * 0.12);
+    patternGlow = hexCol * (vis * 0.28 + beamSharp * 0.09) * uFoil;
+  } else if (uHoloPattern < 9.5) {
+    // 9: 烫金云纹
+    vec2 p = vec2(pUv.x, pUv.y * uAspect) * 4.8;
+    float w1 = noise(p + vec2(Vopt.x * 0.45, -Vopt.y * 0.45));
+    float w2 = noise(p * 1.7 + vec2(w1 * 2.2, -w1 * 1.6));
+    float ribbon = smoothstep(0.40, 0.51, w2) * (1.0 - smoothstep(0.54, 0.66, w2));
+    float ribbon2 = smoothstep(0.68, 0.75, w2) * (1.0 - smoothstep(0.77, 0.84, w2));
+    float cloudMask = clamp(ribbon * 0.90 + ribbon2 * 0.65, 0.0, 1.0);
+    vec3 cloudCol = getFoilColor(w1 * 0.8 + Vopt.x * 1.2 - Vopt.y * 1.0 + 0.15 + isB * 0.28);
+    foilOverlayAmt = uFoil * (0.04 + cloudMask * 0.11);
+    patternGlow = cloudCol * (cloudMask * (0.10 + 0.90 * lightWindow) * 0.29 + beamSharp * 0.09) * uFoil;
+  } else if (uHoloPattern < 10.5) {
+    // 10: 放射光束 (Sunburst Radial Diffraction with Interleaved Dual-Group Spoke Switching!)
+    vec2 dc = vec2((uv.x - 0.5) * 0.92, (uv.y - 0.58) * 0.92 * uAspect);
+    float r = length(dc);
+    float ang = atan(dc.y, dc.x) + isB * 0.112;
+    vec2 dirU = vec2(cos(ang), sin(ang));
+    float rayCoarse = noise(dirU * 5.2 + vec2(Vopt.x * 1.35, -Vopt.y * 1.25) + isB * vec2(6.4, 2.7));
+    float rayMed = noise(dirU * 14.0 - vec2(Vopt.x * 1.85, Vopt.y * 1.65) + vec2(3.7, 1.9) + isB * vec2(4.1, 8.3));
+    float rayFine = 0.5 + 0.5 * aaSin(ang * 28.0 + Vopt.x * 5.4 - Vopt.y * 4.8 + isB * 3.14159);
+    float spokes = pow(clamp(rayCoarse * 0.40 + rayMed * 0.36 + rayFine * 0.32, 0.0, 1.0), 1.60);
+    float fineStreaks = pow(rayFine, 2.3) * (0.48 + 0.52 * rayMed);
+    float radialEnv = smoothstep(0.02, 0.16, r) * (1.0 - smoothstep(0.68, 1.32, r));
+    float coreHalo = exp(-r * 2.8) * 0.32;
+    vec3 sunCol = getFoilColor(ang * 0.31831 + Vopt.x * 1.25 - Vopt.y * 1.15 + r * 0.14 + isB * 0.34);
+    float tiltGate = 0.44 + 0.56 * lightWindow;
+    float sunVis = ((spokes * 0.90 + fineStreaks * 0.56) * radialEnv + coreHalo) * tiltGate;
+    foilOverlayAmt = uFoil * (0.09 + sunVis * 0.22);
+    vec3 sunReflect = sunCol * (sunVis * 0.74 + beamSharp * 0.14) * uFoil;
+    patternGlow = sunReflect * mix(vec3(1.0), 1.0 / max(inkFilter, vec3(0.42)), 0.48);
+  } else {
+    // 11: 油膜虹彩
+    vec2 op = vec2(pUv.x, pUv.y * uAspect) * 2.4;
+    float warp1 = noise(op + vec2(Vopt.x * 0.72, -Vopt.y * 0.68));
+    float warp2 = noise(op * 1.65 + vec2(warp1 * 1.8, -warp1 * 1.4));
+    float filmPhase = warp2 * 1.35 + uv.x * 0.35 - uv.y * 0.25 + Vopt.x * 1.75 - Vopt.y * 1.55 + isB * 0.30;
+    vec3 oilCol = getFoilColor(filmPhase);
+    float oilPool = smoothstep(0.18, 0.88, warp2) * (0.18 + 0.82 * lightWindow);
+    foilOverlayAmt = uFoil * (0.08 + oilPool * 0.20);
+    patternGlow = oilCol * (oilPool * 0.38 + beamSharp * 0.14) * uFoil;
+  }
+
+  return vec4(patternGlow, foilOverlayAmt);
+}
+
 void main() {
   vec2 uv = vUv;
   vec2 su = subjectParallax(uv, uScale, uDepth);
@@ -37,6 +186,7 @@ void main() {
   vec3 V = normalize(vec3(uView.x, -uView.y, max(abs(uView.z), 0.08)));
   float viewYaw = atan(V.x, max(V.z, 0.001));
   float viewPitch = atan(V.y, max(V.z, 0.001));
+  vec3 Vopt = vec3(viewYaw * 1.45, viewPitch * 1.45, V.z);
   vec3 L1 = normalize(vec3(-0.38, 0.48, 0.86));
   vec3 L2 = normalize(vec3(0.46, 0.36, 0.82));
   float cardSheen = max(
@@ -44,154 +194,30 @@ void main() {
     pow(max(dot(N, normalize(L2 + V)), 0.0), 26.0) * 0.88
   );
 
-  // Continuous real-world specular reflection across the entire -90..+90 viewing hemisphere.
-  // Period 1.55 > card diagonal (~1.22) guarantees strictly ONE clean beam at any angle (zero ghost double-beam)
-  // while smoothly sweeping & re-entering continuously as the card rotates.
   float tiltDiag = (uv.x - 0.5) * 0.74 + (uv.y - 0.5) * 0.48;
-  float beamPhase = tiltDiag + viewYaw * 1.18 - viewPitch * 0.72;
+  float beamPhase = tiltDiag + viewYaw * 2.38 - viewPitch * 2.38;
   float distFromBeam = abs(fract(beamPhase / 1.55 + 0.5) - 0.5) * 1.55;
-  float lightWindow = 0.36 + 0.64 * smoothstep(0.76, 0.0, distFromBeam);
   float beamSharp = exp(-distFromBeam * distFromBeam * 22.0);
-
-  float basePhase = uv.x * 0.55 - uv.y * 0.38 + viewYaw * 1.45 - viewPitch * 0.92 + noise(uv * 2.5) * 0.08;
+  float basePhase = uv.x * 0.55 - uv.y * 0.38 + viewYaw * 3.15 - viewPitch * 3.15 + noise(uv * 2.5) * 0.08;
   vec3 foilColor = getFoilColor(basePhase);
   vec3 inkFilter = mix(vec3(0.32), bg * 1.55 + vec3(0.10), 0.62);
 
-  // LAYER 1: Under-Ink Holographic Foil Patterns (12 real-world crafts)
-  vec3 patternGlow = vec3(0.0);
-  float foilOverlayAmt = 0.0;
-
-  if (uHoloPattern < 0.5) {
-    // 0: 平滑斜闪 (Focused single diagonal holographic beam sweeping continuously on rotation)
-    float beamCore = exp(-distFromBeam * distFromBeam * 56.0);
-    float beamHalo = exp(-distFromBeam * distFromBeam * 16.0);
-    foilOverlayAmt = uFoil * (0.04 + beamHalo * 0.12 + beamCore * 0.16);
-    patternGlow = foilColor * (beamCore * 0.46 + beamHalo * 0.12 + cardSheen * 0.08) * uFoil;
-  } else if (uHoloPattern < 1.5) {
-    // 1: 碎镜棱镜
-    vec2 prism = crackedIcePrism(uv, V);
-    vec3 shardColor = getFoilColor(prism.y);
-    float prismVis = pow(prism.x, 1.35) * (0.06 + 0.94 * lightWindow);
-    foilOverlayAmt = uFoil * (0.05 + prismVis * 0.16);
-    patternGlow = shardColor * (prismVis * 0.28 + beamSharp * 0.10) * uFoil;
-  } else if (uHoloPattern < 2.5) {
-    // 2: 宇宙星尘
-    float sBig = cosmosStars(bu, V, 14.0);
-    float sMid = cosmosStars(bu + vec2(0.37, 0.19), V, 24.0) * 0.60;
-    vec3 cosCol = getFoilColor(basePhase + 0.22);
-    float cosVis = (sBig + sMid) * (0.14 + 0.86 * lightWindow);
-    foilOverlayAmt = uFoil * (0.06 + lightWindow * 0.10);
-    patternGlow = (cosCol * cosVis * 0.38 + foilColor * beamSharp * 0.12) * uFoil;
-  } else if (uHoloPattern < 3.5) {
-    // 3: 激光微栅 (Single sweeping anisotropic diffraction band)
-    float along = uv.x * 0.72 + uv.y * 0.69;
-    float across = uv.x * 0.69 - uv.y * 0.72;
-    vec2 lc1 = vec2(along * 2.8, across * 38.0 + V.x * 3.0);
-    vec2 lc2 = vec2(along * 5.2, across * 76.0 - V.y * 2.5);
-    float ribbon = noise(lc1) * 0.65 + noise(lc2) * 0.35 * aaFreqFade(lc2);
-    float scan = smoothstep(0.32, 0.84, ribbon);
-    vec3 laserCol = getFoilColor(across * 0.85 + V.x * 1.8 - V.y * 0.6);
-    foilOverlayAmt = uFoil * (0.06 + beamSharp * 0.14);
-    patternGlow = laserCol * (beamSharp * (0.18 + scan * 0.28) + lightWindow * 0.06) * uFoil;
-  } else if (uHoloPattern < 4.5) {
-    // 4: 不规则金箔
-    float n1 = noise(vec2(uv.x, uv.y * uAspect) * 26.0);
-    float n2 = noise(vec2(uv.x, uv.y * uAspect) * 54.0 + 7.3);
-    float flake = smoothstep(0.71, 0.79, n1 * 0.64 + n2 * 0.44);
-    vec3 leafCol = getFoilColor(0.55 + V.x * 0.5 + n2 * 0.3);
-    foilOverlayAmt = uFoil * 0.04;
-    patternGlow = leafCol * flake * (0.07 + lightWindow * 0.28 + cardSheen * 0.24) * uFoil;
-  } else if (uHoloPattern < 5.5) {
-    // 5: 水波涟漪
-    vec2 pc = vec2(uv.x - 0.5, (uv.y - 0.5) * uAspect);
-    float dist = length(pc);
-    float wave = 0.5 + 0.5 * aaSin(dist * 54.0 - (V.x * 5.8 - V.y * 4.5) + noise(pc * 5.5) * 2.0);
-    float crest = pow(wave, 3.2) * (0.10 + 0.90 * lightWindow);
-    vec3 waveCol = getFoilColor(dist * 1.5 + V.x * 1.1 - V.y * 0.7);
-    foilOverlayAmt = uFoil * (0.05 + crest * 0.13);
-    patternGlow = waveCol * (crest * 0.24 + beamSharp * 0.10) * uFoil;
-  } else if (uHoloPattern < 6.5) {
-    // 6: 棋盘格栅 (Continuous periodic tilt-gated micro-facet checkerboard — zero dead angle!)
-    vec2 grid = vec2(uv.x * 18.0, uv.y * 18.0 * uAspect);
-    float fade = aaFreqFade(grid * 0.55);
-    vec2 cid = floor(grid);
-    vec2 cf = fract(grid);
-    float parity = mod(cid.x + cid.y, 2.0);
-    float facetPhase = beamPhase + (parity - 0.5) * 0.22 + (hash(cid) - 0.5) * 0.14;
-    float facetDist = abs(fract(facetPhase / 1.55 + 0.5) - 0.5) * 1.55;
-    float bevel = smoothstep(0.0, 0.14, min(min(cf.x, 1.0 - cf.x), min(cf.y, 1.0 - cf.y)));
-    float facet = (0.14 + 0.86 * exp(-facetDist * facetDist * 14.0)) * mix(1.0, bevel, fade);
-    vec3 mosCol = getFoilColor(basePhase + parity * 0.25 + hash(cid) * 0.22);
-    foilOverlayAmt = uFoil * (0.05 + facet * 0.14);
-    patternGlow = mosCol * (facet * 0.30 + beamSharp * 0.06) * uFoil;
-  } else if (uHoloPattern < 7.5) {
-    // 7: 旋涡星云
-    vec2 pc = vec2(uv.x - 0.5, (uv.y - 0.5) * uAspect);
-    float r = length(pc);
-    float ang = atan(pc.y, pc.x);
-    float swirl = 0.5 + 0.5 * aaSin(ang * 5.0 + r * 24.0 - V.x * 6.5 + V.y * 4.5);
-    float arms = pow(swirl, 4.0) * smoothstep(0.04, 0.28, r);
-    vec3 swCol = getFoilColor(ang * 0.31831 + r * 1.2 + V.x * 1.0);
-    foilOverlayAmt = uFoil * (0.05 + arms * 0.13);
-    patternGlow = swCol * (arms * (0.12 + 0.88 * lightWindow) * 0.32 + beamSharp * 0.10) * uFoil;
-  } else if (uHoloPattern < 8.5) {
-    // 8: 蜂巢晶格
-    vec2 hq = vec2(uv.x, uv.y * uAspect) * 16.0;
-    float fade = aaFreqFade(hq * 0.55);
-    vec3 hx = hexGrid(hq);
-    float edgeLine = (1.0 - smoothstep(0.02, 0.10, hx.x)) * fade;
-    float cellRnd = hash(hx.yz);
-    float cellFlash = pow(0.5 + 0.5 * sin(cellRnd * 14.0 + V.x * 7.0 - V.y * 5.0), 4.5);
-    vec3 hexCol = getFoilColor(cellRnd * 0.75 + V.x * 1.2 - V.y * 0.7);
-    float vis = (edgeLine * 0.52 + cellFlash * 0.44) * (0.10 + 0.90 * lightWindow);
-    foilOverlayAmt = uFoil * (0.04 + cellFlash * 0.12);
-    patternGlow = hexCol * (vis * 0.28 + beamSharp * 0.09) * uFoil;
-  } else if (uHoloPattern < 9.5) {
-    // 9: 烫金云纹
-    vec2 p = vec2(uv.x, uv.y * uAspect) * 4.8;
-    float w1 = noise(p + vec2(V.x * 0.3, -V.y * 0.3));
-    float w2 = noise(p * 1.7 + vec2(w1 * 2.2, -w1 * 1.6));
-    float ribbon = smoothstep(0.40, 0.51, w2) * (1.0 - smoothstep(0.54, 0.66, w2));
-    float ribbon2 = smoothstep(0.68, 0.75, w2) * (1.0 - smoothstep(0.77, 0.84, w2));
-    float cloudMask = clamp(ribbon * 0.90 + ribbon2 * 0.65, 0.0, 1.0);
-    vec3 cloudCol = getFoilColor(w1 * 0.8 + V.x * 1.0 + 0.15);
-    foilOverlayAmt = uFoil * (0.04 + cloudMask * 0.11);
-    patternGlow = cloudCol * (cloudMask * (0.08 + 0.92 * lightWindow) * 0.27 + beamSharp * 0.09) * uFoil;
-  } else if (uHoloPattern < 10.5) {
-    // 10: 放射光束 (Sunburst Radial Diffraction)
-    vec2 dc = vec2((uv.x - 0.5) * 0.92, (uv.y - 0.58) * 0.92 * uAspect);
-    float r = length(dc);
-    float ang = atan(dc.y, dc.x);
-    vec2 dirU = vec2(cos(ang), sin(ang));
-    float rayCoarse = noise(dirU * 5.0 + vec2(V.x * 1.1, -V.y * 0.8));
-    float rayMed = noise(dirU * 14.0 - vec2(V.x * 1.6, V.y * 1.2) + vec2(3.7, 1.9));
-    float rayFine = 0.5 + 0.5 * aaSin(ang * 30.0 + V.x * 5.0 - V.y * 3.5);
-    float spokes = pow(clamp(rayCoarse * 0.42 + rayMed * 0.36 + rayFine * 0.28, 0.0, 1.0), 1.65);
-    float fineStreaks = pow(rayFine, 2.4) * (0.45 + 0.55 * rayMed);
-    float radialEnv = smoothstep(0.02, 0.16, r) * (1.0 - smoothstep(0.68, 1.32, r));
-    float coreHalo = exp(-r * 2.8) * 0.32;
-    vec3 sunCol = getFoilColor(ang * 0.31831 + V.x * 0.95 - V.y * 0.65 + r * 0.14);
-    float tiltGate = 0.42 + 0.58 * lightWindow;
-    float sunVis = ((spokes * 0.88 + fineStreaks * 0.52) * radialEnv + coreHalo) * tiltGate;
-    foilOverlayAmt = uFoil * (0.09 + sunVis * 0.22);
-    vec3 sunReflect = sunCol * (sunVis * 0.72 + beamSharp * 0.14) * uFoil;
-    patternGlow = sunReflect * mix(vec3(1.0), 1.0 / max(inkFilter, vec3(0.42)), 0.48);
-  } else {
-    // 11: 油膜虹彩 (Thin-Film Fluid Oil-Slick Interference)
-    vec2 op = vec2(uv.x, uv.y * uAspect) * 2.4;
-    float warp1 = noise(op + vec2(V.x * 0.55, -V.y * 0.45));
-    float warp2 = noise(op * 1.65 + vec2(warp1 * 1.8, -warp1 * 1.4));
-    float filmPhase = warp2 * 1.35 + uv.x * 0.35 - uv.y * 0.25 + V.x * 1.45 - V.y * 0.95;
-    vec3 oilCol = getFoilColor(filmPhase);
-    float oilPool = smoothstep(0.18, 0.88, warp2) * (0.16 + 0.84 * lightWindow);
-    foilOverlayAmt = uFoil * (0.08 + oilPool * 0.20);
-    patternGlow = oilCol * (oilPool * 0.36 + beamSharp * 0.14) * uFoil;
+  // LAYER 1: Under-Ink Holographic Foil Patterns (with optional Dual-Layer Embossed Alternation)
+  vec4 layerA = evalHoloLayer(uv, bu, Vopt, viewYaw, viewPitch, cardSheen, inkFilter, 0.0);
+  vec3 patternGlow = layerA.rgb;
+  float foilOverlayAmt = layerA.a;
+  if (uDualLayer > 0.5) {
+    vec4 layerB = evalHoloLayer(uv, bu, Vopt, viewYaw, viewPitch, cardSheen, inkFilter, 1.0);
+    float altWave = 0.5 + 0.5 * sin((viewYaw * 4.2 + viewPitch * 4.2) + (uv.x - 0.5) * 0.85);
+    float altMix = smoothstep(0.18, 0.82, altWave);
+    patternGlow = mix(layerA.rgb, layerB.rgb, altMix);
+    foilOverlayAmt = mix(layerA.a, layerB.a, altMix);
   }
 
   vec3 bgCol = mix(bg, overlay(bg, foilColor), clamp(foilOverlayAmt, 0.0, 0.42));
   bgCol += patternGlow * inkFilter;
 
-  float spark = pinpointStars(bu, V) + cosmosStars(bu + 0.13, V, 28.0) * 0.38;
+  float spark = pinpointStars(bu, Vopt) + cosmosStars(bu + 0.13, Vopt, 28.0) * 0.38;
   bgCol += mix(vec3(0.95, 0.97, 1.0), foilColor, 0.40) * spark * uSparkle * 0.48;
 
   vec3 subCol = mix(sub.rgb, overlay(sub.rgb, foilColor), clamp(foilOverlayAmt * 0.16, 0.0, 0.12));
@@ -250,9 +276,9 @@ void main() {
     float softbox = smoothstep(0.76, 0.0, d);
     glareAdd = vec3(1.0, 0.99, 0.97) * (softbox * softbox * 0.24);
   } else if (uGlareStyle < 1.5) {
-    // 1: 斜向灯带 (Continuous wrapping overhead studio lamp bar across all angles)
+    // 1: 斜向灯带 (Continuous high-sensitivity wrapping overhead studio lamp bar)
     float lampAxis = (uv.x - 0.5) * 0.48 - (uv.y - 0.5) * 0.88;
-    float lampPhase = lampAxis + viewYaw * 0.92 + viewPitch * 0.85;
+    float lampPhase = lampAxis + viewYaw * 2.15 + viewPitch * 2.15;
     float distLamp = abs(fract(lampPhase / 1.65 + 0.5) - 0.5) * 1.65;
     float softWrap = exp(-distLamp * distLamp * 12.0) * 0.12;
     float tubeCore = exp(-distLamp * distLamp * 95.0) * 0.22;

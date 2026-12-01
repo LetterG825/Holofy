@@ -314,7 +314,7 @@ export function exportStandaloneHTML({ mode, meta, canvases, layout, holoParams,
     LENT_PARTICLES_FRAGMENT: createLentEffectFragment('particles')
   };
 
-  const safeTitle = (meta.title || '闪卡工坊Holofy').replace(/[<>&"]/g, '');
+  const safeTitle = (meta.title || '闪卡工坊 Holofy').replace(/[<>&"]/g, '');
   const safeSub = (meta.subtitle || '').replace(/[<>&"]/g, '');
   const safeEdition = `${meta.rarity || ''} ${meta.edition || ''}`.trim().replace(/[<>&"]/g, '');
 
@@ -462,7 +462,7 @@ if (DATA.mode === 'holographic') {
     uGlareStyle:{value:DATA.holoParams.uGlareStyle ?? 1},
     uEdgeSweep:{value:DATA.holoParams.uEdgeSweep ?? 0.50}, uBreakout:{value:DATA.holoParams.uBreakout ?? 1.0},
     uTextureMode:{value:DATA.holoParams.uTextureMode ?? 0},
-    uHoloPattern:{value:DATA.holoParams.uHoloPattern ?? 0}, uPaletteMode:{value:DATA.holoParams.uPaletteMode ?? 0},
+    uHoloPattern:{value:DATA.holoParams.uHoloPattern ?? 0}, uDualLayer:{value:DATA.holoParams.uDualLayer ?? 0}, uPaletteMode:{value:DATA.holoParams.uPaletteMode ?? 0},
     uMoodDark:{value:DATA.holoParams.uMoodDark ?? 0}, uTextScrim:{value:DATA.holoParams.uTextScrim ?? 1.0},
     uBrightness:{value:DATA.holoParams.uBrightness ?? 1.0}, uBgBrightness:{value:DATA.holoParams.uBgBrightness ?? 1.0},
     uContrast:{value:DATA.holoParams.uContrast ?? 1.0}, uSaturation:{value:DATA.holoParams.uSaturation ?? 1.0},
@@ -477,7 +477,7 @@ if (DATA.mode === 'holographic') {
   fMesh.position.z = fz; root.add(fMesh);
 } else {
   const [tA, tB, tLA, tLB] = await Promise.all([loadTex(DATA.assets.imageA), loadTex(DATA.assets.imageB), loadTex(DATA.assets.lineA), loadTex(DATA.assets.lineB)]);
-  holoU = { uTime:{value:0}, uFoil:{value:DATA.lentParams.uFoil}, uScale:{value:1}, uDepth:{value:0}, uBgDepth:{value:0}, uSparkle:{value:0}, uLineGlow:{value:0}, uGloss:{value:DATA.lentParams.uGloss}, uGlare:{value:0}, uGlareStyle:{value:5}, uEdgeSweep:{value:0}, uBreakout:{value:0}, uTextureMode:{value:0}, uHoloPattern:{value:0}, uPaletteMode:{value:0}, uMoodDark:{value:0}, uTextScrim:{value:0}, uBrightness:{value:DATA.lentParams.uBrightness ?? 1.0}, uBgBrightness:{value:1.0}, uContrast:{value:DATA.lentParams.uContrast ?? 1.0}, uSaturation:{value:DATA.lentParams.uSaturation ?? 1.0}, uMaxShift:{value:new THREE.Vector2(0.05,0.05)}, uAccent:{value:accentCol}, uBackColor:{value:backCol}, uBackPattern:{value:DATA.holoParams?.uBackPattern ?? 0}, uEdgeMode:{value:DATA.holoParams?.uEdgeMode ?? 0}, uEdgeColor1:{value:edgeCol1}, uEdgeColor2:{value:edgeCol2}, uAspect:{value:cAsp}, uView:{value:new THREE.Vector3(0,0,1)}, tPalette:{value:tPalette}, tBack:{value:tBack} };
+  holoU = { uTime:{value:0}, uFoil:{value:DATA.lentParams.uFoil}, uScale:{value:1}, uDepth:{value:0}, uBgDepth:{value:0}, uSparkle:{value:0}, uLineGlow:{value:0}, uGloss:{value:DATA.lentParams.uGloss}, uGlare:{value:0}, uGlareStyle:{value:5}, uEdgeSweep:{value:0}, uBreakout:{value:0}, uTextureMode:{value:0}, uHoloPattern:{value:0}, uDualLayer:{value:0}, uPaletteMode:{value:0}, uMoodDark:{value:0}, uTextScrim:{value:0}, uBrightness:{value:DATA.lentParams.uBrightness ?? 1.0}, uBgBrightness:{value:1.0}, uContrast:{value:DATA.lentParams.uContrast ?? 1.0}, uSaturation:{value:DATA.lentParams.uSaturation ?? 1.0}, uMaxShift:{value:new THREE.Vector2(0.05,0.05)}, uAccent:{value:accentCol}, uBackColor:{value:backCol}, uBackPattern:{value:DATA.holoParams?.uBackPattern ?? 0}, uEdgeMode:{value:DATA.holoParams?.uEdgeMode ?? 0}, uEdgeColor1:{value:edgeCol1}, uEdgeColor2:{value:edgeCol2}, uAspect:{value:cAsp}, uView:{value:new THREE.Vector3(0,0,1)}, tPalette:{value:tPalette}, tBack:{value:tBack} };
   root.add(new THREE.Mesh(bodyG, new THREE.ShaderMaterial({ uniforms: holoU, vertexShader: SHADERS.HOLO_VERTEX, fragmentShader: SHADERS.HOLO_EDGE_FRAGMENT })));
   lentU = {
     uRootInverse:{value:inv}, tA:{value:tA}, tB:{value:tB}, tFrame:{value:tFrame}, tText:{value:tText}, tLineA:{value:tLA}, tLineB:{value:tLB},

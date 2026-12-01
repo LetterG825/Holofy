@@ -12,6 +12,7 @@ const nativeIndexDesc = Object.getOwnPropertyDescriptor(HTMLSelectElement.protot
 
 export function initCustomSelects(root = document) {
   let openInstance = null;
+  const instances = new Map();
 
   const menuEl = document.createElement('div');
   menuEl.className = 'cselect-menu hidden';
@@ -71,6 +72,7 @@ export function initCustomSelects(root = document) {
     function syncTriggerLabel() {
       const opt = sel.selectedOptions[0] || sel.options[sel.selectedIndex] || sel.options[0];
       labelEl.textContent = opt ? opt.textContent : '';
+      labelEl.style.fontFamily = opt?.dataset?.font || '';
     }
 
     // Intercept programmatic .value and .selectedIndex mutations so presets/resets stay 100% synced
@@ -101,6 +103,7 @@ export function initCustomSelects(root = document) {
     sel.addEventListener('change', syncTriggerLabel);
 
     const instance = { sel, trigger, syncTriggerLabel };
+    instances.set(sel, instance);
 
     function cycleEnabled(dir) {
       const enabled = [];
@@ -193,7 +196,10 @@ export function initCustomSelects(root = document) {
         item.disabled = true;
         item.classList.add('disabled');
       }
-      item.innerHTML = `<span class="cselect-opt-text"></span>${isSelected ? CHECK_SVG : ''}`;
+      const hasFont = Boolean(opt.dataset?.font);
+      if (hasFont) item.style.fontFamily = opt.dataset.font;
+      const previewHtml = opt.dataset?.preview ? `<span class="cselect-opt-preview">${opt.dataset.preview}</span>` : '';
+      item.innerHTML = `<span class="cselect-opt-text"></span><span class="cselect-opt-right">${previewHtml}${isSelected ? CHECK_SVG : ''}</span>`;
       item.querySelector('.cselect-opt-text').textContent = opt.textContent;
       item.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -228,5 +234,12 @@ export function initCustomSelects(root = document) {
     if (openInstance) closeMenu();
   });
 
-  return { closeMenu };
+  function refreshSelect(sel) {
+    const inst = instances.get(sel);
+    if (!inst) return;
+    inst.syncTriggerLabel();
+    if (openInstance === inst) renderMenuOptions(inst);
+  }
+
+  return { closeMenu, refreshSelect };
 }

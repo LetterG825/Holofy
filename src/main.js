@@ -15,6 +15,7 @@ import { HoloCardStudioEngine } from './engine/studio.js';
 import { HOLO_PRESETS, LENT_PRESETS } from './config/presets.js';
 import { createColorAndGradientUI } from './ui/color-picker.js';
 import { initCustomSelects } from './ui/custom-select.js';
+import { initFontPickers } from './ui/font-picker.js';
 import { bindUploadControls, loadFileAsImage, renderSlotCanvas } from './ui/uploads.js';
 import { bindExportsAndPromptsUI } from './ui/exports-ui.js';
 
@@ -50,19 +51,25 @@ const state = {
   meta: {
     title: '落日孤影',
     subtitle: 'VICE SUNSET · DRIFTER',
+    titleColor: '#FFFFFF',
+    subtitleColor: '#F5B971',
+    frontFont: '"Noto Serif SC", "Songti SC", "SimSun", "Microsoft YaHei", serif',
     rarity: 'SSR',
     badgeStyle: 'plain',
     edition: 'No.001 / 099',
     frameStyle: 'classic',
     accentColor: '#F5B971',
     backHeader: 'VICE ARCHIVE',
+    backHeaderColor: '#F5B971',
+    backFont: '"Noto Serif SC", "Songti SC", "SimSun", "Microsoft YaHei", serif',
     backEmblem: 'star8',
     backColor: '#0C1220',
     backPattern: 0,
     edgeMode: 0,
     edgeColor1: '#C9A65D',
     edgeColor2: '#8C5B18',
-    backNote: '暮色棕榈与霓虹余晖交织，随视角流转的立体光影与烫金轮廓。'
+    backNote: '暮色棕榈与霓虹余晖交织，随视角流转的立体光影与烫金轮廓。',
+    backNoteColor: '#EBF0FA'
   },
   canvases: {
     background: initialBg,
@@ -203,6 +210,7 @@ document.querySelectorAll('.mode-tab').forEach((btn) => {
 });
 
 const customSelects = initCustomSelects(document);
+initFontPickers({ $, state, customSelects, refreshAllCardOverlays, showToast });
 
 document.querySelectorAll('.sec-tab').forEach((btn) => {
   btn.addEventListener('click', () => {
@@ -282,6 +290,7 @@ $('sel-breakout').addEventListener('change', (e) => {
 });
 $('sel-texture-mode').addEventListener('change', (e) => { engine.setTextureMode(Number(e.target.value)); markHoloPresetCustom(); });
 $('sel-holo-pattern').addEventListener('change', (e) => { engine.setHoloParam('uHoloPattern', Number(e.target.value)); markHoloPresetCustom(); });
+$('sel-dual-layer').addEventListener('change', (e) => { engine.setHoloParam('uDualLayer', Number(e.target.value)); markHoloPresetCustom(); });
 $('sel-holo-palette').addEventListener('change', (e) => {
   const v = Number(e.target.value);
   engine.setHoloParam('uPaletteMode', v);
@@ -332,6 +341,9 @@ function applyHoloPreset(presetKey, showFeedback = true) {
     }
     $('sel-holo-pattern').value = String(p.pattern);
     engine.setHoloParam('uHoloPattern', p.pattern);
+    const dualVal = p.dualLayer ?? 0;
+    $('sel-dual-layer').value = String(dualVal);
+    engine.setHoloParam('uDualLayer', dualVal);
     $('sel-holo-palette').value = String(p.palette);
     engine.setHoloParam('uPaletteMode', p.palette);
     colorUI.syncCustomPaletteEditorVisibility(p.palette);
