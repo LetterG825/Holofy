@@ -15,6 +15,7 @@ export function captureFrontalPNG(engine, filename = 'holofy-card.png') {
   const prevRot = engine.root.rotation.clone();
   const prevPos = engine.root.position.clone();
   const prevCoreVis = engine.meshes.core.visible;
+  const prevSceneBg = engine.scene.background;
   const prevView = engine.holoUniforms.uView.value.clone();
   const prevPixelRatio = engine.renderer.getPixelRatio();
   const prevSize = new THREE.Vector2();
@@ -36,6 +37,7 @@ export function captureFrontalPNG(engine, filename = 'holofy-card.png') {
   let dataUrl = '';
 
   try {
+    engine.scene.background = null;
     engine.meshes.core.visible = false;
     engine.root.rotation.set(0, facingBack ? Math.PI : 0, 0);
     engine.root.position.set(0, 0, 0);
@@ -91,7 +93,8 @@ export function captureFrontalPNG(engine, filename = 'holofy-card.png') {
 
     engine.renderer.setPixelRatio(prevPixelRatio);
     engine.renderer.setSize(prevSize.x, prevSize.y, false);
-    engine.renderer.setClearColor(engine.theme === 'dark' ? 0x121212 : 0xf2f2f2, 1);
+    engine.renderer.setClearColor(engine.theme === 'dark' ? 0x000000 : 0xffffff, 1);
+    engine.scene.background = prevSceneBg;
     engine.meshes.core.visible = prevCoreVis;
     engine.root.rotation.copy(prevRot);
     engine.root.position.copy(prevPos);

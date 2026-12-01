@@ -114,8 +114,8 @@ export async function exportStandaloneHTML({
 <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no,viewport-fit=cover" />
 <title>${safeTitle}</title>
 <style>
-  :root{--bg:#f2f2f2;--fg:#141414;--surface:rgba(255,255,255,0.90);--border:rgba(0,0,0,0.10);--hover:rgba(0,0,0,0.06);--act-bg:#181818;--act-fg:#ffffff}
-  body[data-theme='dark']{--bg:#121212;--fg:#f5f5f5;--surface:rgba(24,24,24,0.88);--border:rgba(255,255,255,0.12);--hover:rgba(255,255,255,0.10);--act-bg:#f5d487;--act-fg:#121212}
+  :root{--bg:#ffffff;--fg:#141414;--surface:rgba(244,244,244,0.92);--border:rgba(0,0,0,0.10);--hover:rgba(0,0,0,0.06);--act-bg:#181818;--act-fg:#ffffff}
+  body[data-theme='dark']{--bg:#000000;--fg:#f5f5f5;--surface:rgba(26,26,26,0.90);--border:rgba(255,255,255,0.14);--hover:rgba(255,255,255,0.10);--act-bg:#f5d487;--act-fg:#121212}
   *{box-sizing:border-box;margin:0;padding:0}
   html,body{width:100%;height:100%;height:100dvh;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--fg);transition:background-color 0.2s ease,color 0.2s ease}
   #stage{width:100%;height:100%;height:100dvh;cursor:grab;touch-action:none}
@@ -169,8 +169,8 @@ export async function exportStandaloneHTML({
 
   let curTheme = DATA.theme === 'dark' ? 'dark' : 'light';
   const stage = document.getElementById('stage');
-  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-  renderer.setClearColor(curTheme === 'dark' ? 0x121212 : 0xf2f2f2, 1);
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
+  renderer.setClearColor(curTheme === 'dark' ? 0x000000 : 0xffffff, 1);
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.NeutralToneMapping;
@@ -398,7 +398,7 @@ export async function exportStandaloneHTML({
   bTheme.onclick = () => {
     curTheme = curTheme === 'dark' ? 'light' : 'dark';
     document.body.dataset.theme = curTheme;
-    renderer.setClearColor(curTheme === 'dark' ? 0x121212 : 0xf2f2f2, 1);
+    renderer.setClearColor(curTheme === 'dark' ? 0x000000 : 0xffffff, 1);
     bTheme.textContent = curTheme === 'dark' ? '浅色背景' : '深色背景';
   };
 
@@ -436,7 +436,7 @@ export async function exportStandaloneHTML({
       if (DATA.mode === 'lenticular') { ty = Math.sin(el * 0.75) * 1.08; tx = Math.sin(el * 0.55) * 0.08; }
       else { ty += dt * 0.65; tx = Math.sin(el * 0.85) * 0.14; }
     }
-    const k = 1 - Math.exp(-dt * 8.5);
+    const k = 1 - Math.exp(-dt * (dragMode ? 24.0 : 10.5));
     rx += (tx - rx) * k; ry += (ty - ry) * k;
     px += (tpx - px) * k; py += (tpy - py) * k;
     root.rotation.set(rx, ry, 0);

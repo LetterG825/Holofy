@@ -18,7 +18,7 @@ import {
   createLentEffectFragment
 } from '../shaders/index.js';
 
-function makeCanvasTexture(canvas, maxAniso = 16) {
+function makeCanvasTexture(canvas, maxAniso = 8) {
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.NoColorSpace;
   tex.generateMipmaps = true;
@@ -60,10 +60,10 @@ export class HoloCardStudioEngine {
 
     this.renderer = new THREE.WebGLRenderer({
       antialias: true,
-      alpha: true,
-      preserveDrawingBuffer: true
+      alpha: false,
+      powerPreference: 'high-performance'
     });
-    this.renderer.setClearColor(0xf2f2f2, 1);
+    this.renderer.setClearColor(0xffffff, 1);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.NeutralToneMapping;
@@ -78,8 +78,8 @@ export class HoloCardStudioEngine {
     this.camera.position.set(0, 0, 21.5);
     this.camera.lookAt(0, 0, 0);
 
-    this.maxAniso = Math.min(16, this.renderer.capabilities.getMaxAnisotropy() || 8);
-    const msaaSamples = Math.min(8, this.renderer.capabilities.maxSamples || 4);
+    this.maxAniso = Math.min(8, this.renderer.capabilities.getMaxAnisotropy() || 4);
+    const msaaSamples = Math.min(4, this.renderer.capabilities.maxSamples || 0);
     const msaaTarget = new THREE.WebGLRenderTarget(800, 1000, {
       samples: msaaSamples,
       type: THREE.HalfFloatType
@@ -413,7 +413,7 @@ export class HoloCardStudioEngine {
 
   setTheme(theme) {
     this.theme = theme === 'dark' ? 'dark' : 'light';
-    this.renderer.setClearColor(this.theme === 'dark' ? 0x121212 : 0xf2f2f2, 1);
+    this.renderer.setClearColor(this.theme === 'dark' ? 0x000000 : 0xffffff, 1);
   }
 
   updateTexture(slot, canvasOrImage) {
@@ -557,7 +557,8 @@ export class HoloCardStudioEngine {
           this.targetX = Math.sin(this.elapsed * 0.85) * 0.14;
         }
       }
-      const ease = 1 - Math.exp(-dt * 8.5);
+      const damping = this.dragging ? 24.0 : 10.5;
+      const ease = 1 - Math.exp(-dt * damping);
       this.rotationX += (this.targetX - this.rotationX) * ease;
       this.rotationY += (this.targetY - this.rotationY) * ease;
       this.panX += (this.targetPanX - this.panX) * ease;

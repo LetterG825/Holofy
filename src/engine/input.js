@@ -41,7 +41,6 @@ export function bindStageInteractions(engine) {
       engine.targetPanY = THREE.MathUtils.clamp(engine.targetPanY - dy * panScale, -5, 5);
     }
     engine.lastPointer = { x: e.clientX, y: e.clientY };
-    engine._emitState();
   });
 
   const endDrag = () => {
