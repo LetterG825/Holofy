@@ -244,7 +244,7 @@ export async function exportCardGLB({ mode, meta, canvases, metallicColor, finis
 
   dispose();
 
-  const slug = (meta.title || 'holo-card').replace(/\s+/g, '-');
+  const slug = (meta.title || 'holofy-card').replace(/\s+/g, '-');
   downloadBlob(new Blob([glbBuffer], { type: 'model/gltf-binary' }), `${slug}.glb`);
 }
 
@@ -273,7 +273,7 @@ export async function exportCardUSDZ({ mode, meta, canvases, metallicColor, fini
 
   dispose();
 
-  const slug = (meta.title || 'holo-card').replace(/\s+/g, '-');
+  const slug = (meta.title || 'holofy-card').replace(/\s+/g, '-');
   downloadBlob(new Blob([usdzArray], { type: 'model/vnd.usdz+zip' }), `${slug}.usdz`);
 }
 
@@ -327,7 +327,7 @@ export function exportStandaloneHTML({ mode, meta, canvases, holoParams, lentPar
     LENT_PARTICLES_FRAGMENT: createLentEffectFragment('particles')
   };
 
-  const safeTitle = (meta.title || 'Holo Card').replace(/[<>&"]/g, '');
+  const safeTitle = (meta.title || '闪卡工坊Holofy').replace(/[<>&"]/g, '');
   const safeSub = (meta.subtitle || '').replace(/[<>&"]/g, '');
   const safeEdition = `${meta.rarity || ''} ${meta.edition || ''}`.trim().replace(/[<>&"]/g, '');
 
@@ -571,6 +571,6 @@ renderer.setAnimationLoop(now=>{
 </body>
 </html>`;
 
-  const slug = (meta.title || 'holo-card').replace(/\s+/g, '-');
+  const slug = (meta.title || 'holofy-card').replace(/\s+/g, '-');
   downloadBlob(new Blob([html], { type: 'text/html;charset=utf-8' }), `${slug}.html`);
 }

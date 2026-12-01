@@ -463,11 +463,11 @@ export class HoloCardStudioEngine {
     this._emitState();
   }
 
-  capturePNG(filename = 'holo-card.png') {
+  capturePNG(filename = 'holofy-card.png') {
     return captureFrontalPNG(this, filename);
   }
 
-  recordShowcaseVideo(baseName = 'holo-card') {
+  recordShowcaseVideo(baseName = 'holofy-card') {
     return recordCardShowcaseVideo(this, baseName);
   }
 

@@ -121,7 +121,7 @@ export function bindExportsAndPromptsUI({ $, state, engine, getCustomPaletteStop
 
   $('btn-save-png').addEventListener('click', () => {
     closeExportMenu();
-    const slug = (state.meta.title || 'holo-card').replace(/\s+/g, '-');
+    const slug = (state.meta.title || 'holofy-card').replace(/\s+/g, '-');
     engine.capturePNG(`${slug}.png`);
     showToast('已导出正面透明 PNG（1024×1536）');
   });
@@ -131,7 +131,7 @@ export function bindExportsAndPromptsUI({ $, state, engine, getCustomPaletteStop
     exportBtn.textContent = '录制中 (2圈)...';
     exportBtn.classList.add('recording');
     try {
-      const slug = (state.meta.title || 'holo-card').replace(/\s+/g, '-');
+      const slug = (state.meta.title || 'holofy-card').replace(/\s+/g, '-');
       const res = await engine.recordShowcaseVideo(slug);
       showToast(`已导出 2 圈展示视频（${res.ext.toUpperCase()}）`);
     } catch (err) {

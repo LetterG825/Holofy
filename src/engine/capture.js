@@ -7,7 +7,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-export function captureFrontalPNG(engine, filename = 'holo-card.png') {
+export function captureFrontalPNG(engine, filename = 'holofy-card.png') {
   const outW = 1024;
   const outH = 1536;
 
@@ -98,7 +98,7 @@ export function captureFrontalPNG(engine, filename = 'holo-card.png') {
   return { width: outW, height: outH, dataUrl };
 }
 
-export function recordCardShowcaseVideo(engine, baseName = 'holo-card') {
+export function recordCardShowcaseVideo(engine, baseName = 'holofy-card') {
   if (!engine.renderer.domElement.captureStream || typeof MediaRecorder === 'undefined') {
     return Promise.reject(new Error('当前浏览器不支持画布录屏导出'));
   }

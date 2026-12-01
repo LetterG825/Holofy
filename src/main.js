@@ -1,5 +1,5 @@
 /**
- * Holo Card Studio — Clean Application Entry Point.
+ * 闪卡工坊Holofy — Application Entry Point.
  */
 import { createHolographicDemoAssets, createLenticularDemoAssets } from './canvas/demo-art.js';
 import {

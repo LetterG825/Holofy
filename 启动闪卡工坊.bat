@@ -1,10 +1,10 @@
 @echo off
 chcp 65001 >nul
-title Holo Card Web Studio - 本地闪卡工坊
+title 闪卡工坊Holofy
 cd /d "%~dp0"
 
 echo ==================================================
-echo   正在启动 Holo Card Web Studio (3D 全息闪卡工坊)
+echo   正在启动 闪卡工坊Holofy (3D 全息与光栅闪卡工坊)
 echo   默认地址: http://127.0.0.1:5173/
 echo   关闭本窗口即可停止本地服务
 echo ==================================================
