@@ -1,5 +1,6 @@
 /**
- * Asset Upload Slots, Drag-and-Drop Handlers, Auto-Lineart Extraction & Demo Reset.
+ * Asset Upload Slots, Unified Source-to-Canvas Normalization (1:1 Subject/Lineart Registration),
+ * Auto-Lineart Extraction & Demo Reset.
  */
 import {
   computeSubjectSafeMargins,
@@ -24,11 +25,74 @@ export function loadFileAsImage(file) {
   });
 }
 
-export function bindUploadControls({ $, state, engine, holoDemo, lentDemo, lentDemoLineA, lentDemoLineB, showToast }) {
+export function renderSlotCanvas(slot, sourceImg, layout) {
+  const width = layout.canvasW;
+  const height = layout.canvasH;
+  if (slot === 'subject') {
+    return normalizeImageToCardCanvas(sourceImg, { width, height, fit: 'contain', align: 'bottom' });
+  }
+  if (slot === 'lineart') {
+    return normalizeImageToCardCanvas(sourceImg, { width, height, fit: 'contain', align: 'bottom', bgFill: '#ffffff' });
+  }
+  return normalizeImageToCardCanvas(sourceImg, { width, height, fit: 'cover', align: 'center' });
+}
+
+export function bindUploadControls({ $, state, engine, builtinSources, showToast }) {
   function setThumb(slot, canvas) {
     const box = $(`thumb-${slot}`);
     if (!box) return;
     box.innerHTML = `<img src="${canvas.toDataURL('image/png')}" alt="${slot}" />`;
+  }
+
+  function applyNormalizedSlot(slot) {
+    const layout = state.layout;
+    if (slot === 'background') {
+      const canvas = renderSlotCanvas('background', state.sources.background, layout);
+      state.canvases.background = canvas;
+      engine.updateTexture('background', canvas);
+      setThumb('background', canvas);
+    } else if (slot === 'subject') {
+      const canvas = renderSlotCanvas('subject', state.sources.subject, layout);
+      state.canvases.subject = canvas;
+      engine.updateTexture('subject', canvas);
+      setThumb('subject', canvas);
+      const margins = computeSubjectSafeMargins(canvas);
+      engine.setSubjectSafeMargins(margins.maxShiftX, margins.maxShiftY);
+    } else if (slot === 'lineart') {
+      const canvas = state.lineartAutoFromSubject
+        ? extractLineartCanvas(state.canvases.subject, { invertForLenticular: false, strength: 1.75 })
+        : renderSlotCanvas('lineart', state.sources.lineart, layout);
+      state.canvases.lineart = canvas;
+      engine.updateTexture('lineart', canvas);
+      setThumb('lineart', canvas);
+    } else if (slot === 'imageA') {
+      const canvas = renderSlotCanvas('imageA', state.sources.imageA, layout);
+      const lineA = extractLineartCanvas(canvas, { invertForLenticular: true, strength: 1.5 });
+      state.canvases.imageA = canvas;
+      state.canvases.lineA = lineA;
+      engine.updateTexture('imageA', canvas);
+      engine.updateTexture('lineA', lineA);
+      setThumb('imageA', canvas);
+    } else if (slot === 'imageB') {
+      const canvas = renderSlotCanvas('imageB', state.sources.imageB, layout);
+      const lineB = extractLineartCanvas(canvas, { invertForLenticular: true, strength: 1.5 });
+      state.canvases.imageB = canvas;
+      state.canvases.lineB = lineB;
+      engine.updateTexture('imageB', canvas);
+      engine.updateTexture('lineB', lineB);
+      setThumb('imageB', canvas);
+    }
+  }
+
+  function rebuildAllLayerCanvases() {
+    applyNormalizedSlot('background');
+    applyNormalizedSlot('subject');
+    applyNormalizedSlot('lineart');
+    applyNormalizedSlot('imageA');
+    applyNormalizedSlot('imageB');
+    if (state.metaBgIsDefault) {
+      $('meta-background').textContent = `默认示例 · ${state.layout.canvasW}×${state.layout.canvasH}`;
+    }
   }
 
   setThumb('background', state.canvases.background);
@@ -48,56 +112,38 @@ export function bindUploadControls({ $, state, engine, holoDemo, lentDemo, lentD
       const info = inspectImageAlpha(img);
 
       if (slot === 'background') {
-        const canvas = normalizeImageToCardCanvas(img, 'cover');
-        state.canvases.background = canvas;
-        engine.updateTexture('background', canvas);
-        setThumb('background', canvas);
+        state.sources.background = img;
+        state.metaBgIsDefault = false;
+        applyNormalizedSlot('background');
         $('meta-background').textContent = `${file.name} · ${info.width}×${info.height}`;
         showToast('已更新背景层');
       } else if (slot === 'subject') {
-        const canvas = normalizeImageToCardCanvas(img, 'contain');
-        state.canvases.subject = canvas;
-        engine.updateTexture('subject', canvas);
-        setThumb('subject', canvas);
-        const margins = computeSubjectSafeMargins(canvas);
-        engine.setSubjectSafeMargins(margins.maxShiftX, margins.maxShiftY);
+        state.sources.subject = img;
+        applyNormalizedSlot('subject');
         $('meta-subject').textContent = info.hasAlpha
           ? `${file.name} · 透明通道正常`
           : `${file.name} · 未检测到透明通道`;
 
         if ($('chk-auto-extract-line').checked) {
-          const lineCanvas = extractLineartCanvas(canvas, { invertForLenticular: false, strength: 1.75 });
-          state.canvases.lineart = lineCanvas;
-          engine.updateTexture('lineart', lineCanvas);
-          setThumb('lineart', lineCanvas);
+          state.lineartAutoFromSubject = true;
+          applyNormalizedSlot('lineart');
           $('meta-lineart').textContent = '已从主体层自动提取';
         }
         showToast(info.hasAlpha ? '已更新主体层' : '主体层已上传，建议使用透明背景 PNG');
       } else if (slot === 'lineart') {
-        const canvas = normalizeImageToCardCanvas(img, 'contain');
-        state.canvases.lineart = canvas;
-        engine.updateTexture('lineart', canvas);
-        setThumb('lineart', canvas);
+        state.sources.lineart = img;
+        state.lineartAutoFromSubject = false;
+        applyNormalizedSlot('lineart');
         $('meta-lineart').textContent = `${file.name} · ${info.width}×${info.height}`;
         showToast('已更新线稿层');
       } else if (slot === 'imageA') {
-        const canvas = normalizeImageToCardCanvas(img, 'cover');
-        const lineA = extractLineartCanvas(canvas, { invertForLenticular: true, strength: 1.5 });
-        state.canvases.imageA = canvas;
-        state.canvases.lineA = lineA;
-        engine.updateTexture('imageA', canvas);
-        engine.updateTexture('lineA', lineA);
-        setThumb('imageA', canvas);
+        state.sources.imageA = img;
+        applyNormalizedSlot('imageA');
         $('meta-imageA').textContent = `${file.name} · ${info.width}×${info.height}`;
         showToast('已更新形态 A');
       } else if (slot === 'imageB') {
-        const canvas = normalizeImageToCardCanvas(img, 'cover');
-        const lineB = extractLineartCanvas(canvas, { invertForLenticular: true, strength: 1.5 });
-        state.canvases.imageB = canvas;
-        state.canvases.lineB = lineB;
-        engine.updateTexture('imageB', canvas);
-        engine.updateTexture('lineB', lineB);
-        setThumb('imageB', canvas);
+        state.sources.imageB = img;
+        applyNormalizedSlot('imageB');
         $('meta-imageB').textContent = `${file.name} · ${info.width}×${info.height}`;
         showToast('已更新形态 B');
       }
@@ -134,45 +180,36 @@ export function bindUploadControls({ $, state, engine, holoDemo, lentDemo, lentD
 
   $('btn-auto-lineart').addEventListener('click', (e) => {
     e.stopPropagation();
-    const lineCanvas = extractLineartCanvas(state.canvases.subject, { invertForLenticular: false, strength: 1.75 });
-    state.canvases.lineart = lineCanvas;
-    engine.updateTexture('lineart', lineCanvas);
-    setThumb('lineart', lineCanvas);
+    state.lineartAutoFromSubject = true;
+    applyNormalizedSlot('lineart');
     $('meta-lineart').textContent = '已从主体层自动提取';
     showToast('已从主体层提取线稿');
   });
 
   $('btn-reset-holo-demo').addEventListener('click', () => {
-    state.canvases.background = holoDemo.background;
-    state.canvases.subject = holoDemo.subject;
-    state.canvases.lineart = holoDemo.lineart;
-    engine.updateTexture('background', holoDemo.background);
-    engine.updateTexture('subject', holoDemo.subject);
-    engine.updateTexture('lineart', holoDemo.lineart);
-    const m = computeSubjectSafeMargins(holoDemo.subject);
-    engine.setSubjectSafeMargins(m.maxShiftX, m.maxShiftY);
-    setThumb('background', holoDemo.background);
-    setThumb('subject', holoDemo.subject);
-    setThumb('lineart', holoDemo.lineart);
-    $('meta-background').textContent = '默认示例 · 1024×1536';
+    state.sources.background = builtinSources.background;
+    state.sources.subject = builtinSources.subject;
+    state.sources.lineart = builtinSources.lineart;
+    state.lineartAutoFromSubject = false;
+    state.metaBgIsDefault = true;
+    applyNormalizedSlot('background');
+    applyNormalizedSlot('subject');
+    applyNormalizedSlot('lineart');
+    $('meta-background').textContent = `默认示例 · ${state.layout.canvasW}×${state.layout.canvasH}`;
     $('meta-subject').textContent = '默认示例 · 含透明通道';
     $('meta-lineart').textContent = '默认示例 · 白底黑线';
     showToast('已恢复默认示例');
   });
 
   $('btn-reset-lent-demo').addEventListener('click', () => {
-    state.canvases.imageA = lentDemo.imageA;
-    state.canvases.imageB = lentDemo.imageB;
-    state.canvases.lineA = lentDemoLineA;
-    state.canvases.lineB = lentDemoLineB;
-    engine.updateTexture('imageA', lentDemo.imageA);
-    engine.updateTexture('imageB', lentDemo.imageB);
-    engine.updateTexture('lineA', lentDemoLineA);
-    engine.updateTexture('lineB', lentDemoLineB);
-    setThumb('imageA', lentDemo.imageA);
-    setThumb('imageB', lentDemo.imageB);
+    state.sources.imageA = builtinSources.imageA;
+    state.sources.imageB = builtinSources.imageB;
+    applyNormalizedSlot('imageA');
+    applyNormalizedSlot('imageB');
     $('meta-imageA').textContent = '默认示例';
     $('meta-imageB').textContent = '默认示例';
     showToast('已恢复默认示例');
   });
+
+  return { rebuildAllLayerCanvases };
 }

@@ -1,7 +1,7 @@
 /**
  * 闪卡工坊Holofy — Application Entry Point.
  */
-import { loadBuiltinPresetAssets } from './canvas/demo-art.js';
+import { loadBuiltinPresetSources } from './canvas/demo-art.js';
 import {
   computeSubjectSafeMargins,
   extractLineartCanvas,
@@ -9,22 +9,36 @@ import {
   renderFrameCanvas,
   renderTypographyCanvas
 } from './canvas/frame-text.js';
+import { getCardLayout } from './config/card-layout.js';
 import { HoloCardStudioEngine } from './engine/studio.js';
 import { HOLO_PRESETS, LENT_PRESETS } from './config/presets.js';
 import { createColorAndGradientUI } from './ui/color-picker.js';
-import { bindUploadControls, loadFileAsImage } from './ui/uploads.js';
+import { bindUploadControls, loadFileAsImage, renderSlotCanvas } from './ui/uploads.js';
 import { bindExportsAndPromptsUI } from './ui/exports-ui.js';
 
 const $ = (id) => document.getElementById(id);
 
 async function bootstrap() {
-const { holo: holoDemo, lent: lentDemo } = await loadBuiltinPresetAssets();
-const lentDemoLineA = extractLineartCanvas(lentDemo.imageA, { invertForLenticular: true, strength: 1.5 });
-const lentDemoLineB = extractLineartCanvas(lentDemo.imageB, { invertForLenticular: true, strength: 1.5 });
+const builtinSources = await loadBuiltinPresetSources();
+const initialLayout = getCardLayout('vertical', '3:4');
+
+const initialBg = renderSlotCanvas('background', builtinSources.background, initialLayout);
+const initialSub = renderSlotCanvas('subject', builtinSources.subject, initialLayout);
+const initialLine = renderSlotCanvas('lineart', builtinSources.lineart, initialLayout);
+const initialImgA = renderSlotCanvas('imageA', builtinSources.imageA, initialLayout);
+const initialImgB = renderSlotCanvas('imageB', builtinSources.imageB, initialLayout);
+const initialLineA = extractLineartCanvas(initialImgA, { invertForLenticular: true, strength: 1.5 });
+const initialLineB = extractLineartCanvas(initialImgB, { invertForLenticular: true, strength: 1.5 });
 
 const state = {
   mode: 'holographic',
+  orientation: 'vertical',
+  aspect: '3:4',
+  layout: initialLayout,
+  lineartAutoFromSubject: false,
+  metaBgIsDefault: true,
   customEmblemImg: null,
+  sources: { ...builtinSources },
   meta: {
     title: '落日孤影',
     subtitle: 'VICE SUNSET · DRIFTER',
@@ -43,22 +57,22 @@ const state = {
     backNote: '暮色棕榈与霓虹余晖交织，随视角流转的立体光影与烫金轮廓。'
   },
   canvases: {
-    background: holoDemo.background,
-    subject: holoDemo.subject,
-    lineart: holoDemo.lineart,
+    background: initialBg,
+    subject: initialSub,
+    lineart: initialLine,
     frame: null,
     text: null,
     back: null,
-    imageA: lentDemo.imageA,
-    imageB: lentDemo.imageB,
-    lineA: lentDemoLineA,
-    lineB: lentDemoLineB
+    imageA: initialImgA,
+    imageB: initialImgB,
+    lineA: initialLineA,
+    lineB: initialLineB
   }
 };
 
-state.canvases.frame = renderFrameCanvas(state.meta);
-state.canvases.text = renderTypographyCanvas(state.meta);
-state.canvases.back = renderBackCanvas(state.meta, state.customEmblemImg);
+state.canvases.frame = renderFrameCanvas(state.meta, state.layout);
+state.canvases.text = renderTypographyCanvas(state.meta, state.layout);
+state.canvases.back = renderBackCanvas(state.meta, state.customEmblemImg, state.layout);
 
 const engine = new HoloCardStudioEngine($('stage'), state.canvases, (info) => {
   $('btn-auto').setAttribute('aria-pressed', String(info.auto));
@@ -70,7 +84,7 @@ const engine = new HoloCardStudioEngine($('stage'), state.canvases, (info) => {
   $('lent-angle-val').textContent = `${info.angleDeg}°`;
   $('btn-state-a').classList.toggle('active', Math.abs(info.angleDeg) < 14);
   $('btn-state-b').classList.toggle('active', Math.abs(info.angleDeg) >= 14);
-});
+}, state.layout);
 
 const initialMargins = computeSubjectSafeMargins(state.canvases.subject);
 engine.setSubjectSafeMargins(initialMargins.maxShiftX, initialMargins.maxShiftY);
@@ -85,15 +99,15 @@ function showToast(msg) {
 }
 
 function refreshAllCardOverlays() {
-  const frameCanvas = renderFrameCanvas(state.meta);
+  const frameCanvas = renderFrameCanvas(state.meta, state.layout);
   state.canvases.frame = frameCanvas;
   engine.updateTexture('frame', frameCanvas);
 
-  const textCanvas = renderTypographyCanvas(state.meta);
+  const textCanvas = renderTypographyCanvas(state.meta, state.layout);
   state.canvases.text = textCanvas;
   engine.updateTexture('text', textCanvas);
 
-  const backCanvas = renderBackCanvas(state.meta, state.customEmblemImg);
+  const backCanvas = renderBackCanvas(state.meta, state.customEmblemImg, state.layout);
   state.canvases.back = backCanvas;
   engine.updateTexture('back', backCanvas);
 
@@ -110,7 +124,25 @@ const colorUI = createColorAndGradientUI({
   $, state, engine, refreshAllCardOverlays, markHoloPresetCustom, showToast
 });
 
-bindUploadControls({ $, state, engine, holoDemo, lentDemo, lentDemoLineA, lentDemoLineB, showToast });
+const uploadCtrl = bindUploadControls({ $, state, engine, builtinSources, showToast });
+
+function applyCanvasLayout() {
+  state.layout = getCardLayout(state.orientation, state.aspect);
+  engine.setCardDimensions(state.layout);
+  uploadCtrl.rebuildAllLayerCanvases();
+  refreshAllCardOverlays();
+  const dirLabel = state.orientation === 'horizontal' ? '水平' : '垂直';
+  showToast(`已切换画幅：${dirLabel} ${state.aspect}`);
+}
+
+$('sel-orientation').addEventListener('change', (e) => {
+  state.orientation = e.target.value;
+  applyCanvasLayout();
+});
+$('sel-aspect').addEventListener('change', (e) => {
+  state.aspect = e.target.value;
+  applyCanvasLayout();
+});
 
 const { renderMetaPrompt } = bindExportsAndPromptsUI({
   $, state, engine, getCustomPaletteStops: colorUI.getCustomPaletteStops, showToast
@@ -167,6 +199,7 @@ document.querySelectorAll('.mode-tab').forEach((btn) => {
 
 document.querySelectorAll('.sec-tab').forEach((btn) => {
   btn.addEventListener('click', () => {
+    colorUI.closeColorPalette();
     const target = btn.dataset.tab;
     document.querySelectorAll('.sec-tab').forEach((b) => b.classList.toggle('active', b === btn));
     document.querySelectorAll('.tab-pane').forEach((pane) => {
@@ -235,7 +268,10 @@ $('sel-edge-mode').addEventListener('change', (e) => {
   setEdgeModeUI(Number(e.target.value));
   markHoloPresetCustom();
 });
-$('sel-breakout').addEventListener('change', (e) => engine.setHoloParam('uBreakout', Number(e.target.value)));
+$('sel-breakout').addEventListener('change', (e) => {
+  engine.setHoloParam('uBreakout', Number(e.target.value));
+  markHoloPresetCustom();
+});
 $('sel-texture-mode').addEventListener('change', (e) => { engine.setTextureMode(Number(e.target.value)); markHoloPresetCustom(); });
 $('sel-holo-pattern').addEventListener('change', (e) => { engine.setHoloParam('uHoloPattern', Number(e.target.value)); markHoloPresetCustom(); });
 $('sel-holo-palette').addEventListener('change', (e) => {
@@ -278,6 +314,9 @@ function applyHoloPreset(presetKey, showFeedback = true) {
   isApplyingPreset = true;
   try {
     $('sel-holo-preset').value = presetKey;
+    const breakoutVal = p.breakout ?? 1;
+    $('sel-breakout').value = String(breakoutVal);
+    engine.setHoloParam('uBreakout', breakoutVal);
     for (const [slId, valId, key, fmt] of holoSliders) {
       $(slId).value = String(p[key]);
       $(valId).textContent = fmt(p[key]);

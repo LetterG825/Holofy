@@ -41,6 +41,7 @@ uniform float uBackPattern;
 uniform float uEdgeMode;
 uniform vec3 uEdgeColor1;
 uniform vec3 uEdgeColor2;
+uniform float uAspect;
 uniform vec3 uView;
 uniform sampler2D tPalette;
 
@@ -143,7 +144,7 @@ vec2 bgParallax(vec2 p, float depthVal) {
 
 // 6 Anti-Moiré Physical Surface Textures
 vec3 surfaceTextureData(vec2 uv) {
-  vec2 p = vec2(uv.x, uv.y * 1.5);
+  vec2 p = vec2(uv.x, uv.y * uAspect);
   if (uTextureMode < 0.5) {
     return vec3(0.0);
   } else if (uTextureMode < 1.5) {
@@ -171,9 +172,10 @@ vec3 surfaceTextureData(vec2 uv) {
     return vec3(f2 * 0.045, f3 * 0.045, (f1 * 0.55 + (f2 + f3) * 0.35) * 1.10);
   } else if (uTextureMode < 4.5) {
     float warp = noise(p * 4.2) * 0.16 + noise(p * 9.5) * 0.045;
-    float d = length(p - vec2(0.5, 0.74)) + warp;
+    vec2 center = vec2(0.5, 0.5 * uAspect);
+    float d = length(p - center) + warp;
     float ridge = aaCos(d * 118.0);
-    vec2 dir = normalize((p - vec2(0.5, 0.74)) + vec2(0.0001));
+    vec2 dir = normalize((p - center) + vec2(0.0001));
     return vec3(dir * ridge * 0.065, ridge * 0.80);
   } else {
     vec2 rot = vec2(p.x + p.y, p.x - p.y) * 34.0;
@@ -187,7 +189,7 @@ vec3 surfaceTextureData(vec2 uv) {
 }
 
 vec2 crackedIcePrism(vec2 uv, vec3 V) {
-  vec2 q = vec2(uv.x, uv.y * 1.5) * 20.0;
+  vec2 q = vec2(uv.x, uv.y * uAspect) * 20.0;
   vec2 id = floor(q);
   vec2 f = fract(q);
   float minD = 9.0;
@@ -221,7 +223,7 @@ vec3 hexGrid(vec2 p) {
 }
 
 float cosmosStars(vec2 uv, vec3 V, float scale) {
-  vec2 q = vec2(uv.x, uv.y * 1.5) * scale;
+  vec2 q = vec2(uv.x, uv.y * uAspect) * scale;
   float fade = aaFreqFade(q * 0.35);
   vec2 id = floor(q);
   vec2 f = fract(q) - 0.5;
@@ -238,7 +240,7 @@ float cosmosStars(vec2 uv, vec3 V, float scale) {
 }
 
 float pinpointStars(vec2 p, vec3 V) {
-  vec2 q = vec2(p.x, p.y * 1.5) * 56.0;
+  vec2 q = vec2(p.x, p.y * uAspect) * 56.0;
   float fade = aaFreqFade(q * 0.45);
   vec2 id = floor(q);
   vec2 f = fract(q) - 0.5;

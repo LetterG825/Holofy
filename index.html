@@ -45,7 +45,7 @@
             <div class="export-sep"></div>
             <button class="export-item" id="btn-save-png" role="menuitem">
               <span class="exp-badge">PNG</span>
-              <span class="exp-text"><strong>正面透明卡面（PNG）</strong><small>1024 × 1536 正面纯卡片，透明圆角</small></span>
+              <span class="exp-text"><strong>正面透明卡面（PNG）</strong><small>按当前画幅导出正面透明圆角 PNG</small></span>
             </button>
             <button class="export-item" id="btn-record" role="menuitem">
               <span class="exp-badge">MP4</span>
@@ -91,7 +91,29 @@
         <div class="panel-scroll">
           <!-- TAB 1: 素材 -->
           <section class="tab-pane active" data-pane="assets">
-            <div id="holo-assets-group" class="panel-section first">
+            <div class="panel-section first">
+              <div class="section-head"><span class="section-title">画幅比例</span></div>
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="sel-orientation">画面方向</label>
+                  <select id="sel-orientation">
+                    <option value="vertical" selected>垂直</option>
+                    <option value="horizontal">水平</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="sel-aspect">画面比例</label>
+                  <select id="sel-aspect">
+                    <option value="1:1">1:1</option>
+                    <option value="2:3">2:3</option>
+                    <option value="3:4" selected>3:4</option>
+                    <option value="9:16">9:16</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div id="holo-assets-group" class="panel-section">
               <div class="section-head">
                 <span class="section-title">图层素材</span>
                 <button class="text-link" id="btn-reset-holo-demo">恢复示例</button>
@@ -104,7 +126,7 @@
                   <div class="upload-thumb" id="thumb-background"></div>
                   <div class="upload-info">
                     <div class="upload-title">背景层 <span class="badge">远景</span></div>
-                    <div class="upload-meta" id="meta-background">默认示例 · 1024×1536</div>
+                    <div class="upload-meta" id="meta-background">默认示例 · 1152×1536</div>
                     <div class="upload-actions"><span class="upload-cta">选择图片</span></div>
                   </div>
                 </div>
@@ -137,7 +159,7 @@
               </label>
             </div>
 
-            <div id="lent-assets-group" class="panel-section first hidden">
+            <div id="lent-assets-group" class="panel-section hidden">
               <div class="section-head">
                 <span class="section-title">双形态素材</span>
                 <button class="text-link" id="btn-reset-lent-demo">恢复示例</button>
@@ -198,38 +220,19 @@
                   <div class="form-group">
                     <label for="sel-holo-preset">工艺预设</label>
                     <select id="sel-holo-preset">
-                      <option value="standard" selected>经典斜闪</option>
-                      <option value="sunburst">彩虹放射</option>
-                      <option value="crimson">绯红烬焰</option>
-                      <option value="champagne">香槟珠光</option>
-                      <option value="gunmetal">暗银锋芒</option>
-                      <option value="liquidgold">流金砂箔</option>
-                      <option value="oilslick">油膜虹彩</option>
-                      <option value="glacier">冰晶素闪</option>
-                      <option value="deep3d">深景视差</option>
-                      <option value="prism">碎镜棱镜</option>
-                      <option value="starfield">宇宙星河</option>
-                      <option value="gilded">鎏金浮雕</option>
-                      <option value="cyber">赛博激光</option>
-                      <option value="fingerprint">指纹特绘</option>
-                      <option value="tide">水波涟漪</option>
-                      <option value="mosaic">棋盘魔方</option>
-                      <option value="vortex">旋涡星云</option>
-                      <option value="honeycomb">蜂巢机甲</option>
-                      <option value="magma">烈焰熔金</option>
-                      <option value="jade">翡翠云纹</option>
-                      <option value="ink">洒金宣纸</option>
-                      <option value="obsidian">黑金秘藏</option>
-                      <option value="raw">哑光原画</option>
-                      <option value="custom" disabled>自定义组合</option>
+                      <option value="standard" selected>经典斜闪</option><option value="sunburst">彩虹放射</option><option value="crimson">绯红烬焰</option>
+                      <option value="champagne">香槟珠光</option><option value="gunmetal">暗银锋芒</option><option value="liquidgold">流金砂箔</option>
+                      <option value="oilslick">油膜虹彩</option><option value="glacier">冰晶素闪</option><option value="deep3d">深景视差</option>
+                      <option value="prism">碎镜棱镜</option><option value="starfield">宇宙星河</option><option value="gilded">鎏金浮雕</option>
+                      <option value="cyber">赛博激光</option><option value="fingerprint">指纹特绘</option><option value="tide">水波涟漪</option>
+                      <option value="mosaic">棋盘魔方</option><option value="vortex">旋涡星云</option><option value="honeycomb">蜂巢机甲</option>
+                      <option value="magma">烈焰熔金</option><option value="jade">翡翠云纹</option><option value="ink">洒金宣纸</option>
+                      <option value="obsidian">黑金秘藏</option><option value="raw">哑光原画</option><option value="custom" disabled>自定义组合</option>
                     </select>
                   </div>
                   <div class="form-group">
                     <label for="sel-breakout">景深层级</label>
-                    <select id="sel-breakout">
-                      <option value="1" selected>破框立体</option>
-                      <option value="0">窗内景深</option>
-                    </select>
+                    <select id="sel-breakout"><option value="1" selected>破框立体</option><option value="0">窗内景深</option></select>
                   </div>
                 </div>
               </div>
@@ -240,34 +243,19 @@
                   <div class="form-group">
                     <label for="sel-holo-pattern">全息底纹</label>
                     <select id="sel-holo-pattern">
-                      <option value="0" selected>平滑斜闪</option>
-                      <option value="10">放射光束</option>
-                      <option value="11">油膜虹彩</option>
-                      <option value="1">碎镜棱镜</option>
-                      <option value="2">宇宙星尘</option>
-                      <option value="3">激光微栅</option>
-                      <option value="4">不规则金箔</option>
-                      <option value="5">水波涟漪</option>
-                      <option value="6">棋盘格栅</option>
-                      <option value="7">旋涡星云</option>
-                      <option value="8">蜂巢晶格</option>
-                      <option value="9">烫金云纹</option>
+                      <option value="0" selected>平滑斜闪</option><option value="10">放射光束</option><option value="11">油膜虹彩</option>
+                      <option value="1">碎镜棱镜</option><option value="2">宇宙星尘</option><option value="3">激光微栅</option>
+                      <option value="4">不规则金箔</option><option value="5">水波涟漪</option><option value="6">棋盘格栅</option>
+                      <option value="7">旋涡星云</option><option value="8">蜂巢晶格</option><option value="9">烫金云纹</option>
                     </select>
                   </div>
                   <div class="form-group">
                     <label for="sel-holo-palette">全息色谱</label>
                     <select id="sel-holo-palette">
-                      <option value="0" selected>经典彩虹</option>
-                      <option value="1">24K 鎏金</option>
-                      <option value="2">赛博霓虹</option>
-                      <option value="3">冰蓝极光</option>
-                      <option value="4">冷铂银</option>
-                      <option value="5">烈焰熔岩</option>
-                      <option value="6">翡翠幻彩</option>
-                      <option value="7">暮紫幻境</option>
-                      <option value="8">香槟玫瑰</option>
-                      <option value="9">暗银绯红</option>
-                      <option value="10">自定义渐变</option>
+                      <option value="0" selected>经典彩虹</option><option value="1">24K 鎏金</option><option value="2">赛博霓虹</option>
+                      <option value="3">冰蓝极光</option><option value="4">冷铂银</option><option value="5">烈焰熔岩</option>
+                      <option value="6">翡翠幻彩</option><option value="7">暮紫幻境</option><option value="8">香槟玫瑰</option>
+                      <option value="9">暗银绯红</option><option value="10">自定义渐变</option>
                     </select>
                   </div>
                 </div>
@@ -380,28 +368,28 @@
                   <input type="range" id="sl-lent-flip" min="10" max="40" step="1" value="24" />
                 </div>
                 <div class="slider-item">
-                  <div class="slider-head"><label for="sl-lent-soft">过渡柔和度</label><output id="val-lent-soft">0.26</output></div>
-                  <input type="range" id="sl-lent-soft" min="0.06" max="0.48" step="0.02" value="0.26" />
+                  <div class="slider-head"><label for="sl-lent-soft">过渡柔和度</label><output id="val-lent-soft">0.22</output></div>
+                  <input type="range" id="sl-lent-soft" min="0.06" max="0.48" step="0.02" value="0.22" />
                 </div>
                 <div class="slider-item">
-                  <div class="slider-head"><label for="sl-lent-pitch">光栅密度</label><output id="val-lent-pitch">68</output></div>
-                  <input type="range" id="sl-lent-pitch" min="24" max="140" step="2" value="68" />
+                  <div class="slider-head"><label for="sl-lent-pitch">光栅密度</label><output id="val-lent-pitch">72</output></div>
+                  <input type="range" id="sl-lent-pitch" min="24" max="140" step="2" value="72" />
                 </div>
                 <div class="slider-item">
-                  <div class="slider-head"><label for="sl-lent-gloss">表面光泽</label><output id="val-lent-gloss">85%</output></div>
-                  <input type="range" id="sl-lent-gloss" min="0" max="1.6" step="0.05" value="0.85" />
+                  <div class="slider-head"><label for="sl-lent-gloss">表面光泽</label><output id="val-lent-gloss">55%</output></div>
+                  <input type="range" id="sl-lent-gloss" min="0" max="1.6" step="0.05" value="0.55" />
                 </div>
                 <div class="slider-item">
-                  <div class="slider-head"><label for="sl-lent-foil">全息强度</label><output id="val-lent-foil">85%</output></div>
-                  <input type="range" id="sl-lent-foil" min="0" max="1.5" step="0.05" value="0.85" />
+                  <div class="slider-head"><label for="sl-lent-foil">全息强度</label><output id="val-lent-foil">45%</output></div>
+                  <input type="range" id="sl-lent-foil" min="0" max="1.5" step="0.05" value="0.45" />
                 </div>
                 <div class="slider-item">
-                  <div class="slider-head"><label for="sl-lent-particles">星点密度</label><output id="val-lent-particles">72%</output></div>
-                  <input type="range" id="sl-lent-particles" min="0" max="1.5" step="0.05" value="0.72" />
+                  <div class="slider-head"><label for="sl-lent-particles">星点密度</label><output id="val-lent-particles">25%</output></div>
+                  <input type="range" id="sl-lent-particles" min="0" max="1.5" step="0.05" value="0.25" />
                 </div>
                 <div class="slider-item">
-                  <div class="slider-head"><label for="sl-lent-glow">轮廓辉光</label><output id="val-lent-glow">72%</output></div>
-                  <input type="range" id="sl-lent-glow" min="0" max="1.5" step="0.05" value="0.72" />
+                  <div class="slider-head"><label for="sl-lent-glow">轮廓辉光</label><output id="val-lent-glow">0%</output></div>
+                  <input type="range" id="sl-lent-glow" min="0" max="1.5" step="0.05" value="0.00" />
                 </div>
               </div>
             </div>
@@ -581,7 +569,7 @@
       </aside>
     </div>
 
-    <div class="palette-popover hidden" id="palette-box" role="dialog" aria-label="色盘">
+    <div class="inline-color-panel hidden" id="palette-box" role="region" aria-label="色盘">
       <div class="palette-pop-head"><span id="palette-pop-title">选择颜色</span></div>
       <div class="sv-pad-wrap">
         <canvas id="sv-canvas" width="320" height="140"></canvas>

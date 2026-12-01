@@ -8,8 +8,9 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 export function captureFrontalPNG(engine, filename = 'holofy-card.png') {
-  const outW = 1024;
-  const outH = 1536;
+  const layout = engine.layout || { canvasW: 1152, canvasH: 1536, cardW: 5.679, cardH: 7.572, radius: 0.295 };
+  const outW = layout.canvasW;
+  const outH = layout.canvasH;
 
   const prevRot = engine.root.rotation.clone();
   const prevPos = engine.root.position.clone();
@@ -23,8 +24,8 @@ export function captureFrontalPNG(engine, filename = 'holofy-card.png') {
   const normYaw = ((((engine.rotationY % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
   const facingBack = Math.abs(normYaw) > Math.PI / 2;
 
-  const halfW = 5.2 / 2;
-  const halfH = 7.8 / 2;
+  const halfW = layout.cardW / 2;
+  const halfH = layout.cardH / 2;
   const orthoCam = new THREE.OrthographicCamera(-halfW, halfW, halfH, -halfH, 0.1, 50);
   orthoCam.position.set(0, 0, 20);
   orthoCam.lookAt(0, 0, 0);
@@ -59,7 +60,7 @@ export function captureFrontalPNG(engine, filename = 'holofy-card.png') {
   clipCanvas.width = outW;
   clipCanvas.height = outH;
   const ctx = clipCanvas.getContext('2d');
-  const r = Math.round((0.28 / 5.2) * outW) - 1;
+  const r = Math.round((layout.radius / layout.cardW) * outW) - 1;
   ctx.beginPath();
   ctx.moveTo(r, 0);
   ctx.lineTo(outW - r, 0);

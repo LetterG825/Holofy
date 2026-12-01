@@ -11,12 +11,15 @@ export {
   normalizeImageToCardCanvas
 } from './image-ops.js';
 
-export function renderFrameCanvas(meta) {
+export function renderFrameCanvas(meta, layout = null) {
+  const W = layout?.canvasW || CARD_W;
+  const H = layout?.canvasH || CARD_H;
+  const s = Math.min(W, H) / 1024;
   const canvas = document.createElement('canvas');
-  canvas.width = CARD_W;
-  canvas.height = CARD_H;
+  canvas.width = W;
+  canvas.height = H;
   const ctx = canvas.getContext('2d');
-  ctx.clearRect(0, 0, CARD_W, CARD_H);
+  ctx.clearRect(0, 0, W, H);
 
   const style = meta.frameStyle || 'classic';
   if (style === 'none' || style === 'nameplate') return canvas;
@@ -25,39 +28,42 @@ export function renderFrameCanvas(meta) {
   ctx.save();
 
   if (style === 'classic') {
+    const m1 = 42 * s;
+    const m2 = 56 * s;
     ctx.strokeStyle = accent;
-    ctx.lineWidth = 4;
-    roundRect(ctx, 42, 42, CARD_W - 84, CARD_H - 84, 34);
+    ctx.lineWidth = 4 * s;
+    roundRect(ctx, m1, m1, W - m1 * 2, H - m1 * 2, 34 * s);
     ctx.stroke();
 
     ctx.strokeStyle = 'rgba(255,255,255,0.42)';
-    ctx.lineWidth = 1.5;
-    roundRect(ctx, 56, 56, CARD_W - 112, CARD_H - 112, 26);
+    ctx.lineWidth = 1.5 * s;
+    roundRect(ctx, m2, m2, W - m2 * 2, H - m2 * 2, 26 * s);
     ctx.stroke();
 
     const corners = [
-      [56, 56],
-      [CARD_W - 56, 56],
-      [56, CARD_H - 56],
-      [CARD_W - 56, CARD_H - 56]
+      [m2, m2],
+      [W - m2, m2],
+      [m2, H - m2],
+      [W - m2, H - m2]
     ];
     ctx.fillStyle = accent;
-    for (const [cx, cy] of corners) drawDiamond(ctx, cx, cy, 8);
+    for (const [cx, cy] of corners) drawDiamond(ctx, cx, cy, 8 * s);
   } else if (style === 'minimal') {
+    const m = 44 * s;
     ctx.strokeStyle = 'rgba(255,255,255,0.42)';
-    ctx.lineWidth = 2.5;
-    roundRect(ctx, 44, 44, CARD_W - 88, CARD_H - 88, 30);
+    ctx.lineWidth = 2.5 * s;
+    roundRect(ctx, m, m, W - m * 2, H - m * 2, 30 * s);
     ctx.stroke();
   } else if (style === 'cyber') {
     ctx.strokeStyle = accent;
-    ctx.lineWidth = 5;
-    const m = 48;
-    const len = 76;
+    ctx.lineWidth = 5 * s;
+    const m = 48 * s;
+    const len = 76 * s;
     const brackets = [
       [m, m + len, m, m, m + len, m],
-      [CARD_W - m - len, m, CARD_W - m, m, CARD_W - m, m + len],
-      [m, CARD_H - m - len, m, CARD_H - m, m + len, CARD_H - m],
-      [CARD_W - m - len, CARD_H - m, CARD_W - m, CARD_H - m, CARD_W - m, CARD_H - m - len]
+      [W - m - len, m, W - m, m, W - m, m + len],
+      [m, H - m - len, m, H - m, m + len, H - m],
+      [W - m - len, H - m, W - m, H - m, W - m, H - m - len]
     ];
     for (const [x1, y1, x2, y2, x3, y3] of brackets) {
       ctx.beginPath();
@@ -67,30 +73,32 @@ export function renderFrameCanvas(meta) {
       ctx.stroke();
     }
     ctx.strokeStyle = 'rgba(255,255,255,0.28)';
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 2 * s;
     ctx.beginPath();
-    ctx.moveTo(m + 96, m);
-    ctx.lineTo(CARD_W - m - 96, m);
-    ctx.moveTo(m + 96, CARD_H - m);
-    ctx.lineTo(CARD_W - m - 96, CARD_H - m);
+    ctx.moveTo(m + 96 * s, m);
+    ctx.lineTo(W - m - 96 * s, m);
+    ctx.moveTo(m + 96 * s, H - m);
+    ctx.lineTo(W - m - 96 * s, H - m);
     ctx.stroke();
   } else if (style === 'ornate') {
+    const m1 = 40 * s;
+    const m2 = 60 * s;
     ctx.strokeStyle = accent;
-    ctx.lineWidth = 4;
-    roundRect(ctx, 40, 40, CARD_W - 80, CARD_H - 80, 36);
+    ctx.lineWidth = 4 * s;
+    roundRect(ctx, m1, m1, W - m1 * 2, H - m1 * 2, 36 * s);
     ctx.stroke();
 
-    ctx.lineWidth = 2;
-    roundRect(ctx, 60, 60, CARD_W - 120, CARD_H - 120, 22);
+    ctx.lineWidth = 2 * s;
+    roundRect(ctx, m2, m2, W - m2 * 2, H - m2 * 2, 22 * s);
     ctx.stroke();
 
-    const r = 46;
-    ctx.lineWidth = 2.5;
+    const r = 46 * s;
+    ctx.lineWidth = 2.5 * s;
     const arcs = [
-      [60, 60, 0, Math.PI * 0.5],
-      [CARD_W - 60, 60, Math.PI * 0.5, Math.PI],
-      [CARD_W - 60, CARD_H - 60, Math.PI, Math.PI * 1.5],
-      [60, CARD_H - 60, Math.PI * 1.5, Math.PI * 2]
+      [m2, m2, 0, Math.PI * 0.5],
+      [W - m2, m2, Math.PI * 0.5, Math.PI],
+      [W - m2, H - m2, Math.PI, Math.PI * 1.5],
+      [m2, H - m2, Math.PI * 1.5, Math.PI * 2]
     ];
     for (const [ax, ay, a0, a1] of arcs) {
       ctx.beginPath();
@@ -98,47 +106,51 @@ export function renderFrameCanvas(meta) {
       ctx.stroke();
     }
     ctx.fillStyle = accent;
-    drawDiamond(ctx, CARD_W / 2, 40, 11);
-    drawDiamond(ctx, CARD_W / 2, CARD_H - 40, 11);
-    drawDiamond(ctx, 40, CARD_H / 2, 9);
-    drawDiamond(ctx, CARD_W - 40, CARD_H / 2, 9);
+    drawDiamond(ctx, W / 2, m1, 11 * s);
+    drawDiamond(ctx, W / 2, H - m1, 11 * s);
+    drawDiamond(ctx, m1, H / 2, 9 * s);
+    drawDiamond(ctx, W - m1, H / 2, 9 * s);
   } else if (style === 'japanese') {
-    const m = 44;
-    const ch = 42;
+    const m = 44 * s;
+    const ch = 42 * s;
     ctx.strokeStyle = accent;
-    ctx.lineWidth = 4;
+    ctx.lineWidth = 4 * s;
     ctx.beginPath();
     ctx.moveTo(m + ch, m);
-    ctx.lineTo(CARD_W - m - ch, m);
-    ctx.lineTo(CARD_W - m, m + ch);
-    ctx.lineTo(CARD_W - m, CARD_H - m - ch);
-    ctx.lineTo(CARD_W - m - ch, CARD_H - m);
-    ctx.lineTo(m + ch, CARD_H - m);
-    ctx.lineTo(m, CARD_H - m - ch);
+    ctx.lineTo(W - m - ch, m);
+    ctx.lineTo(W - m, m + ch);
+    ctx.lineTo(W - m, H - m - ch);
+    ctx.lineTo(W - m - ch, H - m);
+    ctx.lineTo(m + ch, H - m);
+    ctx.lineTo(m, H - m - ch);
     ctx.lineTo(m, m + ch);
     ctx.closePath();
     ctx.stroke();
 
     ctx.strokeStyle = 'rgba(255,255,255,0.32)';
-    ctx.lineWidth = 1.5;
-    roundRect(ctx, 60, 60, CARD_W - 120, CARD_H - 120, 12);
+    ctx.lineWidth = 1.5 * s;
+    const m2 = 60 * s;
+    roundRect(ctx, m2, m2, W - m2 * 2, H - m2 * 2, 12 * s);
     ctx.stroke();
   } else if (style === 'slab') {
+    const m1 = 36 * s;
+    const m2 = 56 * s;
+    const headH = 110 * s;
     ctx.strokeStyle = 'rgba(255,255,255,0.5)';
-    ctx.lineWidth = 3;
-    roundRect(ctx, 36, 36, CARD_W - 72, CARD_H - 72, 32);
+    ctx.lineWidth = 3 * s;
+    roundRect(ctx, m1, m1, W - m1 * 2, H - m1 * 2, 32 * s);
     ctx.stroke();
 
     ctx.fillStyle = 'rgba(10, 12, 18, 0.78)';
-    roundRect(ctx, 56, 56, CARD_W - 112, 110, 18);
+    roundRect(ctx, m2, m2, W - m2 * 2, headH, 18 * s);
     ctx.fill();
     ctx.strokeStyle = accent;
-    ctx.lineWidth = 2.5;
+    ctx.lineWidth = 2.5 * s;
     ctx.stroke();
 
     ctx.strokeStyle = 'rgba(255,255,255,0.28)';
-    ctx.lineWidth = 2;
-    roundRect(ctx, 56, 184, CARD_W - 112, CARD_H - 240, 20);
+    ctx.lineWidth = 2 * s;
+    roundRect(ctx, m2, m2 + headH + 18 * s, W - m2 * 2, H - (m2 * 2 + headH + 18 * s), 20 * s);
     ctx.stroke();
   }
 
@@ -146,12 +158,15 @@ export function renderFrameCanvas(meta) {
   return canvas;
 }
 
-export function renderTypographyCanvas(meta) {
+export function renderTypographyCanvas(meta, layout = null) {
+  const W = layout?.canvasW || CARD_W;
+  const H = layout?.canvasH || CARD_H;
+  const s = Math.min(W, H) / 1024;
   const canvas = document.createElement('canvas');
-  canvas.width = CARD_W;
-  canvas.height = CARD_H;
+  canvas.width = W;
+  canvas.height = H;
   const ctx = canvas.getContext('2d');
-  ctx.clearRect(0, 0, CARD_W, CARD_H);
+  ctx.clearRect(0, 0, W, H);
 
   const style = meta.frameStyle || 'classic';
   if (style === 'none') return canvas;
@@ -164,104 +179,105 @@ export function renderTypographyCanvas(meta) {
   const accent = meta.accentColor || '#F5D487';
 
   ctx.save();
-  const topY = style === 'slab' ? 111 : 108;
+  const topY = (style === 'slab' ? 111 : 108) * s;
 
   if (rarity) {
     ctx.save();
-    ctx.font = '800 30px "Inter", "PingFang SC", "Microsoft YaHei", sans-serif';
-    const boxW = ctx.measureText(rarity).width + 40;
-    const boxH = 50;
-    const bx = 86;
+    ctx.font = `800 ${Math.round(30 * s)}px "Inter", "PingFang SC", "Microsoft YaHei", sans-serif`;
+    const boxW = ctx.measureText(rarity).width + 40 * s;
+    const boxH = 50 * s;
+    const bx = 86 * s;
     const by = topY - boxH / 2;
 
     if (badgeStyle === 'plain') {
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
       ctx.shadowColor = 'rgba(0,0,0,0.8)';
-      ctx.shadowBlur = 12;
+      ctx.shadowBlur = 12 * s;
       ctx.fillStyle = accent;
       ctx.fillText(rarity, bx, topY);
     } else if (badgeStyle === 'outline') {
       ctx.strokeStyle = accent;
-      ctx.lineWidth = 2.5;
-      roundRect(ctx, bx, by, boxW, boxH, 10);
+      ctx.lineWidth = 2.5 * s;
+      roundRect(ctx, bx, by, boxW, boxH, 10 * s);
       ctx.stroke();
       ctx.fillStyle = accent;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.shadowColor = 'rgba(0,0,0,0.75)';
-      ctx.shadowBlur = 8;
-      ctx.fillText(rarity, bx + boxW / 2, topY + 1);
+      ctx.shadowBlur = 8 * s;
+      ctx.fillText(rarity, bx + boxW / 2, topY + s);
     } else if (badgeStyle === 'glass') {
       ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
-      roundRect(ctx, bx, by, boxW, boxH, 12);
+      roundRect(ctx, bx, by, boxW, boxH, 12 * s);
       ctx.fill();
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.48)';
-      ctx.lineWidth = 1.8;
+      ctx.lineWidth = 1.8 * s;
       ctx.stroke();
       ctx.fillStyle = '#ffffff';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.shadowColor = 'rgba(0,0,0,0.6)';
-      ctx.shadowBlur = 8;
-      ctx.fillText(rarity, bx + boxW / 2, topY + 1);
+      ctx.shadowBlur = 8 * s;
+      ctx.fillText(rarity, bx + boxW / 2, topY + s);
     } else if (badgeStyle === 'seal') {
-      const s = 54;
+      const sz = 54 * s;
       ctx.fillStyle = 'rgba(180, 36, 36, 0.88)';
-      roundRect(ctx, bx, topY - s / 2, s, s, 8);
+      roundRect(ctx, bx, topY - sz / 2, sz, sz, 8 * s);
       ctx.fill();
       ctx.strokeStyle = accent;
-      ctx.lineWidth = 2.5;
+      ctx.lineWidth = 2.5 * s;
       ctx.stroke();
       ctx.fillStyle = '#fff8ec';
-      ctx.font = '800 24px "Noto Serif SC", "Microsoft YaHei", serif';
+      ctx.font = `800 ${Math.round(24 * s)}px "Noto Serif SC", "Microsoft YaHei", serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(rarity.slice(0, 4), bx + s / 2, topY + 1);
+      ctx.fillText(rarity.slice(0, 4), bx + sz / 2, topY + s);
     } else {
       ctx.fillStyle = 'rgba(10, 12, 18, 0.72)';
-      roundRect(ctx, bx, by, boxW, boxH, 10);
+      roundRect(ctx, bx, by, boxW, boxH, 10 * s);
       ctx.fill();
       ctx.strokeStyle = accent;
-      ctx.lineWidth = 2.2;
+      ctx.lineWidth = 2.2 * s;
       ctx.stroke();
       ctx.fillStyle = accent;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(rarity, bx + boxW / 2, topY + 1);
+      ctx.fillText(rarity, bx + boxW / 2, topY + s);
     }
     ctx.restore();
   }
 
   if (edition) {
     ctx.save();
-    ctx.font = '700 27px "JetBrains Mono", "Consolas", monospace';
+    ctx.font = `700 ${Math.round(27 * s)}px "JetBrains Mono", "Consolas", monospace`;
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
     ctx.shadowColor = 'rgba(0,0,0,0.82)';
-    ctx.shadowBlur = 12;
+    ctx.shadowBlur = 12 * s;
     ctx.fillStyle = 'rgba(255,255,255,0.92)';
-    ctx.fillText(edition, CARD_W - 86, topY);
+    ctx.fillText(edition, W - 86 * s, topY);
     ctx.restore();
   }
 
   if (title || subtitle) {
     const isNameplate = style === 'nameplate';
+    const barH = 180 * s;
+    const barBottomMargin = 60 * s;
+    const barY = H - barBottomMargin - barH;
     if (isNameplate) {
-      const barX = 64;
-      const barW = CARD_W - 128;
-      const barY = CARD_H - 252;
-      const barH = 188;
+      const barX = 64 * s;
+      const barW = W - 128 * s;
       ctx.save();
       ctx.fillStyle = 'rgba(10, 14, 24, 0.78)';
-      roundRect(ctx, barX, barY, barW, barH, 20);
+      roundRect(ctx, barX, barY, barW, barH, 20 * s);
       ctx.fill();
       ctx.strokeStyle = accent;
-      ctx.lineWidth = 2.6;
+      ctx.lineWidth = 2.6 * s;
       ctx.stroke();
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
-      ctx.lineWidth = 1.2;
-      roundRect(ctx, barX + 10, barY + 10, barW - 20, barH - 20, 13);
+      ctx.lineWidth = 1.2 * s;
+      roundRect(ctx, barX + 10 * s, barY + 10 * s, barW - 20 * s, barH - 20 * s, 13 * s);
       ctx.stroke();
       ctx.restore();
     }
@@ -270,48 +286,48 @@ export function renderTypographyCanvas(meta) {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.shadowColor = 'rgba(0,0,0,0.86)';
-    ctx.shadowBlur = 16;
-    ctx.shadowOffsetY = 3;
+    ctx.shadowBlur = 16 * s;
+    ctx.shadowOffsetY = 3 * s;
 
     if (isNameplate) {
-      const boxCenterY = CARD_H - 252 + 94;
+      const boxCenterY = barY + barH / 2;
       if (title && subtitle) {
-        const fontSize = title.length > 10 ? 58 : 70;
+        const fontSize = Math.round((title.length > 10 ? 56 : 68) * s);
         ctx.font = `800 ${fontSize}px "Noto Serif SC", "Songti SC", "Microsoft YaHei", serif`;
         ctx.fillStyle = '#ffffff';
-        ctx.fillText(title, CARD_W / 2, boxCenterY - 26);
+        ctx.fillText(title, W / 2, boxCenterY - 25 * s);
 
-        ctx.font = '600 25px "Inter", "Microsoft YaHei", sans-serif';
+        ctx.font = `600 ${Math.round(25 * s)}px "Inter", "Microsoft YaHei", sans-serif`;
         ctx.fillStyle = accent;
-        ctx.fillText(subtitle.toUpperCase(), CARD_W / 2, boxCenterY + 42);
+        ctx.fillText(subtitle.toUpperCase(), W / 2, boxCenterY + 40 * s);
       } else if (title) {
-        const fontSize = title.length > 10 ? 58 : 72;
+        const fontSize = Math.round((title.length > 10 ? 58 : 70) * s);
         ctx.font = `800 ${fontSize}px "Noto Serif SC", "Songti SC", "Microsoft YaHei", serif`;
         ctx.fillStyle = '#ffffff';
-        ctx.fillText(title, CARD_W / 2, boxCenterY);
+        ctx.fillText(title, W / 2, boxCenterY);
       } else if (subtitle) {
-        ctx.font = '600 28px "Inter", "Microsoft YaHei", sans-serif';
+        ctx.font = `600 ${Math.round(28 * s)}px "Inter", "Microsoft YaHei", sans-serif`;
         ctx.fillStyle = accent;
-        ctx.fillText(subtitle.toUpperCase(), CARD_W / 2, boxCenterY);
+        ctx.fillText(subtitle.toUpperCase(), W / 2, boxCenterY);
       }
     } else if (title && subtitle) {
-      const fontSize = title.length > 10 ? 60 : 74;
+      const fontSize = Math.round((title.length > 10 ? 58 : 72) * s);
       ctx.font = `800 ${fontSize}px "Noto Serif SC", "Songti SC", "Microsoft YaHei", serif`;
       ctx.fillStyle = '#ffffff';
-      ctx.fillText(title, CARD_W / 2, CARD_H - 182);
+      ctx.fillText(title, W / 2, H - 176 * s);
 
-      ctx.font = '600 26px "Inter", "Microsoft YaHei", sans-serif';
+      ctx.font = `600 ${Math.round(26 * s)}px "Inter", "Microsoft YaHei", sans-serif`;
       ctx.fillStyle = accent;
-      ctx.fillText(subtitle.toUpperCase(), CARD_W / 2, CARD_H - 114);
+      ctx.fillText(subtitle.toUpperCase(), W / 2, H - 110 * s);
     } else if (title) {
-      const fontSize = title.length > 10 ? 60 : 74;
+      const fontSize = Math.round((title.length > 10 ? 58 : 72) * s);
       ctx.font = `800 ${fontSize}px "Noto Serif SC", "Songti SC", "Microsoft YaHei", serif`;
       ctx.fillStyle = '#ffffff';
-      ctx.fillText(title, CARD_W / 2, CARD_H - 148);
+      ctx.fillText(title, W / 2, H - 144 * s);
     } else if (subtitle) {
-      ctx.font = '600 26px "Inter", "Microsoft YaHei", sans-serif';
+      ctx.font = `600 ${Math.round(26 * s)}px "Inter", "Microsoft YaHei", sans-serif`;
       ctx.fillStyle = accent;
-      ctx.fillText(subtitle.toUpperCase(), CARD_W / 2, CARD_H - 122);
+      ctx.fillText(subtitle.toUpperCase(), W / 2, H - 118 * s);
     }
     ctx.restore();
   }

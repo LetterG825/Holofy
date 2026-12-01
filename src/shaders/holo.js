@@ -88,15 +88,15 @@ void main() {
     patternGlow = laserCol * (beamSharp * (0.18 + scan * 0.28) + lightWindow * 0.06) * uFoil;
   } else if (uHoloPattern < 4.5) {
     // 4: 不规则金箔
-    float n1 = noise(vec2(uv.x, uv.y * 1.5) * 26.0);
-    float n2 = noise(vec2(uv.x, uv.y * 1.5) * 54.0 + 7.3);
+    float n1 = noise(vec2(uv.x, uv.y * uAspect) * 26.0);
+    float n2 = noise(vec2(uv.x, uv.y * uAspect) * 54.0 + 7.3);
     float flake = smoothstep(0.71, 0.79, n1 * 0.64 + n2 * 0.44);
     vec3 leafCol = getFoilColor(0.55 + V.x * 0.5 + n2 * 0.3);
     foilOverlayAmt = uFoil * 0.04;
     patternGlow = leafCol * flake * (0.07 + lightWindow * 0.28 + cardSheen * 0.24) * uFoil;
   } else if (uHoloPattern < 5.5) {
     // 5: 水波涟漪
-    vec2 pc = vec2(uv.x - 0.5, (uv.y - 0.5) * 1.5);
+    vec2 pc = vec2(uv.x - 0.5, (uv.y - 0.5) * uAspect);
     float dist = length(pc);
     float wave = 0.5 + 0.5 * aaSin(dist * 54.0 - (V.x * 5.8 - V.y * 4.5) + noise(pc * 5.5) * 2.0);
     float crest = pow(wave, 3.2) * (0.10 + 0.90 * lightWindow);
@@ -105,7 +105,7 @@ void main() {
     patternGlow = waveCol * (crest * 0.24 + beamSharp * 0.10) * uFoil;
   } else if (uHoloPattern < 6.5) {
     // 6: 棋盘格栅 (Single tilt-gated micro-facet checkerboard — zero double stripe!)
-    vec2 grid = vec2(uv.x * 18.0, uv.y * 27.0);
+    vec2 grid = vec2(uv.x * 18.0, uv.y * 18.0 * uAspect);
     float fade = aaFreqFade(grid * 0.55);
     vec2 cid = floor(grid);
     vec2 cf = fract(grid);
@@ -118,7 +118,7 @@ void main() {
     patternGlow = mosCol * (facet * 0.30 + beamSharp * 0.06) * uFoil;
   } else if (uHoloPattern < 7.5) {
     // 7: 旋涡星云
-    vec2 pc = vec2(uv.x - 0.5, (uv.y - 0.5) * 1.5);
+    vec2 pc = vec2(uv.x - 0.5, (uv.y - 0.5) * uAspect);
     float r = length(pc);
     float ang = atan(pc.y, pc.x);
     float swirl = 0.5 + 0.5 * aaSin(ang * 5.0 + r * 24.0 - V.x * 6.5 + V.y * 4.5);
@@ -128,7 +128,7 @@ void main() {
     patternGlow = swCol * (arms * (0.12 + 0.88 * lightWindow) * 0.32 + beamSharp * 0.10) * uFoil;
   } else if (uHoloPattern < 8.5) {
     // 8: 蜂巢晶格
-    vec2 hq = vec2(uv.x, uv.y * 1.5) * 16.0;
+    vec2 hq = vec2(uv.x, uv.y * uAspect) * 16.0;
     float fade = aaFreqFade(hq * 0.55);
     vec3 hx = hexGrid(hq);
     float edgeLine = (1.0 - smoothstep(0.02, 0.10, hx.x)) * fade;
@@ -140,7 +140,7 @@ void main() {
     patternGlow = hexCol * (vis * 0.28 + beamSharp * 0.09) * uFoil;
   } else if (uHoloPattern < 9.5) {
     // 9: 烫金云纹
-    vec2 p = vec2(uv.x, uv.y * 1.5) * 4.8;
+    vec2 p = vec2(uv.x, uv.y * uAspect) * 4.8;
     float w1 = noise(p + vec2(V.x * 0.3, -V.y * 0.3));
     float w2 = noise(p * 1.7 + vec2(w1 * 2.2, -w1 * 1.6));
     float ribbon = smoothstep(0.40, 0.51, w2) * (1.0 - smoothstep(0.54, 0.66, w2));
@@ -151,7 +151,7 @@ void main() {
     patternGlow = cloudCol * (cloudMask * (0.08 + 0.92 * lightWindow) * 0.27 + beamSharp * 0.09) * uFoil;
   } else if (uHoloPattern < 10.5) {
     // 10: 放射光束 (Sunburst Radial Diffraction)
-    vec2 dc = vec2((uv.x - 0.5) * 0.92, (uv.y - 0.58) * 1.38);
+    vec2 dc = vec2((uv.x - 0.5) * 0.92, (uv.y - 0.58) * 0.92 * uAspect);
     float r = length(dc);
     float ang = atan(dc.y, dc.x);
     vec2 dirU = vec2(cos(ang), sin(ang));
@@ -170,7 +170,7 @@ void main() {
     patternGlow = sunReflect * mix(vec3(1.0), 1.0 / max(inkFilter, vec3(0.42)), 0.48);
   } else {
     // 11: 油膜虹彩 (Thin-Film Fluid Oil-Slick Interference)
-    vec2 op = vec2(uv.x, uv.y * 1.5) * 2.4;
+    vec2 op = vec2(uv.x, uv.y * uAspect) * 2.4;
     float warp1 = noise(op + vec2(V.x * 0.55, -V.y * 0.45));
     float warp2 = noise(op * 1.65 + vec2(warp1 * 1.8, -warp1 * 1.4));
     float filmPhase = warp2 * 1.35 + uv.x * 0.35 - uv.y * 0.25 + V.x * 1.45 - V.y * 0.95;
@@ -278,7 +278,7 @@ void main() {
   col += mix(vec3(1.0), foilColor, 0.18) * cardSheen * mix(0.14, 0.03, isMatte) * uGloss;
 
   vec2 ed = min(uv, 1.0 - uv);
-  float cutLip = 1.0 - smoothstep(0.0, 0.0055, min(ed.x, ed.y * 1.5));
+  float cutLip = 1.0 - smoothstep(0.0, 0.0055, min(ed.x, ed.y * uAspect));
   vec3 lipColor = uEdgeColor1;
   if (uEdgeMode > 0.5 && uEdgeMode < 1.5) {
     lipColor = mix(uEdgeColor2, uEdgeColor1, uv.y);
@@ -337,9 +337,9 @@ void main() {
 
   float pat = 0.0;
   if (uBackPattern < 0.5) {
-    pat = 0.5 + 0.5 * aaSin(length(p * vec2(1.0, 1.5)) * 78.0 + noise(p * 12.0) * 3.4);
+    pat = 0.5 + 0.5 * aaSin(length(p * vec2(1.0, uAspect)) * 78.0 + noise(p * 12.0) * 3.4);
   } else if (uBackPattern < 1.5) {
-    vec2 gCoord = vec2(vUv.x * 14.0, vUv.y * 21.0);
+    vec2 gCoord = vec2(vUv.x * 14.0, vUv.y * 14.0 * uAspect);
     vec2 g = abs(fract(gCoord) - 0.5);
     pat = smoothstep(0.40, 0.50, g.x + g.y) * aaFreqFade(gCoord * 0.65);
   }

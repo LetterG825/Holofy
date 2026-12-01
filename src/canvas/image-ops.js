@@ -1,14 +1,11 @@
 /**
- * Image Processing & Safe Margin Utilities (2D Canvas):
- *  - Subject safe parallax margin scanner (prevents subject from clipping out of frame)
- *  - Sobel edge extractor (generates registered lineart mask)
- *  - Alpha channel inspector & aspect-preserving canvas normalizer
+ * Image Processing & Safe Margin Utilities (supports dynamic aspect ratios & 1:1 subject/lineart alignment).
  */
 
-export const CARD_W = 1024;
+export const CARD_W = 1152;
 export const CARD_H = 1536;
 
-export function drawCoverOrContain(ctx, img, targetW, targetH, fit, ox = 0, oy = 0) {
+export function drawCoverOrContain(ctx, img, targetW, targetH, fit = 'cover', ox = 0, oy = 0, align = 'center') {
   const iw = img.naturalWidth || img.width;
   const ih = img.naturalHeight || img.height;
   if (!iw || !ih) return;
@@ -21,7 +18,7 @@ export function drawCoverOrContain(ctx, img, targetW, targetH, fit, ox = 0, oy =
   const dw = iw * scale;
   const dh = ih * scale;
   const dx = ox + (targetW - dw) / 2;
-  const dy = oy + (targetH - dh) / 2;
+  const dy = align === 'bottom' ? oy + (targetH - dh) : oy + (targetH - dh) / 2;
   ctx.drawImage(img, dx, dy, dw, dh);
 }
 
@@ -82,7 +79,7 @@ export function wrapText(ctx, text, cx, startY, maxWidth, lineHeight) {
 
 export function computeSubjectSafeMargins(subjectCanvas) {
   const w = 128;
-  const h = 192;
+  const h = Math.max(64, Math.round((subjectCanvas.height / subjectCanvas.width) * 128));
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
@@ -90,12 +87,7 @@ export function computeSubjectSafeMargins(subjectCanvas) {
   ctx.drawImage(subjectCanvas, 0, 0, w, h);
   const data = ctx.getImageData(0, 0, w, h).data;
 
-  let minX = w;
-  let maxX = 0;
-  let minY = h;
-  let maxY = 0;
-  let found = false;
-
+  let minX = w, maxX = 0, minY = h, maxY = 0, found = false;
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       if (data[(y * w + x) * 4 + 3] > 28) {
@@ -121,15 +113,18 @@ export function computeSubjectSafeMargins(subjectCanvas) {
   };
 }
 
-export function extractLineartCanvas(sourceImage, { invertForLenticular = false, strength = 1.6 } = {}) {
+export function extractLineartCanvas(sourceImage, { invertForLenticular = false, strength = 1.6, width = 512, height = 682 } = {}) {
+  const sw = sourceImage.naturalWidth || sourceImage.width || width;
+  const sh = sourceImage.naturalHeight || sourceImage.height || height;
   const w = 512;
-  const h = 768;
+  const h = Math.max(256, Math.round((sh / sw) * 512));
+
   const tmp = document.createElement('canvas');
   tmp.width = w;
   tmp.height = h;
   const tctx = tmp.getContext('2d', { willReadFrequently: true });
   tctx.clearRect(0, 0, w, h);
-  drawCoverOrContain(tctx, sourceImage, w, h, 'cover');
+  tctx.drawImage(sourceImage, 0, 0, w, h);
 
   const src = tctx.getImageData(0, 0, w, h);
   const d = src.data;
@@ -143,32 +138,21 @@ export function extractLineartCanvas(sourceImage, { invertForLenticular = false,
 
   const out = tctx.createImageData(w, h);
   const od = out.data;
-
   for (let y = 1; y < h - 1; y++) {
     for (let x = 1; x < w - 1; x++) {
       const idx = y * w + x;
       const gx =
-        -lum[(y - 1) * w + (x - 1)] +
-        lum[(y - 1) * w + (x + 1)] -
-        2 * lum[y * w + (x - 1)] +
-        2 * lum[y * w + (x + 1)] -
-        lum[(y + 1) * w + (x - 1)] +
-        lum[(y + 1) * w + (x + 1)];
+        -lum[(y - 1) * w + (x - 1)] + lum[(y - 1) * w + (x + 1)] -
+        2 * lum[y * w + (x - 1)] + 2 * lum[y * w + (x + 1)] -
+        lum[(y + 1) * w + (x - 1)] + lum[(y + 1) * w + (x + 1)];
       const gy =
-        -lum[(y - 1) * w + (x - 1)] -
-        2 * lum[(y - 1) * w + x] -
-        lum[(y - 1) * w + (x + 1)] +
-        lum[(y + 1) * w + (x - 1)] +
-        2 * lum[(y + 1) * w + x] +
-        lum[(y + 1) * w + (x + 1)];
+        -lum[(y - 1) * w + (x - 1)] - 2 * lum[(y - 1) * w + x] - lum[(y - 1) * w + (x + 1)] +
+        lum[(y + 1) * w + (x - 1)] + 2 * lum[(y + 1) * w + x] + lum[(y + 1) * w + (x + 1)];
 
       const mag = Math.min(1, Math.sqrt(gx * gx + gy * gy) * strength);
       const edge = mag > 0.16 ? Math.min(1, (mag - 0.16) * 1.8) : 0;
       const v = invertForLenticular ? Math.round(edge * 255) : Math.round((1 - edge) * 255);
-
-      od[idx * 4] = v;
-      od[idx * 4 + 1] = v;
-      od[idx * 4 + 2] = v;
+      od[idx * 4] = od[idx * 4 + 1] = od[idx * 4 + 2] = v;
       od[idx * 4 + 3] = 255;
     }
   }
@@ -203,9 +187,7 @@ export function inspectImageAlpha(img) {
   ctx.drawImage(img, 0, 0, w, h);
   const data = ctx.getImageData(0, 0, w, h).data;
   let transparentCount = 0;
-  for (let i = 3; i < data.length; i += 4) {
-    if (data[i] < 245) transparentCount++;
-  }
+  for (let i = 3; i < data.length; i += 4) if (data[i] < 245) transparentCount++;
   const ratio = transparentCount / (w * h);
   return {
     width: img.naturalWidth || img.width,
@@ -215,12 +197,27 @@ export function inspectImageAlpha(img) {
   };
 }
 
-export function normalizeImageToCardCanvas(img, fit = 'cover') {
+/**
+ * Unified single-source image normalizer used by BOTH presets and manual uploads,
+ * guaranteeing 100% identical pixel registration between subject and lineart at any card ratio!
+ */
+export function normalizeImageToCardCanvas(img, opts = {}) {
+  const fit = typeof opts === 'string' ? opts : opts.fit || 'cover';
+  const width = typeof opts === 'object' && opts.width ? opts.width : 1152;
+  const height = typeof opts === 'object' && opts.height ? opts.height : 1536;
+  const align = typeof opts === 'object' && opts.align ? opts.align : 'center';
+  const bgFill = typeof opts === 'object' ? opts.bgFill || null : null;
+
   const c = document.createElement('canvas');
-  c.width = CARD_W;
-  c.height = CARD_H;
+  c.width = width;
+  c.height = height;
   const ctx = c.getContext('2d');
-  ctx.clearRect(0, 0, CARD_W, CARD_H);
-  drawCoverOrContain(ctx, img, CARD_W, CARD_H, fit);
+  if (bgFill) {
+    ctx.fillStyle = bgFill;
+    ctx.fillRect(0, 0, width, height);
+  } else {
+    ctx.clearRect(0, 0, width, height);
+  }
+  drawCoverOrContain(ctx, img, width, height, fit, 0, 0, align);
   return c;
 }

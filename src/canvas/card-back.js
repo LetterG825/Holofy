@@ -11,12 +11,15 @@ import {
   wrapText
 } from './image-ops.js';
 
-export function renderBackCanvas(meta, customEmblemImg = null) {
+export function renderBackCanvas(meta, customEmblemImg = null, layout = null) {
+  const W = layout?.canvasW || CARD_W;
+  const H = layout?.canvasH || CARD_H;
+  const s = Math.min(W, H) / 1024;
   const canvas = document.createElement('canvas');
-  canvas.width = CARD_W;
-  canvas.height = CARD_H;
+  canvas.width = W;
+  canvas.height = H;
   const ctx = canvas.getContext('2d');
-  ctx.clearRect(0, 0, CARD_W, CARD_H);
+  ctx.clearRect(0, 0, W, H);
 
   const accent = meta.accentColor || '#F5D487';
   const backHeader = (meta.backHeader ?? 'ARCHIVE EDITION').trim();
@@ -30,38 +33,41 @@ export function renderBackCanvas(meta, customEmblemImg = null) {
   const secondaryText = isLightBack ? 'rgba(22, 27, 38, 0.78)' : 'rgba(235, 240, 250, 0.86)';
   const subtleLine = isLightBack ? 'rgba(22, 27, 38, 0.22)' : 'rgba(255, 255, 255, 0.24)';
 
-  // Outer & inner card-back border
+  const m1 = 68 * s;
+  const m2 = 88 * s;
   ctx.strokeStyle = accent;
-  ctx.lineWidth = 3;
-  roundRect(ctx, 72, 72, CARD_W - 144, CARD_H - 144, 30);
+  ctx.lineWidth = 3 * s;
+  roundRect(ctx, m1, m1, W - m1 * 2, H - m1 * 2, 30 * s);
   ctx.stroke();
 
   ctx.strokeStyle = subtleLine;
-  ctx.lineWidth = 1.5;
-  roundRect(ctx, 92, 92, CARD_W - 184, CARD_H - 184, 22);
+  ctx.lineWidth = 1.5 * s;
+  roundRect(ctx, m2, m2, W - m2 * 2, H - m2 * 2, 22 * s);
   ctx.stroke();
 
-  const cx = CARD_W / 2;
+  const cx = W / 2;
+  const isWide = W > H * 1.1;
+  const es = isWide ? s * 0.76 : s;
 
   if (backHeader) {
     ctx.fillStyle = accent;
-    ctx.font = '700 26px "JetBrains Mono", "Microsoft YaHei", monospace';
+    ctx.font = `700 ${Math.round(26 * s)}px "JetBrains Mono", "Microsoft YaHei", monospace`;
     ctx.textAlign = 'center';
-    ctx.fillText(backHeader, cx, 174);
+    ctx.fillText(backHeader, cx, m2 + 72 * s);
   }
 
-  const cy = 530;
+  const cy = isWide ? H * 0.35 : H * 0.345;
   if (emblem === 'custom' && customEmblemImg) {
     ctx.save();
     ctx.beginPath();
-    ctx.arc(cx, cy, 148, 0, Math.PI * 2);
+    ctx.arc(cx, cy, 148 * es, 0, Math.PI * 2);
     ctx.clip();
-    drawCoverOrContain(ctx, customEmblemImg, 296, 296, 'cover', cx - 148, cy - 148);
+    drawCoverOrContain(ctx, customEmblemImg, 296 * es, 296 * es, 'cover', cx - 148 * es, cy - 148 * es);
     ctx.restore();
     ctx.strokeStyle = accent;
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 3 * es;
     ctx.beginPath();
-    ctx.arc(cx, cy, 152, 0, Math.PI * 2);
+    ctx.arc(cx, cy, 152 * es, 0, Math.PI * 2);
     ctx.stroke();
   } else if (emblem !== 'none') {
     ctx.save();
@@ -69,18 +75,18 @@ export function renderBackCanvas(meta, customEmblemImg = null) {
     ctx.fillStyle = accent;
 
     if (emblem === 'star8') {
-      ctx.lineWidth = 3;
+      ctx.lineWidth = 3 * es;
       ctx.beginPath();
-      ctx.arc(cx, cy, 136, 0, Math.PI * 2);
+      ctx.arc(cx, cy, 136 * es, 0, Math.PI * 2);
       ctx.stroke();
       ctx.strokeStyle = subtleLine;
-      ctx.lineWidth = 1.5;
+      ctx.lineWidth = 1.5 * es;
       ctx.beginPath();
-      ctx.arc(cx, cy, 112, 0, Math.PI * 2);
+      ctx.arc(cx, cy, 112 * es, 0, Math.PI * 2);
       ctx.stroke();
       ctx.beginPath();
       for (let i = 0; i < 16; i++) {
-        const r = i % 2 === 0 ? 78 : 26;
+        const r = (i % 2 === 0 ? 78 : 26) * es;
         const ang = (i * Math.PI) / 8 - Math.PI / 2;
         const px = cx + Math.cos(ang) * r;
         const py = cy + Math.sin(ang) * r;
@@ -90,41 +96,41 @@ export function renderBackCanvas(meta, customEmblemImg = null) {
       ctx.closePath();
       ctx.fill();
     } else if (emblem === 'astrolabe') {
-      ctx.lineWidth = 3;
+      ctx.lineWidth = 3 * es;
       ctx.beginPath();
-      ctx.arc(cx, cy, 142, 0, Math.PI * 2);
+      ctx.arc(cx, cy, 142 * es, 0, Math.PI * 2);
       ctx.stroke();
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 2 * es;
       ctx.beginPath();
-      ctx.ellipse(cx, cy, 142, 54, Math.PI / 6, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.ellipse(cx, cy, 142, 54, -Math.PI / 6, 0, Math.PI * 2);
+      ctx.ellipse(cx, cy, 142 * es, 54 * es, Math.PI / 6, 0, Math.PI * 2);
       ctx.stroke();
       ctx.beginPath();
-      ctx.arc(cx, cy, 32, 0, Math.PI * 2);
+      ctx.ellipse(cx, cy, 142 * es, 54 * es, -Math.PI / 6, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(cx, cy, 32 * es, 0, Math.PI * 2);
       ctx.fill();
     } else if (emblem === 'diamond') {
-      ctx.lineWidth = 3.5;
+      ctx.lineWidth = 3.5 * es;
       ctx.beginPath();
-      ctx.moveTo(cx, cy - 135);
-      ctx.lineTo(cx + 105, cy);
-      ctx.lineTo(cx, cy + 135);
-      ctx.lineTo(cx - 105, cy);
+      ctx.moveTo(cx, cy - 135 * es);
+      ctx.lineTo(cx + 105 * es, cy);
+      ctx.lineTo(cx, cy + 135 * es);
+      ctx.lineTo(cx - 105 * es, cy);
       ctx.closePath();
       ctx.stroke();
-      drawDiamond(ctx, cx, cy, 52);
+      drawDiamond(ctx, cx, cy, 52 * es);
     } else if (emblem === 'hexagram') {
-      ctx.lineWidth = 3;
+      ctx.lineWidth = 3 * es;
       ctx.beginPath();
-      ctx.arc(cx, cy, 138, 0, Math.PI * 2);
+      ctx.arc(cx, cy, 138 * es, 0, Math.PI * 2);
       ctx.stroke();
       for (const offset of [-Math.PI / 2, Math.PI / 2]) {
         ctx.beginPath();
         for (let i = 0; i < 3; i++) {
           const a = offset + (i * Math.PI * 2) / 3;
-          const px = cx + Math.cos(a) * 110;
-          const py = cy + Math.sin(a) * 110;
+          const px = cx + Math.cos(a) * 110 * es;
+          const py = cy + Math.sin(a) * 110 * es;
           if (i === 0) ctx.moveTo(px, py);
           else ctx.lineTo(px, py);
         }
@@ -132,50 +138,51 @@ export function renderBackCanvas(meta, customEmblemImg = null) {
         ctx.stroke();
       }
       ctx.beginPath();
-      ctx.arc(cx, cy, 16, 0, Math.PI * 2);
+      ctx.arc(cx, cy, 16 * es, 0, Math.PI * 2);
       ctx.fill();
     } else if (emblem === 'ring') {
-      ctx.lineWidth = 4;
+      ctx.lineWidth = 4 * es;
       ctx.beginPath();
-      ctx.arc(cx, cy, 120, 0, Math.PI * 2);
+      ctx.arc(cx, cy, 120 * es, 0, Math.PI * 2);
       ctx.stroke();
-      ctx.setLineDash([10, 12]);
-      ctx.lineWidth = 2;
+      ctx.setLineDash([10 * es, 12 * es]);
+      ctx.lineWidth = 2 * es;
       ctx.beginPath();
-      ctx.arc(cx, cy, 94, 0, Math.PI * 2);
+      ctx.arc(cx, cy, 94 * es, 0, Math.PI * 2);
       ctx.stroke();
       ctx.setLineDash([]);
     }
     ctx.restore();
   }
 
+  const titleY = isWide ? H * 0.62 : H * 0.54;
   if (title) {
     ctx.fillStyle = primaryText;
-    ctx.font = '800 58px "Noto Serif SC", "Microsoft YaHei", serif';
+    ctx.font = `800 ${Math.round(54 * s)}px "Noto Serif SC", "Microsoft YaHei", serif`;
     ctx.textAlign = 'center';
-    ctx.fillText(title, cx, 780);
+    ctx.fillText(title, cx, titleY);
 
     ctx.strokeStyle = accent;
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 2 * s;
     ctx.beginPath();
-    ctx.moveTo(cx - 170, 824);
-    ctx.lineTo(cx + 170, 824);
+    ctx.moveTo(cx - 170 * s, titleY + 38 * s);
+    ctx.lineTo(cx + 170 * s, titleY + 38 * s);
     ctx.stroke();
   }
 
   if (desc) {
     ctx.fillStyle = secondaryText;
-    ctx.font = '400 32px "PingFang SC", "Microsoft YaHei", sans-serif';
+    ctx.font = `400 ${Math.round(30 * s)}px "PingFang SC", "Microsoft YaHei", sans-serif`;
     ctx.textAlign = 'center';
-    wrapText(ctx, desc, cx, 898, CARD_W - 260, 52);
+    wrapText(ctx, desc, cx, titleY + 96 * s, W - 260 * s, 48 * s);
   }
 
   const footer = [rarity, edition].filter(Boolean).join('  ·  ');
   if (footer) {
     ctx.fillStyle = secondaryText;
-    ctx.font = '700 26px "JetBrains Mono", monospace';
+    ctx.font = `700 ${Math.round(25 * s)}px "JetBrains Mono", monospace`;
     ctx.textAlign = 'center';
-    ctx.fillText(footer, cx, CARD_H - 160);
+    ctx.fillText(footer, cx, H - m2 - 58 * s);
   }
 
   return canvas;

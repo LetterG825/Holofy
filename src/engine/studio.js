@@ -8,6 +8,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { createCardMeshGroup } from './geometry.js';
 import { captureFrontalPNG, recordCardShowcaseVideo } from './capture.js';
 import { bindStageInteractions } from './input.js';
+import { getCardLayout } from '../config/card-layout.js';
 import {
   HOLO_VERTEX,
   HOLO_FRONT_FRAGMENT,
@@ -30,9 +31,10 @@ function makeCanvasTexture(canvas, maxAniso = 16) {
 }
 
 export class HoloCardStudioEngine {
-  constructor(stageEl, initialTextures, onStateChange) {
+  constructor(stageEl, initialTextures, onStateChange, initialLayout = null) {
     this.stageEl = stageEl;
     this.onStateChange = onStateChange || (() => {});
+    this.layout = initialLayout || getCardLayout('vertical', '3:4');
     this.mode = 'holographic';
     this.theme = 'light';
     this.edgeMode = 0; // 0=solid, 1=gradient, 2=rainbow, 3=chrome
@@ -155,6 +157,7 @@ export class HoloCardStudioEngine {
       uEdgeMode: { value: 0.0 },
       uEdgeColor1: { value: new THREE.Color(this.edgeColor1Hex) },
       uEdgeColor2: { value: new THREE.Color(this.edgeColor2Hex) },
+      uAspect: { value: this.layout.aspectRatio },
       uView: { value: new THREE.Vector3(0, 0, 1) },
       tPalette: { value: this.paletteTexture },
       tSubject: { value: this.textures.subject },
@@ -181,16 +184,16 @@ export class HoloCardStudioEngine {
       tLineA: { value: this.textures.lineA },
       tLineB: { value: this.textures.lineB },
       uFlip: { value: 24.0 },
-      uSoft: { value: 0.26 },
+      uSoft: { value: 0.22 },
       uSweep: { value: 12.0 },
-      uPitch: { value: 68.0 },
-      uStripe: { value: 0.35 },
-      uRefract: { value: 0.38 },
-      uDepth: { value: 0.16 },
-      uFoil: { value: 0.85 },
-      uParticles: { value: 0.72 },
-      uGlow: { value: 0.72 },
-      uGloss: { value: 0.85 },
+      uPitch: { value: 72.0 },
+      uStripe: { value: 0.08 },
+      uRefract: { value: 0.16 },
+      uDepth: { value: 0.12 },
+      uFoil: { value: 0.45 },
+      uParticles: { value: 0.25 },
+      uGlow: { value: 0.0 },
+      uGloss: { value: 0.55 },
       uTextScrim: { value: 1.0 },
       uBrightness: { value: 1.0 },
       uContrast: { value: 1.0 },
@@ -255,12 +258,13 @@ export class HoloCardStudioEngine {
       lentFoil: this.materials.lentFoil,
       lentLines: this.materials.lentLines,
       lentParticles: this.materials.lentParticles
-    });
+    }, this.layout);
 
     this.root = built.group;
     this.baseThickness = built.dimensions.cardThickness;
     this.meshes = built.meshes;
     this.scene.add(this.root);
+    this._syncShadowLayout();
 
     this._bindInteractions();
     this.resizeObserver = new ResizeObserver(() => this.resize());
@@ -289,6 +293,46 @@ export class HoloCardStudioEngine {
       depthWrite: false
     });
     return new THREE.Mesh(new THREE.PlaneGeometry(6.6, 1.3), mat);
+  }
+
+  _syncShadowLayout() {
+    this.shadowBaseScaleX = this.layout.cardW / 5.2;
+    this.shadowMesh.position.y = -(this.layout.cardH / 2 + 0.18);
+  }
+
+  setCardDimensions(layout) {
+    if (!layout) return;
+    this.layout = layout;
+    this.holoUniforms.uAspect.value = layout.aspectRatio;
+    const isLent = this.mode === 'lenticular';
+    if (this.root) {
+      this.scene.remove(this.root);
+      const seen = new Set();
+      Object.values(this.meshes).forEach((m) => {
+        if (m.geometry && !seen.has(m.geometry)) {
+          seen.add(m.geometry);
+          m.geometry.dispose();
+        }
+      });
+    }
+    const built = createCardMeshGroup({
+      metallicBody: this.materials.metallicBody,
+      front: isLent ? this.materials.lentFront : this.materials.holoFront,
+      back: this.materials.back,
+      lentFoil: this.materials.lentFoil,
+      lentLines: this.materials.lentLines,
+      lentParticles: this.materials.lentParticles
+    }, layout);
+    this.root = built.group;
+    this.baseThickness = built.dimensions.cardThickness;
+    this.meshes = built.meshes;
+    this.meshes.lentFoil.visible = isLent;
+    this.meshes.lentLines.visible = isLent;
+    this.meshes.lentParticles.visible = isLent;
+    this.scene.add(this.root);
+    this.setCardThickness(this.thicknessScale);
+    this._syncShadowLayout();
+    this.resize();
   }
 
   setCardThickness(scaleFactor) {
@@ -480,8 +524,8 @@ export class HoloCardStudioEngine {
     this.composer.setSize(w, h);
     this.camera.aspect = w / h;
 
-    const targetHalfH = 5.85 / this.targetZoom;
-    const targetHalfW = 3.65 / this.targetZoom;
+    const targetHalfH = (this.layout.cardH * 0.72) / this.targetZoom;
+    const targetHalfW = (this.layout.cardW * 0.72) / this.targetZoom;
     const halfH = Math.max(targetHalfH, targetHalfW / this.camera.aspect);
     this.camera.fov = 2 * Math.atan(halfH / this.camera.position.z) * (180 / Math.PI);
     this.camera.updateProjectionMatrix();
@@ -529,8 +573,8 @@ export class HoloCardStudioEngine {
     }
 
     this.root.rotation.set(this.rotationX, this.rotationY, 0);
-    this.root.position.y = 0.42 + Math.sin(this.elapsed * 1.4) * 0.045;
-    this.shadowMesh.position.y = -3.95;
+    this.root.position.y = 0.28 + Math.sin(this.elapsed * 1.4) * 0.04;
+    this.shadowMesh.position.y = -(this.layout.cardH / 2 + 0.18);
     this.root.updateMatrixWorld(true);
 
     this.rootInverse.copy(this.root.matrixWorld).invert();
@@ -542,7 +586,7 @@ export class HoloCardStudioEngine {
     this.holoUniforms.uTime.value = this.elapsed;
     this.lentUniforms.uTime.value = this.elapsed;
 
-    this.shadowMesh.scale.x = 0.82 + Math.abs(Math.cos(this.rotationY)) * 0.22;
+    this.shadowMesh.scale.x = (this.shadowBaseScaleX || 1) * (0.82 + Math.abs(Math.cos(this.rotationY)) * 0.22);
 
     this.composer.render();
   }

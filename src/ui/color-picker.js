@@ -181,17 +181,8 @@ export function createColorAndGradientUI({ $, state, engine, refreshAllCardOverl
     });
   }
 
-  function positionPalettePopover(target) {
-    const trigger = $(COLOR_TRIGGERS[target]);
-    if (!trigger) return;
-    const rect = trigger.getBoundingClientRect();
-    const popW = 320, popH = 260;
-    let left = rect.left - popW - 14;
-    if (left < 12) left = Math.max(12, Math.min(window.innerWidth - popW - 12, rect.left));
-    let top = rect.top - 20;
-    if (top + popH > window.innerHeight - 16) top = Math.max(16, window.innerHeight - popH - 16);
-    palettePopover.style.left = `${left}px`;
-    palettePopover.style.top = `${top}px`;
+  function clearTriggerOpenStates() {
+    Object.values(COLOR_TRIGGERS).forEach((id) => $(id)?.classList.remove('open'));
   }
 
   function openColorPalette(target) {
@@ -199,17 +190,23 @@ export function createColorAndGradientUI({ $, state, engine, refreshAllCardOverl
       closeColorPalette();
       return;
     }
+    const trigger = $(COLOR_TRIGGERS[target]);
+    if (!trigger) return;
     activeColorTarget = target;
+    clearTriggerOpenStates();
+    trigger.classList.add('open');
     const hex = getColorByTarget(target);
     $('palette-pop-title').textContent = COLOR_TITLES[target] || '选择颜色';
     renderSwatchesForTarget(target, hex);
     syncPaletteVisual(hex);
+    trigger.insertAdjacentElement('afterend', palettePopover);
     palettePopover.classList.remove('hidden');
-    positionPalettePopover(target);
+    palettePopover.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
 
   function closeColorPalette() {
     activeColorTarget = null;
+    clearTriggerOpenStates();
     palettePopover.classList.add('hidden');
   }
 
@@ -263,9 +260,6 @@ export function createColorAndGradientUI({ $, state, engine, refreshAllCardOverl
   });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && activeColorTarget) closeColorPalette();
-  });
-  window.addEventListener('resize', () => {
-    if (activeColorTarget) positionPalettePopover(activeColorTarget);
   });
 
   // Photoshop-style multi-stop gradient bar

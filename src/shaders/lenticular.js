@@ -74,8 +74,8 @@ float phase(vec3 V, out float lens, out float aa) {
 }
 
 vec2 artUV(vec3 V, float lens) {
-  vec2 shift = clamp(vec2(V.x, -V.y) / max(abs(V.z), 0.35) * uDepth * 0.14, vec2(-0.04), vec2(0.04));
-  return clamp((vUv - 0.5) * 0.94 + 0.5 + shift + vec2(lens * uRefract / max(uPitch, 1.0), 0.0), 0.0, 1.0);
+  vec2 shift = clamp(vec2(V.x, -V.y) / max(abs(V.z), 0.45) * uDepth * 0.04, vec2(-0.006), vec2(0.006));
+  return clamp((vUv - 0.5) * 0.988 + 0.5 + shift + vec2(lens * uRefract / max(uPitch, 1.0), 0.0), 0.0, 1.0);
 }
 `;
 
@@ -91,7 +91,7 @@ void main() {
   vec3 colB = texture2D(tB, uv).rgb;
   vec3 c = mix(colA, colB, m);
 
-  float ridgeSpec = pow(max(0.0, 1.0 - abs(lens + V.x * 0.35) * 3.2), 4.0) * 0.11 * uGloss * aa;
+  float ridgeSpec = pow(max(0.0, 1.0 - abs(lens + V.x * 0.35) * 3.6), 5.0) * 0.024 * uGloss * aa;
   c += vec3(ridgeSpec);
 
   float textScrim = uTextScrim * smoothstep(0.24, 0.0, vUv.y) * 0.62;
@@ -127,9 +127,9 @@ export function createLentEffectFragment(kind) {
       float lineB = texture2D(tLineB, uv).r;
       float line = mix(lineA, lineB, m);
       float dLine = (vUv.x - 0.5) * 0.85 + (vUv.y - 0.5) * 0.35 + V.x * 0.95;
-      float sweep = 0.24 + 0.76 * exp(-dLine * dLine * 10.0);
-      a = line * uGlow * 0.22 * sweep;
-      c = mix(vec3(1.8, 2.2, 3.0), vec3(3.0, 1.3, 0.55), m);
+      float sweep = 0.20 + 0.80 * exp(-dLine * dLine * 12.0);
+      a = line * uGlow * 0.12 * sweep;
+      c = mix(vec3(1.15, 1.45, 1.95), vec3(1.95, 1.05, 0.55), m);
     `;
   } else {
     body = /* glsl */ `

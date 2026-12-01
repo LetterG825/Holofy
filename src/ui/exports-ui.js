@@ -32,6 +32,7 @@ export function bindExportsAndPromptsUI({ $, state, engine, getCustomPaletteStop
         mode: state.mode,
         meta: state.meta,
         canvases: state.canvases,
+        layout: state.layout,
         metallicColor: engine.getMetallicHex(),
         finishStyle: state.meta.edgeMode === 0 && state.meta.edgeColor1 === '#1B202C' ? 'obsidian' : 'gold',
         thicknessScale: engine.thicknessScale,
@@ -52,6 +53,7 @@ export function bindExportsAndPromptsUI({ $, state, engine, getCustomPaletteStop
         mode: state.mode,
         meta: state.meta,
         canvases: state.canvases,
+        layout: state.layout,
         metallicColor: engine.getMetallicHex(),
         finishStyle: state.meta.edgeMode === 0 && state.meta.edgeColor1 === '#1B202C' ? 'obsidian' : 'gold',
         thicknessScale: engine.thicknessScale,
@@ -70,6 +72,7 @@ export function bindExportsAndPromptsUI({ $, state, engine, getCustomPaletteStop
       mode: state.mode,
       meta: state.meta,
       canvases: state.canvases,
+      layout: state.layout,
       metallicColor: engine.getMetallicHex(),
       finishStyle: 'gold',
       thicknessScale: engine.thicknessScale,
@@ -123,7 +126,7 @@ export function bindExportsAndPromptsUI({ $, state, engine, getCustomPaletteStop
     closeExportMenu();
     const slug = (state.meta.title || 'holofy-card').replace(/\s+/g, '-');
     engine.capturePNG(`${slug}.png`);
-    showToast('已导出正面透明 PNG（1024×1536）');
+    showToast(`已导出正面透明 PNG（${state.layout.canvasW}×${state.layout.canvasH}）`);
   });
 
   $('btn-record').addEventListener('click', async () => {
@@ -146,6 +149,8 @@ export function bindExportsAndPromptsUI({ $, state, engine, getCustomPaletteStop
     closeExportMenu();
     const cfg = {
       mode: state.mode,
+      orientation: state.orientation,
+      aspect: state.aspect,
       title: state.meta.title,
       subtitle: state.meta.subtitle,
       rarity: state.meta.rarity,

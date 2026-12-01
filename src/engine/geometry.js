@@ -49,11 +49,11 @@ export function createCardFaceGeometry(width, height, radius, segments = 48) {
  *  - ZERO chunky molded bezel or plastic bumper: artwork runs full-bleed right to the crisp die-cut edge!
  *  - Thin crisp cut-edge core with gilded/silver/black cardstock finish visible when tilted sideways.
  */
-export function createCardMeshGroup(materials) {
-  const width = 5.2;
-  const height = 7.8;
-  const radius = 0.28;
-  const cardThickness = 0.016; // Genuine thin card stock!
+export function createCardMeshGroup(materials, dims = {}) {
+  const width = dims.cardW || 5.85;
+  const height = dims.cardH || 7.8;
+  const radius = dims.radius || Number((Math.min(width, height) * 0.052).toFixed(3));
+  const cardThickness = 0.016;
 
   const group = new THREE.Group();
 
