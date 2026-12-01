@@ -83,10 +83,10 @@ export const COLOR_TRIGGERS = {
   edge1: 'edge-color1-trigger-bar',
   edge2: 'edge-color2-trigger-bar',
   gradStop: 'grad-stop-trigger-bar',
-  titleColor: 'title-color-row',
-  subtitleColor: 'subtitle-color-row',
-  backHeaderColor: 'back-header-color-row',
-  backNoteColor: 'back-note-color-row'
+  titleColor: 'title-color-trigger-bar',
+  subtitleColor: 'subtitle-color-trigger-bar',
+  backHeaderColor: 'back-header-color-trigger-bar',
+  backNoteColor: 'back-note-color-trigger-bar'
 };
 
 // 23 Physically-Calibrated Holographic Craft Presets (all parameters incl. breakout & dualLayer synced)

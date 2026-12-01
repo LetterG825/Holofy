@@ -352,7 +352,15 @@
   margin-bottom: 11px;
 }
 
-.form-row-2 .form-group {
+.form-row-font {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr;
+  gap: 10px;
+  margin-bottom: 11px;
+}
+
+.form-row-2 .form-group,
+.form-row-font .form-group {
   margin-bottom: 0;
 }
 

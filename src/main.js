@@ -15,7 +15,7 @@ import { HoloCardStudioEngine } from './engine/studio.js';
 import { HOLO_PRESETS, LENT_PRESETS } from './config/presets.js';
 import { createColorAndGradientUI } from './ui/color-picker.js';
 import { initCustomSelects } from './ui/custom-select.js';
-import { initFontPickers } from './ui/font-picker.js';
+import { DEFAULT_FONT_STACK, initFontPickers } from './ui/font-picker.js';
 import { bindUploadControls, loadFileAsImage, renderSlotCanvas } from './ui/uploads.js';
 import { bindExportsAndPromptsUI } from './ui/exports-ui.js';
 
@@ -53,7 +53,8 @@ const state = {
     subtitle: 'VICE SUNSET · DRIFTER',
     titleColor: '#FFFFFF',
     subtitleColor: '#F5B971',
-    frontFont: '"Noto Serif SC", "Songti SC", "SimSun", "Microsoft YaHei", serif',
+    frontFont: DEFAULT_FONT_STACK,
+    frontWeight: 700,
     rarity: 'SSR',
     badgeStyle: 'plain',
     edition: 'No.001 / 099',
@@ -61,7 +62,8 @@ const state = {
     accentColor: '#F5B971',
     backHeader: 'VICE ARCHIVE',
     backHeaderColor: '#F5B971',
-    backFont: '"Noto Serif SC", "Songti SC", "SimSun", "Microsoft YaHei", serif',
+    backFont: DEFAULT_FONT_STACK,
+    backWeight: 500,
     backEmblem: 'star8',
     backColor: '#0C1220',
     backPattern: 0,

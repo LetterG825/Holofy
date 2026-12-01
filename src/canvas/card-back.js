@@ -34,7 +34,10 @@ export function renderBackCanvas(meta, customEmblemImg = null, layout = null) {
   const subtleLine = isLightBack ? 'rgba(22, 27, 38, 0.22)' : 'rgba(255, 255, 255, 0.24)';
   const backHeaderColor = meta.backHeaderColor || accent;
   const backNoteColor = meta.backNoteColor || secondaryText;
-  const backFont = meta.backFont || '"Noto Serif SC", "Songti SC", "Microsoft YaHei", serif';
+  const backFont =
+    meta.backFont || '"Noto Sans SC", "Noto Sans JP", "Noto Sans KR", "Inter", "PingFang SC", "Microsoft YaHei", sans-serif';
+  const backWeight = Number(meta.backWeight) || 500;
+  const backTitleWeight = Math.min(900, backWeight + 200);
 
   const m1 = 68 * s;
   const m2 = 88 * s;
@@ -54,7 +57,7 @@ export function renderBackCanvas(meta, customEmblemImg = null, layout = null) {
 
   if (backHeader) {
     ctx.fillStyle = backHeaderColor;
-    ctx.font = `700 ${Math.round(26 * s)}px ${backFont}`;
+    ctx.font = `${Math.min(900, backWeight + 100)} ${Math.round(26 * s)}px ${backFont}`;
     ctx.textAlign = 'center';
     ctx.fillText(backHeader, cx, m2 + 72 * s);
   }
@@ -161,7 +164,7 @@ export function renderBackCanvas(meta, customEmblemImg = null, layout = null) {
   const titleY = isWide ? H * 0.62 : H * 0.54;
   if (title) {
     ctx.fillStyle = primaryText;
-    ctx.font = `800 ${Math.round(54 * s)}px ${backFont}`;
+    ctx.font = `${backTitleWeight} ${Math.round(54 * s)}px ${backFont}`;
     ctx.textAlign = 'center';
     ctx.fillText(title, cx, titleY);
 
@@ -175,7 +178,7 @@ export function renderBackCanvas(meta, customEmblemImg = null, layout = null) {
 
   if (desc) {
     ctx.fillStyle = backNoteColor;
-    ctx.font = `400 ${Math.round(30 * s)}px ${backFont}`;
+    ctx.font = `${backWeight} ${Math.round(30 * s)}px ${backFont}`;
     ctx.textAlign = 'center';
     wrapText(ctx, desc, cx, titleY + 96 * s, W - 260 * s, 48 * s);
   }
@@ -183,7 +186,7 @@ export function renderBackCanvas(meta, customEmblemImg = null, layout = null) {
   const footer = [rarity, edition].filter(Boolean).join('  ·  ');
   if (footer) {
     ctx.fillStyle = backNoteColor;
-    ctx.font = `700 ${Math.round(25 * s)}px ${backFont}`;
+    ctx.font = `${Math.min(900, backWeight + 100)} ${Math.round(25 * s)}px ${backFont}`;
     ctx.textAlign = 'center';
     ctx.fillText(footer, cx, H - m2 - 58 * s);
   }

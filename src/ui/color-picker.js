@@ -1,5 +1,7 @@
 /**
- * Unified Floating HSV Color Palette Popover & Photoshop-Style Custom Foil Gradient Editor.
+ * Unified Inline HSV Color Picker & Photoshop-Style Custom Foil Gradient Editor.
+ * - Every color control uses the same wide rectangular clickable swatch + trailing HEX input bar.
+ * - Clicking any swatch expands `#palette-box` inline right beneath that color bar.
  */
 import { COLOR_SWATCHES, COLOR_TITLES, COLOR_TRIGGERS } from '../config/presets.js';
 
@@ -86,74 +88,66 @@ export function createColorAndGradientUI({ $, state, engine, refreshAllCardOverl
     drawSVCanvas(paletteHSV.h);
     $('sv-cursor').style.left = `${paletteHSV.s * 100}%`;
     $('sv-cursor').style.top = `${(1 - paletteHSV.v) * 100}%`;
-    if ($('palette-hex-inp')) $('palette-hex-inp').value = hex.toUpperCase();
-    if ($('palette-native-inp')) $('palette-native-inp').value = hex.toLowerCase();
     document.querySelectorAll('#swatch-row .swatch-dot').forEach((dot) => {
       dot.classList.toggle('active', dot.dataset.hex.toUpperCase() === hex.toUpperCase());
     });
   }
 
-  function applyTextColor(metaKey, previewId, hex, syncPalette = true) {
-    const n = hex.startsWith('#') ? hex.toUpperCase() : `#${hex.toUpperCase()}`;
-    if (!/^#[0-9A-F]{6}$/.test(n)) return;
+  function normalizeHex(hex) {
+    const n = hex.trim().startsWith('#') ? hex.trim().toUpperCase() : `#${hex.trim().toUpperCase()}`;
+    return /^#[0-9A-F]{6}$/.test(n) ? n : null;
+  }
+
+  function applyStandardColor(target, metaKey, previewId, hexId, hex, syncPalette, onApply) {
+    const n = normalizeHex(hex);
+    if (!n) return;
     state.meta[metaKey] = n;
-    const prev = $(previewId);
-    if (prev) prev.style.background = n;
-    if (syncPalette && activeColorTarget === metaKey) syncPaletteVisual(n);
-    refreshAllCardOverlays();
+    if ($(previewId)) $(previewId).style.background = n;
+    if ($(hexId)) $(hexId).value = n;
+    if (syncPalette && activeColorTarget === target) syncPaletteVisual(n);
+    onApply(n);
   }
 
-  function applyAccentColor(hex, syncPalette = true) {
-    const n = hex.startsWith('#') ? hex.toUpperCase() : `#${hex.toUpperCase()}`;
-    if (!/^#[0-9A-F]{6}$/.test(n)) return;
-    state.meta.accentColor = n;
-    $('accent-preview').style.background = n;
-    $('inp-accent-hex').value = n;
-    $('inp-accent-native').value = n.toLowerCase();
-    if (syncPalette && activeColorTarget === 'accent') syncPaletteVisual(n);
-    engine.setAccentColor(n);
-    refreshAllCardOverlays();
-  }
-
-  function applyBackColor(hex, syncPalette = true) {
-    const n = hex.startsWith('#') ? hex.toUpperCase() : `#${hex.toUpperCase()}`;
-    if (!/^#[0-9A-F]{6}$/.test(n)) return;
-    state.meta.backColor = n;
-    $('back-color-preview').style.background = n;
-    $('inp-back-color-hex').value = n;
-    $('inp-back-color-native').value = n.toLowerCase();
-    if (syncPalette && activeColorTarget === 'back') syncPaletteVisual(n);
-    engine.setBackColor(n);
-    refreshAllCardOverlays();
-  }
-
-  function applyEdgeColor1(hex, syncPalette = true) {
-    const n = hex.startsWith('#') ? hex.toUpperCase() : `#${hex.toUpperCase()}`;
-    if (!/^#[0-9A-F]{6}$/.test(n)) return;
-    state.meta.edgeColor1 = n;
-    $('edge-color1-preview').style.background = n;
-    $('inp-edge-color1-hex').value = n;
-    $('inp-edge-color1-native').value = n.toLowerCase();
-    if (syncPalette && activeColorTarget === 'edge1') syncPaletteVisual(n);
-    engine.setEdgeColor1(n);
-    markHoloPresetCustom();
-  }
-
-  function applyEdgeColor2(hex, syncPalette = true) {
-    const n = hex.startsWith('#') ? hex.toUpperCase() : `#${hex.toUpperCase()}`;
-    if (!/^#[0-9A-F]{6}$/.test(n)) return;
-    state.meta.edgeColor2 = n;
-    $('edge-color2-preview').style.background = n;
-    $('inp-edge-color2-hex').value = n;
-    $('inp-edge-color2-native').value = n.toLowerCase();
-    if (syncPalette && activeColorTarget === 'edge2') syncPaletteVisual(n);
-    engine.setEdgeColor2(n);
-    markHoloPresetCustom();
-  }
+  const applyAccentColor = (hex, sync = true) =>
+    applyStandardColor('accent', 'accentColor', 'accent-preview', 'inp-accent-hex', hex, sync, (n) => {
+      engine.setAccentColor(n);
+      refreshAllCardOverlays();
+    });
+  const applyBackColor = (hex, sync = true) =>
+    applyStandardColor('back', 'backColor', 'back-color-preview', 'inp-back-color-hex', hex, sync, (n) => {
+      engine.setBackColor(n);
+      refreshAllCardOverlays();
+    });
+  const applyEdgeColor1 = (hex, sync = true) =>
+    applyStandardColor('edge1', 'edgeColor1', 'edge-color1-preview', 'inp-edge-color1-hex', hex, sync, (n) => {
+      engine.setEdgeColor1(n);
+      markHoloPresetCustom();
+    });
+  const applyEdgeColor2 = (hex, sync = true) =>
+    applyStandardColor('edge2', 'edgeColor2', 'edge-color2-preview', 'inp-edge-color2-hex', hex, sync, (n) => {
+      engine.setEdgeColor2(n);
+      markHoloPresetCustom();
+    });
+  const applyTitleColor = (hex, sync = true) =>
+    applyStandardColor('titleColor', 'titleColor', 'title-color-preview', 'inp-title-color-hex', hex, sync, () =>
+      refreshAllCardOverlays()
+    );
+  const applySubtitleColor = (hex, sync = true) =>
+    applyStandardColor('subtitleColor', 'subtitleColor', 'subtitle-color-preview', 'inp-subtitle-color-hex', hex, sync, () =>
+      refreshAllCardOverlays()
+    );
+  const applyBackHeaderColor = (hex, sync = true) =>
+    applyStandardColor('backHeaderColor', 'backHeaderColor', 'back-header-color-preview', 'inp-back-header-color-hex', hex, sync, () =>
+      refreshAllCardOverlays()
+    );
+  const applyBackNoteColor = (hex, sync = true) =>
+    applyStandardColor('backNoteColor', 'backNoteColor', 'back-note-color-preview', 'inp-back-note-color-hex', hex, sync, () =>
+      refreshAllCardOverlays()
+    );
 
   function applyGradStopColor(hex, syncPalette = true) {
-    const n = hex.startsWith('#') ? hex.toUpperCase() : `#${hex.toUpperCase()}`;
-    if (!/^#[0-9A-F]{6}$/.test(n)) return;
+    const n = normalizeHex(hex);
+    if (!n) return;
     const stop = getActiveGradStop();
     if (!stop) return;
     stop.color = n;
@@ -163,28 +157,35 @@ export function createColorAndGradientUI({ $, state, engine, refreshAllCardOverl
     markHoloPresetCustom();
   }
 
+  const targetAppliers = {
+    accent: applyAccentColor,
+    back: applyBackColor,
+    edge1: applyEdgeColor1,
+    edge2: applyEdgeColor2,
+    gradStop: applyGradStopColor,
+    titleColor: applyTitleColor,
+    subtitleColor: applySubtitleColor,
+    backHeaderColor: applyBackHeaderColor,
+    backNoteColor: applyBackNoteColor
+  };
+
   function applyColorByTarget(target, hex, syncPalette = true) {
-    if (target === 'back') applyBackColor(hex, syncPalette);
-    else if (target === 'edge1') applyEdgeColor1(hex, syncPalette);
-    else if (target === 'edge2') applyEdgeColor2(hex, syncPalette);
-    else if (target === 'gradStop') applyGradStopColor(hex, syncPalette);
-    else if (target === 'titleColor') applyTextColor('titleColor', 'title-color-preview', hex, syncPalette);
-    else if (target === 'subtitleColor') applyTextColor('subtitleColor', 'subtitle-color-preview', hex, syncPalette);
-    else if (target === 'backHeaderColor') applyTextColor('backHeaderColor', 'back-header-color-preview', hex, syncPalette);
-    else if (target === 'backNoteColor') applyTextColor('backNoteColor', 'back-note-color-preview', hex, syncPalette);
-    else applyAccentColor(hex, syncPalette);
+    (targetAppliers[target] || applyAccentColor)(hex, syncPalette);
   }
 
   function getColorByTarget(target) {
-    if (target === 'back') return state.meta.backColor;
-    if (target === 'edge1') return state.meta.edgeColor1;
-    if (target === 'edge2') return state.meta.edgeColor2;
     if (target === 'gradStop') return getActiveGradStop()?.color || '#FF6B8B';
-    if (target === 'titleColor') return state.meta.titleColor;
-    if (target === 'subtitleColor') return state.meta.subtitleColor;
-    if (target === 'backHeaderColor') return state.meta.backHeaderColor;
-    if (target === 'backNoteColor') return state.meta.backNoteColor;
-    return state.meta.accentColor;
+    const keyMap = {
+      accent: 'accentColor',
+      back: 'backColor',
+      edge1: 'edgeColor1',
+      edge2: 'edgeColor2',
+      titleColor: 'titleColor',
+      subtitleColor: 'subtitleColor',
+      backHeaderColor: 'backHeaderColor',
+      backNoteColor: 'backNoteColor'
+    };
+    return state.meta[keyMap[target] || 'accentColor'];
   }
 
   function renderSwatchesForTarget(target, currentHex) {
@@ -259,39 +260,23 @@ export function createColorAndGradientUI({ $, state, engine, refreshAllCardOverl
     applyColorByTarget(activeColorTarget, hsvToHex(paletteHSV.h, paletteHSV.s, paletteHSV.v), false);
   });
 
-  // Bind all swatch triggers identically
-  const swatchBindings = [
-    ['accent', 'accent-preview', 'inp-accent-native', 'inp-accent-hex'],
-    ['back', 'back-color-preview', 'inp-back-color-native', 'inp-back-color-hex'],
-    ['edge1', 'edge-color1-preview', 'inp-edge-color1-native', 'inp-edge-color1-hex'],
-    ['edge2', 'edge-color2-preview', 'inp-edge-color2-native', 'inp-edge-color2-hex']
+  // Bind all 8 unified rectangular-swatch + trailing-hex bars identically
+  const barBindings = [
+    ['accent', 'accent-preview', 'inp-accent-hex'],
+    ['back', 'back-color-preview', 'inp-back-color-hex'],
+    ['edge1', 'edge-color1-preview', 'inp-edge-color1-hex'],
+    ['edge2', 'edge-color2-preview', 'inp-edge-color2-hex'],
+    ['titleColor', 'title-color-preview', 'inp-title-color-hex'],
+    ['subtitleColor', 'subtitle-color-preview', 'inp-subtitle-color-hex'],
+    ['backHeaderColor', 'back-header-color-preview', 'inp-back-header-color-hex'],
+    ['backNoteColor', 'back-note-color-preview', 'inp-back-note-color-hex']
   ];
-  const textColorButtons = [
-    ['titleColor', 'title-color-btn'],
-    ['subtitleColor', 'subtitle-color-btn'],
-    ['backHeaderColor', 'back-header-color-btn'],
-    ['backNoteColor', 'back-note-color-btn']
-  ];
-  const swatchEls = [
-    ...swatchBindings.map(([, id]) => $(id)),
-    ...textColorButtons.map(([, id]) => $(id)),
-    $('grad-stop-preview')
-  ].filter(Boolean);
+  const swatchEls = [...barBindings.map(([, id]) => $(id)), $('grad-stop-preview')].filter(Boolean);
 
-  for (const [target, previewId, nativeId, hexId] of swatchBindings) {
-    $(previewId).addEventListener('click', (e) => { e.stopPropagation(); openColorPalette(target); });
-    $(nativeId).addEventListener('input', (e) => applyColorByTarget(target, e.target.value, true));
-    $(hexId).addEventListener('change', (e) => applyColorByTarget(target, e.target.value, true));
+  for (const [target, previewId, hexId] of barBindings) {
+    $(previewId)?.addEventListener('click', (e) => { e.stopPropagation(); openColorPalette(target); });
+    $(hexId)?.addEventListener('change', (e) => applyColorByTarget(target, e.target.value, true));
   }
-  for (const [target, btnId] of textColorButtons) {
-    $(btnId)?.addEventListener('click', (e) => { e.stopPropagation(); openColorPalette(target); });
-  }
-  $('palette-hex-inp')?.addEventListener('change', (e) => {
-    if (activeColorTarget) applyColorByTarget(activeColorTarget, e.target.value, true);
-  });
-  $('palette-native-inp')?.addEventListener('input', (e) => {
-    if (activeColorTarget) applyColorByTarget(activeColorTarget, e.target.value, true);
-  });
 
   document.addEventListener('pointerdown', (e) => {
     if (activeColorTarget && !palettePopover.contains(e.target) && !swatchEls.some((el) => el === e.target || el.contains(e.target))) {

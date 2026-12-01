@@ -3,7 +3,13 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>闪卡工坊 Holofy</title>
+    <title>闪卡工坊 Holofy v1.2.0 · by @Letter_G</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&family=Jua&family=M+PLUS+Rounded+1c:wght@400;700&family=Ma+Shan+Zheng&family=Noto+Sans+JP:wght@300;400;500;600;700;900&family=Noto+Sans+KR:wght@300;400;500;600;700;900&family=Noto+Sans+SC:wght@300;400;500;600;700;900&family=Noto+Serif+JP:wght@400;500;600;700;900&family=Noto+Serif+KR:wght@400;500;600;700;900&family=Noto+Serif+SC:wght@400;500;600;700;900&family=Shippori+Mincho:wght@400;600;700&family=Space+Grotesk:wght@400;500;600;700&family=Yuji+Syuku&family=ZCOOL+QingKe+HuangYou&family=ZCOOL+XiaoWei&display=swap"
+    />
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body data-theme="light">
@@ -13,6 +19,8 @@
           <div class="brand-badge">
             <span class="brand-dot"></span>
             <span class="brand-name">闪卡工坊 Holofy</span>
+            <span class="brand-ver">v1.2.0</span>
+            <span class="brand-author">by @Letter_G</span>
           </div>
           <div class="stage-top-actions">
             <div class="zoom-pill" aria-label="缩放控制">
@@ -140,8 +148,8 @@
                     <div class="upload-meta" id="meta-lineart">默认示例 · 白底黑线</div>
                   </div>
                   <div class="upload-actions">
-                    <span class="mini-btn">替换</span>
                     <button type="button" class="mini-btn" id="btn-auto-lineart" title="从主体层自动提取线稿">提取</button>
+                    <span class="mini-btn">替换</span>
                   </div>
                 </div>
               </div>
@@ -259,7 +267,7 @@
                     <div class="grad-stops-track" id="grad-stops-track"></div>
                   </div>
                   <div class="grad-stop-bar" id="grad-stop-trigger-bar">
-                    <span class="color-swatch-lg" id="grad-stop-preview" style="background: #ff6b8b" title="点击修改当前色标颜色"></span>
+                    <button type="button" class="color-swatch-rect" id="grad-stop-preview" style="background: #ff6b8b" title="点击修改当前色标颜色"></button>
                     <input type="text" id="inp-grad-stop-hex" class="hex-input" value="#FF6B8B" maxlength="7" aria-label="色标色值" />
                     <span class="grad-pos-tag" id="grad-stop-pos">0%</span>
                     <button type="button" class="mini-btn" id="btn-grad-del-stop" title="删除当前色标">删除</button>
@@ -406,9 +414,8 @@
               <div class="form-group">
                 <label for="inp-accent-hex">边框与徽章强调色</label>
                 <div class="color-trigger-bar" id="color-trigger-bar">
-                  <span class="color-swatch-lg" id="accent-preview" style="background: #f5b971" title="点击打开色盘"></span>
+                  <button type="button" class="color-swatch-rect" id="accent-preview" style="background: #f5b971" title="点击打开色盘"></button>
                   <input type="text" id="inp-accent-hex" class="hex-input" value="#F5B971" maxlength="7" aria-label="强调色" />
-                  <label class="sys-color-btn">系统色板<input type="color" id="inp-accent-native" value="#f5b971" /></label>
                 </div>
               </div>
             </div>
@@ -425,17 +432,15 @@
               <div class="form-group" id="edge-color1-row">
                 <label for="inp-edge-color1-hex">切边主色</label>
                 <div class="color-trigger-bar" id="edge-color1-trigger-bar">
-                  <span class="color-swatch-lg" id="edge-color1-preview" style="background: #c9a65d" title="点击打开色盘"></span>
+                  <button type="button" class="color-swatch-rect" id="edge-color1-preview" style="background: #c9a65d" title="点击打开色盘"></button>
                   <input type="text" id="inp-edge-color1-hex" class="hex-input" value="#C9A65D" maxlength="7" aria-label="切边主色" />
-                  <label class="sys-color-btn">系统色板<input type="color" id="inp-edge-color1-native" value="#c9a65d" /></label>
                 </div>
               </div>
               <div class="form-group hidden" id="edge-color2-row">
                 <label for="inp-edge-color2-hex">切边辅色</label>
                 <div class="color-trigger-bar" id="edge-color2-trigger-bar">
-                  <span class="color-swatch-lg" id="edge-color2-preview" style="background: #8c5b18" title="点击打开色盘"></span>
+                  <button type="button" class="color-swatch-rect" id="edge-color2-preview" style="background: #8c5b18" title="点击打开色盘"></button>
                   <input type="text" id="inp-edge-color2-hex" class="hex-input" value="#8C5B18" maxlength="7" aria-label="切边辅色" />
-                  <label class="sys-color-btn">系统色板<input type="color" id="inp-edge-color2-native" value="#8c5b18" /></label>
                 </div>
               </div>
               <div class="slider-item">
@@ -452,37 +457,35 @@
                 <span class="section-title">正面设计</span>
                 <button type="button" class="mini-btn" id="btn-scan-front-fonts">读取本机字体</button>
               </div>
-              <div class="form-group">
-                <label for="sel-front-font">正面字体</label>
-                <select id="sel-front-font"></select>
-              </div>
-              <div class="form-group">
-                <label for="inp-title">正面标题</label>
-                <div class="text-color-row" id="title-color-row">
-                  <input type="text" id="inp-title" value="落日孤影" placeholder="输入正面标题" />
-                  <button type="button" class="text-color-btn" id="title-color-btn" title="自定义正面标题颜色">
-                    <span class="text-color-swatch" id="title-color-preview" style="background: #ffffff"></span>
-                  </button>
+              <div class="form-row-font">
+                <div class="form-group"><label for="sel-front-font">正面字体</label><select id="sel-front-font"></select></div>
+                <div class="form-group">
+                  <label for="sel-front-weight">字重</label>
+                  <select id="sel-front-weight">
+                    <option value="300">细体 Light</option><option value="400">常规 Regular</option><option value="500">中等 Medium</option>
+                    <option value="600">半粗 SemiBold</option><option value="700" selected>粗体 Bold</option><option value="900">特粗 Black</option>
+                  </select>
                 </div>
               </div>
               <div class="form-group">
-                <label for="inp-subtitle">正面副标题</label>
-                <div class="text-color-row" id="subtitle-color-row">
-                  <input type="text" id="inp-subtitle" value="VICE SUNSET · DRIFTER" placeholder="输入正面副标题" />
-                  <button type="button" class="text-color-btn" id="subtitle-color-btn" title="自定义正面副标题颜色">
-                    <span class="text-color-swatch" id="subtitle-color-preview" style="background: #f5b971"></span>
-                  </button>
+                <label for="inp-title">正面标题和颜色</label>
+                <input type="text" id="inp-title" value="落日孤影" placeholder="输入正面标题" />
+                <div class="color-trigger-bar field-color-bar" id="title-color-trigger-bar">
+                  <button type="button" class="color-swatch-rect" id="title-color-preview" style="background: #ffffff" title="点击打开色盘"></button>
+                  <input type="text" id="inp-title-color-hex" class="hex-input" value="#FFFFFF" maxlength="7" aria-label="正面标题颜色" />
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="inp-subtitle">正面副标题和颜色</label>
+                <input type="text" id="inp-subtitle" value="VICE SUNSET · DRIFTER" placeholder="输入正面副标题" />
+                <div class="color-trigger-bar field-color-bar" id="subtitle-color-trigger-bar">
+                  <button type="button" class="color-swatch-rect" id="subtitle-color-preview" style="background: #f5b971" title="点击打开色盘"></button>
+                  <input type="text" id="inp-subtitle-color-hex" class="hex-input" value="#F5B971" maxlength="7" aria-label="正面副标题颜色" />
                 </div>
               </div>
               <div class="form-row-2">
-                <div class="form-group">
-                  <label for="inp-rarity">稀有度</label>
-                  <input type="text" id="inp-rarity" value="SSR" placeholder="SSR" />
-                </div>
-                <div class="form-group">
-                  <label for="inp-edition">编号</label>
-                  <input type="text" id="inp-edition" value="No.001 / 099" placeholder="No.001" />
-                </div>
+                <div class="form-group"><label for="inp-rarity">稀有度</label><input type="text" id="inp-rarity" value="SSR" placeholder="SSR" /></div>
+                <div class="form-group"><label for="inp-edition">编号</label><input type="text" id="inp-edition" value="No.001 / 099" placeholder="No.001" /></div>
               </div>
             </div>
 
@@ -491,17 +494,22 @@
                 <span class="section-title">背面设计</span>
                 <button type="button" class="mini-btn" id="btn-scan-back-fonts">读取本机字体</button>
               </div>
-              <div class="form-group">
-                <label for="sel-back-font">背面字体</label>
-                <select id="sel-back-font"></select>
+              <div class="form-row-font">
+                <div class="form-group"><label for="sel-back-font">背面字体</label><select id="sel-back-font"></select></div>
+                <div class="form-group">
+                  <label for="sel-back-weight">字重</label>
+                  <select id="sel-back-weight">
+                    <option value="300">细体 Light</option><option value="400">常规 Regular</option><option value="500" selected>中等 Medium</option>
+                    <option value="600">半粗 SemiBold</option><option value="700">粗体 Bold</option><option value="900">特粗 Black</option>
+                  </select>
+                </div>
               </div>
               <div class="form-group">
-                <label for="inp-back-header">背面顶部文字</label>
-                <div class="text-color-row" id="back-header-color-row">
-                  <input type="text" id="inp-back-header" value="VICE ARCHIVE" placeholder="留空则隐藏" />
-                  <button type="button" class="text-color-btn" id="back-header-color-btn" title="自定义背面顶部文字颜色">
-                    <span class="text-color-swatch" id="back-header-color-preview" style="background: #f5b971"></span>
-                  </button>
+                <label for="inp-back-header">背面顶部文字和颜色</label>
+                <input type="text" id="inp-back-header" value="VICE ARCHIVE" placeholder="留空则隐藏" />
+                <div class="color-trigger-bar field-color-bar" id="back-header-color-trigger-bar">
+                  <button type="button" class="color-swatch-rect" id="back-header-color-preview" style="background: #f5b971" title="点击打开色盘"></button>
+                  <input type="text" id="inp-back-header-color-hex" class="hex-input" value="#F5B971" maxlength="7" aria-label="背面顶部文字颜色" />
                 </div>
               </div>
               <div class="form-row-2">
@@ -527,18 +535,16 @@
               <div class="form-group">
                 <label for="inp-back-color-hex">背面底色</label>
                 <div class="color-trigger-bar" id="back-color-trigger-bar">
-                  <span class="color-swatch-lg" id="back-color-preview" style="background: #0c1220" title="点击打开色盘"></span>
+                  <button type="button" class="color-swatch-rect" id="back-color-preview" style="background: #0c1220" title="点击打开色盘"></button>
                   <input type="text" id="inp-back-color-hex" class="hex-input" value="#0C1220" maxlength="7" aria-label="背面底色" />
-                  <label class="sys-color-btn">系统色板<input type="color" id="inp-back-color-native" value="#0c1220" /></label>
                 </div>
               </div>
               <div class="form-group">
-                <label for="inp-back-note">背面文字</label>
-                <div class="text-color-row textarea-row" id="back-note-color-row">
-                  <textarea id="inp-back-note" rows="2" placeholder="输入背面说明文字">暮色棕榈与霓虹余晖交织，随视角流转的立体光影与烫金轮廓。</textarea>
-                  <button type="button" class="text-color-btn" id="back-note-color-btn" title="自定义背面文字颜色">
-                    <span class="text-color-swatch" id="back-note-color-preview" style="background: #ebf0fa"></span>
-                  </button>
+                <label for="inp-back-note">背面文字和颜色</label>
+                <textarea id="inp-back-note" rows="2" placeholder="输入背面说明文字">暮色棕榈与霓虹余晖交织，随视角流转的立体光影与烫金轮廓。</textarea>
+                <div class="color-trigger-bar field-color-bar" id="back-note-color-trigger-bar">
+                  <button type="button" class="color-swatch-rect" id="back-note-color-preview" style="background: #ebf0fa" title="点击打开色盘"></button>
+                  <input type="text" id="inp-back-note-color-hex" class="hex-input" value="#EBF0FA" maxlength="7" aria-label="背面文字颜色" />
                 </div>
               </div>
             </div>
@@ -575,13 +581,7 @@
     </div>
 
     <div class="inline-color-panel hidden" id="palette-box" role="region" aria-label="色盘">
-      <div class="palette-pop-head">
-        <span id="palette-pop-title">选择颜色</span>
-        <div class="palette-pop-tools">
-          <input type="text" id="palette-hex-inp" class="palette-mini-hex" value="#F5B971" maxlength="7" aria-label="色值" />
-          <label class="sys-color-btn">色板<input type="color" id="palette-native-inp" value="#f5b971" /></label>
-        </div>
-      </div>
+      <div class="palette-pop-head"><span id="palette-pop-title">选择颜色</span></div>
       <div class="sv-pad-wrap">
         <canvas id="sv-canvas" width="320" height="140"></canvas>
         <div class="sv-cursor" id="sv-cursor"></div>

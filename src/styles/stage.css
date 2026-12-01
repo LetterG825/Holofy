@@ -48,7 +48,25 @@
 .brand-name {
   font-size: 13px;
   font-weight: 700;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.02em;
+}
+
+.brand-ver {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--brand-gold) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--brand-gold) 34%, transparent);
+  color: var(--brand-gold);
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.brand-author {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  letter-spacing: 0.01em;
 }
 
 .stage-top-actions {
