@@ -1,0 +1,597 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Holo Card Studio</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body data-theme="light">
+    <div class="app-shell">
+      <main class="stage-pane">
+        <header class="stage-header">
+          <div class="brand-badge">
+            <span class="brand-dot"></span>
+            <span class="brand-name">HOLO CARD STUDIO</span>
+          </div>
+          <div class="stage-top-actions">
+            <div class="zoom-pill" aria-label="缩放控制">
+              <button class="zoom-step" id="btn-zoom-out" title="缩小">−</button>
+              <span class="zoom-readout" id="zoom-readout">100%</span>
+              <button class="zoom-step" id="btn-zoom-in" title="放大">+</button>
+            </div>
+            <button class="icon-btn" id="theme-toggle">深色背景</button>
+            <button class="icon-btn mobile-only" id="panel-toggle">参数面板</button>
+          </div>
+        </header>
+
+        <div id="stage" class="stage-canvas" tabindex="0" aria-label="3D 卡片预览画布"></div>
+
+        <div class="stage-bottom-dock">
+          <div class="export-menu hidden" id="export-menu" role="menu">
+            <div class="export-menu-title">导出文件</div>
+            <button class="export-item" id="btn-export-usdz" role="menuitem">
+              <span class="exp-badge">USDZ</span>
+              <span class="exp-text"><strong>Apple 3D 资产（USDZ）</strong><small>iPhone / iPad / Mac 原生预览 3D 与 AR</small></span>
+            </button>
+            <button class="export-item" id="btn-export-glb" role="menuitem">
+              <span class="exp-badge">GLB</span>
+              <span class="exp-text"><strong>标准 3D 模型（GLB）</strong><small>Windows 3D 查看器 / Blender / 网页通用</small></span>
+            </button>
+            <button class="export-item" id="btn-export-html" role="menuitem">
+              <span class="exp-badge">HTML</span>
+              <span class="exp-text"><strong>独立交互网页（HTML）</strong><small>单文件完整全息着色器预览页</small></span>
+            </button>
+            <div class="export-sep"></div>
+            <button class="export-item" id="btn-save-png" role="menuitem">
+              <span class="exp-badge">PNG</span>
+              <span class="exp-text"><strong>正面透明卡面（PNG）</strong><small>1024 × 1536 正面纯卡片，透明圆角</small></span>
+            </button>
+            <button class="export-item" id="btn-record" role="menuitem">
+              <span class="exp-badge">MP4</span>
+              <span class="exp-text"><strong>旋转展示视频（MP4 / WebM）</strong><small>2 圈 360° 自动旋转录屏（约 8 秒）</small></span>
+            </button>
+            <button class="export-item" id="btn-export-json" role="menuitem">
+              <span class="exp-badge">JSON</span>
+              <span class="exp-text"><strong>配置文件（JSON）</strong><small>导出 card-config.json 参数文件</small></span>
+            </button>
+          </div>
+
+          <div class="lent-hud hidden" id="lent-hud">
+            <button class="chip-btn active" id="btn-state-a">形态 A</button>
+            <input type="range" id="lent-angle-slider" min="-42" max="42" step="1" value="0" aria-label="视角角度" />
+            <span class="angle-readout" id="lent-angle-val">0°</span>
+            <button class="chip-btn" id="btn-state-b">形态 B</button>
+          </div>
+
+          <footer class="stage-toolbar">
+            <button class="tool-btn" id="btn-auto" aria-pressed="false">自动旋转</button>
+            <button class="tool-btn" id="btn-reset">重置视角</button>
+            <div class="toolbar-divider"></div>
+            <button class="tool-btn primary" id="btn-export-toggle" aria-expanded="false">导出</button>
+          </footer>
+        </div>
+
+        <p class="stage-hint">拖拽 360° 旋转 · 滚轮缩放 50%–200% · R 重置 · 空格 自动旋转</p>
+      </main>
+
+      <aside class="studio-panel" id="studio-panel">
+        <div class="mode-switcher" role="tablist" aria-label="卡片类型">
+          <button class="mode-tab active" data-mode="holographic" role="tab" aria-selected="true">全息分层卡</button>
+          <button class="mode-tab" data-mode="lenticular" role="tab" aria-selected="false">双图光栅卡</button>
+        </div>
+
+        <div class="section-tabs" role="tablist">
+          <button class="sec-tab active" data-tab="assets">素材</button>
+          <button class="sec-tab" data-tab="optics">材质</button>
+          <button class="sec-tab" data-tab="typography">文案</button>
+          <button class="sec-tab" data-tab="prompts">提示词</button>
+        </div>
+
+        <div class="panel-scroll">
+          <!-- TAB 1: 素材 -->
+          <section class="tab-pane active" data-pane="assets">
+            <div id="holo-assets-group" class="panel-section first">
+              <div class="section-head">
+                <span class="section-title">图层素材</span>
+                <button class="text-link" id="btn-reset-holo-demo">恢复示例</button>
+              </div>
+              <p class="section-caption">支持 PNG / JPG / WebP，点击或拖拽替换图层。</p>
+
+              <div class="upload-grid">
+                <div class="upload-card" data-slot="background">
+                  <input type="file" accept="image/*" hidden />
+                  <div class="upload-thumb" id="thumb-background"></div>
+                  <div class="upload-info">
+                    <div class="upload-title">背景层 <span class="badge">远景</span></div>
+                    <div class="upload-meta" id="meta-background">默认示例 · 1024×1536</div>
+                    <div class="upload-actions"><span class="upload-cta">选择图片</span></div>
+                  </div>
+                </div>
+                <div class="upload-card" data-slot="subject">
+                  <input type="file" accept="image/*" hidden />
+                  <div class="upload-thumb checker" id="thumb-subject"></div>
+                  <div class="upload-info">
+                    <div class="upload-title">主体层 <span class="badge accent">透明 PNG</span></div>
+                    <div class="upload-meta" id="meta-subject">默认示例 · 含透明通道</div>
+                    <div class="upload-actions"><span class="upload-cta">选择图片</span></div>
+                  </div>
+                </div>
+                <div class="upload-card" data-slot="lineart">
+                  <input type="file" accept="image/*" hidden />
+                  <div class="upload-thumb" id="thumb-lineart"></div>
+                  <div class="upload-info">
+                    <div class="upload-title">线稿层 <span class="badge">可选</span></div>
+                    <div class="upload-meta" id="meta-lineart">默认示例 · 白底黑线</div>
+                    <div class="upload-actions">
+                      <span class="upload-cta">选择图片</span>
+                      <button type="button" class="mini-btn" id="btn-auto-lineart">从主体提取</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <label class="toggle-row">
+                <input type="checkbox" id="chk-auto-extract-line" checked />
+                <span>上传主体层时自动提取线稿</span>
+              </label>
+            </div>
+
+            <div id="lent-assets-group" class="panel-section first hidden">
+              <div class="section-head">
+                <span class="section-title">双形态素材</span>
+                <button class="text-link" id="btn-reset-lent-demo">恢复示例</button>
+              </div>
+              <p class="section-caption">上传两张尺寸与构图对齐的完整卡面。</p>
+              <div class="upload-grid">
+                <div class="upload-card" data-slot="imageA">
+                  <input type="file" accept="image/*" hidden />
+                  <div class="upload-thumb" id="thumb-imageA"></div>
+                  <div class="upload-info">
+                    <div class="upload-title">形态 A <span class="badge accent">正视</span></div>
+                    <div class="upload-meta" id="meta-imageA">默认示例</div>
+                    <div class="upload-actions"><span class="upload-cta">选择图片</span></div>
+                  </div>
+                </div>
+                <div class="upload-card" data-slot="imageB">
+                  <input type="file" accept="image/*" hidden />
+                  <div class="upload-thumb" id="thumb-imageB"></div>
+                  <div class="upload-info">
+                    <div class="upload-title">形态 B <span class="badge">侧视</span></div>
+                    <div class="upload-meta" id="meta-imageB">默认示例</div>
+                    <div class="upload-actions"><span class="upload-cta">选择图片</span></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="panel-section">
+              <div class="section-head">
+                <span class="section-title">色彩校正</span>
+                <button type="button" class="text-link" id="btn-reset-grading">重置</button>
+              </div>
+              <div class="slider-item">
+                <div class="slider-head"><label for="sl-brightness">亮度</label><output id="val-brightness">100%</output></div>
+                <input type="range" id="sl-brightness" min="0.55" max="1.35" step="0.02" value="1.00" />
+              </div>
+              <div class="slider-item" id="bg-brightness-row">
+                <div class="slider-head"><label for="sl-bg-brightness">背景亮度</label><output id="val-bg-brightness">100%</output></div>
+                <input type="range" id="sl-bg-brightness" min="0.35" max="1.30" step="0.02" value="1.00" />
+              </div>
+              <div class="slider-item">
+                <div class="slider-head"><label for="sl-contrast">对比度</label><output id="val-contrast">100%</output></div>
+                <input type="range" id="sl-contrast" min="0.70" max="1.45" step="0.02" value="1.00" />
+              </div>
+              <div class="slider-item">
+                <div class="slider-head"><label for="sl-saturation">饱和度</label><output id="val-saturation">100%</output></div>
+                <input type="range" id="sl-saturation" min="0.40" max="1.50" step="0.02" value="1.00" />
+              </div>
+            </div>
+          </section>
+
+          <!-- TAB 2: 材质 -->
+          <section class="tab-pane" data-pane="optics">
+            <div id="holo-optics-group">
+              <div class="panel-section first">
+                <div class="section-head"><span class="section-title">快捷组合</span></div>
+                <div class="form-row-2">
+                  <div class="form-group">
+                    <label for="sel-holo-preset">工艺预设</label>
+                    <select id="sel-holo-preset">
+                      <option value="standard" selected>经典斜闪</option>
+                      <option value="sunburst">彩虹放射</option>
+                      <option value="crimson">绯红烬焰</option>
+                      <option value="champagne">香槟珠光</option>
+                      <option value="gunmetal">暗银锋芒</option>
+                      <option value="liquidgold">流金砂箔</option>
+                      <option value="oilslick">油膜虹彩</option>
+                      <option value="glacier">冰晶素闪</option>
+                      <option value="deep3d">深景视差</option>
+                      <option value="prism">碎镜棱镜</option>
+                      <option value="starfield">宇宙星河</option>
+                      <option value="gilded">鎏金浮雕</option>
+                      <option value="cyber">赛博激光</option>
+                      <option value="fingerprint">指纹特绘</option>
+                      <option value="tide">水波涟漪</option>
+                      <option value="mosaic">棋盘魔方</option>
+                      <option value="vortex">旋涡星云</option>
+                      <option value="honeycomb">蜂巢机甲</option>
+                      <option value="magma">烈焰熔金</option>
+                      <option value="jade">翡翠云纹</option>
+                      <option value="ink">洒金宣纸</option>
+                      <option value="obsidian">黑金秘藏</option>
+                      <option value="raw">哑光原画</option>
+                      <option value="custom" disabled>自定义组合</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label for="sel-breakout">景深层级</label>
+                    <select id="sel-breakout">
+                      <option value="1" selected>破框立体</option>
+                      <option value="0">窗内景深</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              <div class="panel-section">
+                <div class="section-head"><span class="section-title">全息光学</span></div>
+                <div class="form-row-2">
+                  <div class="form-group">
+                    <label for="sel-holo-pattern">全息底纹</label>
+                    <select id="sel-holo-pattern">
+                      <option value="0" selected>平滑斜闪</option>
+                      <option value="10">放射光束</option>
+                      <option value="11">油膜虹彩</option>
+                      <option value="1">碎镜棱镜</option>
+                      <option value="2">宇宙星尘</option>
+                      <option value="3">激光微栅</option>
+                      <option value="4">不规则金箔</option>
+                      <option value="5">水波涟漪</option>
+                      <option value="6">棋盘格栅</option>
+                      <option value="7">旋涡星云</option>
+                      <option value="8">蜂巢晶格</option>
+                      <option value="9">烫金云纹</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label for="sel-holo-palette">全息色谱</label>
+                    <select id="sel-holo-palette">
+                      <option value="0" selected>经典彩虹</option>
+                      <option value="1">24K 鎏金</option>
+                      <option value="2">赛博霓虹</option>
+                      <option value="3">冰蓝极光</option>
+                      <option value="4">冷铂银</option>
+                      <option value="5">烈焰熔岩</option>
+                      <option value="6">翡翠幻彩</option>
+                      <option value="7">暮紫幻境</option>
+                      <option value="8">香槟玫瑰</option>
+                      <option value="9">暗银绯红</option>
+                      <option value="10">自定义渐变</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="grad-editor hidden" id="palette-gradient-editor">
+                  <div class="grad-bar-wrap">
+                    <div class="grad-bar" id="grad-bar" title="点击渐变条空白处添加色标"></div>
+                    <div class="grad-stops-track" id="grad-stops-track"></div>
+                  </div>
+                  <div class="grad-stop-bar" id="grad-stop-trigger-bar">
+                    <span class="color-swatch-lg" id="grad-stop-preview" style="background: #ff6b8b" title="点击修改当前色标颜色"></span>
+                    <input type="text" id="inp-grad-stop-hex" class="hex-input" value="#FF6B8B" maxlength="7" aria-label="色标色值" />
+                    <span class="grad-pos-tag" id="grad-stop-pos">0%</span>
+                    <button type="button" class="mini-btn" id="btn-grad-del-stop" title="删除当前色标">删除</button>
+                  </div>
+                </div>
+
+                <div class="slider-item">
+                  <div class="slider-head"><label for="sl-foil">全息强度</label><output id="val-foil">68%</output></div>
+                  <input type="range" id="sl-foil" min="0" max="1.4" step="0.02" value="0.68" />
+                </div>
+                <div class="slider-item">
+                  <div class="slider-head"><label for="sl-sparkle">星点密度</label><output id="val-sparkle">48%</output></div>
+                  <input type="range" id="sl-sparkle" min="0" max="1.4" step="0.02" value="0.48" />
+                </div>
+                <div class="slider-item">
+                  <div class="slider-head"><label for="sl-line-glow">轮廓辉光</label><output id="val-line-glow">50%</output></div>
+                  <input type="range" id="sl-line-glow" min="0" max="1.4" step="0.02" value="0.50" />
+                </div>
+                <div class="slider-item">
+                  <div class="slider-head"><label for="sl-mood-dark">暗调压暗</label><output id="val-mood-dark">0%</output></div>
+                  <input type="range" id="sl-mood-dark" min="0" max="0.8" step="0.02" value="0.00" />
+                </div>
+              </div>
+
+              <div class="panel-section">
+                <div class="section-head"><span class="section-title">表层与反光</span></div>
+                <div class="form-row-2">
+                  <div class="form-group">
+                    <label for="sel-texture-mode">表面纹理</label>
+                    <select id="sel-texture-mode">
+                      <option value="0" selected>经典光面</option>
+                      <option value="1">精细拉丝</option>
+                      <option value="2">磨砂粒子</option>
+                      <option value="3">纸质哑光</option>
+                      <option value="4">指纹浮雕</option>
+                      <option value="5">斜纹碳纤</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label for="sel-glare-style">表层反光</label>
+                    <select id="sel-glare-style">
+                      <option value="0">柔和面光</option>
+                      <option value="1" selected>斜向灯带</option>
+                      <option value="2">双侧轮廓光</option>
+                      <option value="3">十字星芒</option>
+                      <option value="4">镀膜偏振</option>
+                      <option value="5">无反光</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="slider-item">
+                  <div class="slider-head"><label for="sl-glare">反光强度</label><output id="val-glare">42%</output></div>
+                  <input type="range" id="sl-glare" min="0" max="1.4" step="0.05" value="0.42" />
+                </div>
+                <div class="slider-item">
+                  <div class="slider-head"><label for="sl-gloss">表面光泽</label><output id="val-gloss">62%</output></div>
+                  <input type="range" id="sl-gloss" min="0" max="1.4" step="0.05" value="0.62" />
+                </div>
+                <div class="slider-item">
+                  <div class="slider-head"><label for="sl-edge-sweep">边框流光</label><output id="val-edge-sweep">50%</output></div>
+                  <input type="range" id="sl-edge-sweep" min="0" max="1.5" step="0.05" value="0.50" />
+                </div>
+              </div>
+
+              <div class="panel-section">
+                <div class="section-head"><span class="section-title">立体景深</span></div>
+                <div class="slider-item">
+                  <div class="slider-head"><label for="sl-depth">主体景深</label><output id="val-depth">0.42</output></div>
+                  <input type="range" id="sl-depth" min="0" max="0.95" step="0.02" value="0.42" />
+                </div>
+                <div class="slider-item">
+                  <div class="slider-head"><label for="sl-bg-depth">背景景深</label><output id="val-bg-depth">-0.26</output></div>
+                  <input type="range" id="sl-bg-depth" min="-0.65" max="0" step="0.02" value="-0.26" />
+                </div>
+                <div class="slider-item">
+                  <div class="slider-head"><label for="sl-scale">主体缩放</label><output id="val-scale">100%</output></div>
+                  <input type="range" id="sl-scale" min="0.72" max="1.35" step="0.01" value="1.00" />
+                </div>
+              </div>
+            </div>
+
+            <div id="lent-optics-group" class="hidden">
+              <div class="panel-section first">
+                <div class="section-head"><span class="section-title">光栅光学</span></div>
+                <div class="form-group">
+                  <label for="sel-lent-preset">光栅预设</label>
+                  <select id="sel-lent-preset">
+                    <option value="standard" selected>经典双面闪切</option>
+                    <option value="smooth">柔光渐变过渡</option>
+                    <option value="sparkle">星芒粒子跃迁</option>
+                    <option value="sharp">锐利快速切换</option>
+                    <option value="fine">高频微栅闪卡</option>
+                    <option value="clean">纯净双图原画</option>
+                    <option value="custom" disabled>自定义组合</option>
+                  </select>
+                </div>
+                <div class="slider-item">
+                  <div class="slider-head"><label for="sl-lent-flip">切换角度</label><output id="val-lent-flip">24°</output></div>
+                  <input type="range" id="sl-lent-flip" min="10" max="40" step="1" value="24" />
+                </div>
+                <div class="slider-item">
+                  <div class="slider-head"><label for="sl-lent-soft">过渡柔和度</label><output id="val-lent-soft">0.26</output></div>
+                  <input type="range" id="sl-lent-soft" min="0.06" max="0.48" step="0.02" value="0.26" />
+                </div>
+                <div class="slider-item">
+                  <div class="slider-head"><label for="sl-lent-pitch">光栅密度</label><output id="val-lent-pitch">68</output></div>
+                  <input type="range" id="sl-lent-pitch" min="24" max="140" step="2" value="68" />
+                </div>
+                <div class="slider-item">
+                  <div class="slider-head"><label for="sl-lent-gloss">表面光泽</label><output id="val-lent-gloss">85%</output></div>
+                  <input type="range" id="sl-lent-gloss" min="0" max="1.6" step="0.05" value="0.85" />
+                </div>
+                <div class="slider-item">
+                  <div class="slider-head"><label for="sl-lent-foil">全息强度</label><output id="val-lent-foil">85%</output></div>
+                  <input type="range" id="sl-lent-foil" min="0" max="1.5" step="0.05" value="0.85" />
+                </div>
+                <div class="slider-item">
+                  <div class="slider-head"><label for="sl-lent-particles">星点密度</label><output id="val-lent-particles">72%</output></div>
+                  <input type="range" id="sl-lent-particles" min="0" max="1.5" step="0.05" value="0.72" />
+                </div>
+                <div class="slider-item">
+                  <div class="slider-head"><label for="sl-lent-glow">轮廓辉光</label><output id="val-lent-glow">72%</output></div>
+                  <input type="range" id="sl-lent-glow" min="0" max="1.5" step="0.05" value="0.72" />
+                </div>
+              </div>
+            </div>
+
+            <div class="panel-section">
+              <div class="section-head"><span class="section-title">正面版式</span></div>
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="sel-frame">版式边框</label>
+                  <select id="sel-frame">
+                    <option value="classic">双线金框</option>
+                    <option value="minimal">极简细框</option>
+                    <option value="cyber">边角线框</option>
+                    <option value="ornate">新古典雕花</option>
+                    <option value="japanese">和风切角</option>
+                    <option value="nameplate">底部铭牌</option>
+                    <option value="slab">评级卡砖</option>
+                    <option value="none">隐藏边框与文字</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="sel-badge-style">稀有度样式</label>
+                  <select id="sel-badge-style">
+                    <option value="plain">纯文字</option>
+                    <option value="outline">细线框</option>
+                    <option value="glass">磨砂徽章</option>
+                    <option value="solid">实心徽章</option>
+                    <option value="seal">印章</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="inp-accent-hex">强调色</label>
+                <div class="color-trigger-bar" id="color-trigger-bar">
+                  <span class="color-swatch-lg" id="accent-preview" style="background: #f5d487" title="点击打开色盘"></span>
+                  <input type="text" id="inp-accent-hex" class="hex-input" value="#F5D487" maxlength="7" aria-label="强调色" />
+                  <label class="sys-color-btn">系统色板<input type="color" id="inp-accent-native" value="#f5d487" /></label>
+                </div>
+              </div>
+            </div>
+
+            <div class="panel-section">
+              <div class="section-head"><span class="section-title">实体切边</span></div>
+              <div class="form-group">
+                <label for="sel-edge-mode">切边样式</label>
+                <select id="sel-edge-mode">
+                  <option value="0" selected>纯色金属</option>
+                  <option value="1">双色渐变</option>
+                  <option value="2">全息虹彩</option>
+                  <option value="3">拉丝镀铬</option>
+                  <option value="4">流动霓虹</option>
+                  <option value="5">锻打锤纹</option>
+                </select>
+              </div>
+              <div class="form-group" id="edge-color1-row">
+                <label for="inp-edge-color1-hex">切边主色</label>
+                <div class="color-trigger-bar" id="edge-color1-trigger-bar">
+                  <span class="color-swatch-lg" id="edge-color1-preview" style="background: #c9a65d" title="点击打开色盘"></span>
+                  <input type="text" id="inp-edge-color1-hex" class="hex-input" value="#C9A65D" maxlength="7" aria-label="切边主色" />
+                  <label class="sys-color-btn">系统色板<input type="color" id="inp-edge-color1-native" value="#c9a65d" /></label>
+                </div>
+              </div>
+              <div class="form-group hidden" id="edge-color2-row">
+                <label for="inp-edge-color2-hex">切边辅色</label>
+                <div class="color-trigger-bar" id="edge-color2-trigger-bar">
+                  <span class="color-swatch-lg" id="edge-color2-preview" style="background: #8c5b18" title="点击打开色盘"></span>
+                  <input type="text" id="inp-edge-color2-hex" class="hex-input" value="#8C5B18" maxlength="7" aria-label="切边辅色" />
+                  <label class="sys-color-btn">系统色板<input type="color" id="inp-edge-color2-native" value="#8c5b18" /></label>
+                </div>
+              </div>
+              <div class="slider-item">
+                <div class="slider-head"><label for="sl-thickness">卡片厚度</label><output id="val-thickness">0.4 mm</output></div>
+                <input type="range" id="sl-thickness" min="0.5" max="6.0" step="0.25" value="1.0" />
+              </div>
+            </div>
+          </section>
+
+          <!-- TAB 3: 文案 -->
+          <section class="tab-pane" data-pane="typography">
+            <div class="panel-section first">
+              <div class="section-head"><span class="section-title">正面文案</span></div>
+              <div class="form-group">
+                <label for="inp-title">标题</label>
+                <input type="text" id="inp-title" value="沧溟锦鲤" placeholder="输入标题" />
+              </div>
+              <div class="form-group">
+                <label for="inp-subtitle">副标题</label>
+                <input type="text" id="inp-subtitle" value="CELESTIAL TWIN KOI" placeholder="输入副标题" />
+              </div>
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="inp-rarity">稀有度</label>
+                  <input type="text" id="inp-rarity" value="SSR" placeholder="SSR" />
+                </div>
+                <div class="form-group">
+                  <label for="inp-edition">编号</label>
+                  <input type="text" id="inp-edition" value="No.001 / 099" placeholder="No.001" />
+                </div>
+              </div>
+            </div>
+
+            <div class="panel-section">
+              <div class="section-head"><span class="section-title">背面设计</span></div>
+              <div class="form-group">
+                <label for="inp-back-header">背面顶部文字</label>
+                <input type="text" id="inp-back-header" value="ARCHIVE EDITION" placeholder="留空则隐藏" />
+              </div>
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="sel-back-emblem">背面徽章</label>
+                  <select id="sel-back-emblem">
+                    <option value="star8">八芒星</option>
+                    <option value="astrolabe">浑天仪</option>
+                    <option value="diamond">菱形印记</option>
+                    <option value="hexagram">六芒星</option>
+                    <option value="ring">极简圆环</option>
+                    <option value="custom">自定义图片</option>
+                    <option value="none">无徽章</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="sel-back-pattern">背面底纹</label>
+                  <select id="sel-back-pattern">
+                    <option value="0">星轨暗纹</option>
+                    <option value="1">几何菱格</option>
+                    <option value="2">纯色哑光</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-group hidden" id="back-emblem-upload-row">
+                <input type="file" id="inp-back-emblem-file" accept="image/*" hidden />
+                <button type="button" class="mini-btn" id="btn-upload-back-emblem">上传徽章图片</button>
+              </div>
+              <div class="form-group">
+                <label for="inp-back-color-hex">背面底色</label>
+                <div class="color-trigger-bar" id="back-color-trigger-bar">
+                  <span class="color-swatch-lg" id="back-color-preview" style="background: #0c1220" title="点击打开色盘"></span>
+                  <input type="text" id="inp-back-color-hex" class="hex-input" value="#0C1220" maxlength="7" aria-label="背面底色" />
+                  <label class="sys-color-btn">系统色板<input type="color" id="inp-back-color-native" value="#0c1220" /></label>
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="inp-back-note">背面文字</label>
+                <textarea id="inp-back-note" rows="2" placeholder="输入背面说明文字">四层视差叠加，随视角流转的虹彩与星芒。</textarea>
+              </div>
+            </div>
+          </section>
+
+          <!-- TAB 4: 提示词 -->
+          <section class="tab-pane" data-pane="prompts">
+            <div class="panel-section first">
+              <div class="section-head"><span class="section-title">使用流程</span></div>
+              <div class="meta-steps">
+                <div class="meta-step"><span>1</span><div>复制下方元提示词</div></div>
+                <div class="meta-step"><span>2</span><div>在任意多模态 AI 对话中附带主体图发送</div></div>
+                <div class="meta-step"><span>3</span><div>按 AI 输出的提示词生成配套图层，返回「素材」上传</div></div>
+              </div>
+            </div>
+
+            <div class="panel-section">
+              <div class="section-head"><span class="section-title">生成配置</span></div>
+              <div class="form-group">
+                <label for="sel-meta-source">输入方式</label>
+                <select id="sel-meta-source">
+                  <option value="true" selected>已有主体图</option>
+                  <option value="false">仅文字构思</option>
+                </select>
+              </div>
+              <button type="button" class="copy-meta-cta" id="btn-copy-meta-prompt">复制元提示词</button>
+              <div class="meta-prompt-preview-wrap">
+                <div class="meta-preview-head"><span id="meta-prompt-badge">全息分层卡</span></div>
+                <pre class="meta-prompt-box" id="meta-prompt-box"></pre>
+              </div>
+            </div>
+          </section>
+        </div>
+      </aside>
+    </div>
+
+    <div class="palette-popover hidden" id="palette-box" role="dialog" aria-label="色盘">
+      <div class="palette-pop-head"><span id="palette-pop-title">选择颜色</span></div>
+      <div class="sv-pad-wrap">
+        <canvas id="sv-canvas" width="320" height="140"></canvas>
+        <div class="sv-cursor" id="sv-cursor"></div>
+      </div>
+      <input type="range" id="hue-slider" class="hue-slider" min="0" max="360" step="1" value="42" aria-label="色相" />
+      <div class="swatch-row" id="swatch-row"></div>
+    </div>
+
+    <div class="toast hidden" id="toast"></div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

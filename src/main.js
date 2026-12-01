@@ -1,0 +1,406 @@
+/**
+ * Holo Card Studio — Clean Application Entry Point.
+ */
+import { createHolographicDemoAssets, createLenticularDemoAssets } from './canvas/demo-art.js';
+import {
+  computeSubjectSafeMargins,
+  extractLineartCanvas,
+  renderBackCanvas,
+  renderFrameCanvas,
+  renderTypographyCanvas
+} from './canvas/frame-text.js';
+import { HoloCardStudioEngine } from './engine/studio.js';
+import { HOLO_PRESETS, LENT_PRESETS } from './config/presets.js';
+import { createColorAndGradientUI } from './ui/color-picker.js';
+import { bindUploadControls, loadFileAsImage } from './ui/uploads.js';
+import { bindExportsAndPromptsUI } from './ui/exports-ui.js';
+
+const $ = (id) => document.getElementById(id);
+
+const holoDemo = createHolographicDemoAssets();
+const lentDemo = createLenticularDemoAssets();
+const lentDemoLineA = extractLineartCanvas(lentDemo.imageA, { invertForLenticular: true, strength: 1.5 });
+const lentDemoLineB = extractLineartCanvas(lentDemo.imageB, { invertForLenticular: true, strength: 1.5 });
+
+const state = {
+  mode: 'holographic',
+  customEmblemImg: null,
+  meta: {
+    title: '沧溟锦鲤',
+    subtitle: 'CELESTIAL TWIN KOI',
+    rarity: 'SSR',
+    badgeStyle: 'plain',
+    edition: 'No.001 / 099',
+    frameStyle: 'classic',
+    accentColor: '#F5D487',
+    backHeader: 'ARCHIVE EDITION',
+    backEmblem: 'star8',
+    backColor: '#0C1220',
+    backPattern: 0,
+    edgeMode: 0,
+    edgeColor1: '#C9A65D',
+    edgeColor2: '#8C5B18',
+    backNote: '四层视差叠加，随视角流转的虹彩与星芒。'
+  },
+  canvases: {
+    background: holoDemo.background,
+    subject: holoDemo.subject,
+    lineart: holoDemo.lineart,
+    frame: null,
+    text: null,
+    back: null,
+    imageA: lentDemo.imageA,
+    imageB: lentDemo.imageB,
+    lineA: lentDemoLineA,
+    lineB: lentDemoLineB
+  }
+};
+
+state.canvases.frame = renderFrameCanvas(state.meta);
+state.canvases.text = renderTypographyCanvas(state.meta);
+state.canvases.back = renderBackCanvas(state.meta, state.customEmblemImg);
+
+const engine = new HoloCardStudioEngine($('stage'), state.canvases, (info) => {
+  $('btn-auto').setAttribute('aria-pressed', String(info.auto));
+  $('btn-auto').textContent = info.auto ? '暂停旋转' : '自动旋转';
+  $('zoom-readout').textContent = `${info.zoomPercent}%`;
+
+  const clamped = Math.max(-42, Math.min(42, info.angleDeg));
+  $('lent-angle-slider').value = String(clamped);
+  $('lent-angle-val').textContent = `${info.angleDeg}°`;
+  $('btn-state-a').classList.toggle('active', Math.abs(info.angleDeg) < 14);
+  $('btn-state-b').classList.toggle('active', Math.abs(info.angleDeg) >= 14);
+});
+
+const initialMargins = computeSubjectSafeMargins(state.canvases.subject);
+engine.setSubjectSafeMargins(initialMargins.maxShiftX, initialMargins.maxShiftY);
+
+let toastTimer = null;
+function showToast(msg) {
+  const el = $('toast');
+  el.textContent = msg;
+  el.classList.remove('hidden');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+}
+
+function refreshAllCardOverlays() {
+  const frameCanvas = renderFrameCanvas(state.meta);
+  state.canvases.frame = frameCanvas;
+  engine.updateTexture('frame', frameCanvas);
+
+  const textCanvas = renderTypographyCanvas(state.meta);
+  state.canvases.text = textCanvas;
+  engine.updateTexture('text', textCanvas);
+
+  const backCanvas = renderBackCanvas(state.meta, state.customEmblemImg);
+  state.canvases.back = backCanvas;
+  engine.updateTexture('back', backCanvas);
+
+  const hasText = Boolean((state.meta.title || '').trim() || (state.meta.subtitle || '').trim());
+  const needsScrim = state.meta.frameStyle !== 'none' && state.meta.frameStyle !== 'nameplate' && hasText;
+  engine.setTextScrim(needsScrim);
+}
+
+let isApplyingPreset = false;
+const markHoloPresetCustom = () => { if (!isApplyingPreset) $('sel-holo-preset').value = 'custom'; };
+const markLentPresetCustom = () => { if (!isApplyingPreset) $('sel-lent-preset').value = 'custom'; };
+
+const colorUI = createColorAndGradientUI({
+  $, state, engine, refreshAllCardOverlays, markHoloPresetCustom, showToast
+});
+
+bindUploadControls({ $, state, engine, holoDemo, lentDemo, lentDemoLineA, lentDemoLineB, showToast });
+
+const { renderMetaPrompt } = bindExportsAndPromptsUI({
+  $, state, engine, getCustomPaletteStops: colorUI.getCustomPaletteStops, showToast
+});
+
+// ==================== MODE & TAB SWITCHING ====================
+function syncMetaInputs() {
+  $('inp-title').value = state.meta.title;
+  $('inp-subtitle').value = state.meta.subtitle;
+  $('inp-rarity').value = state.meta.rarity;
+  $('sel-badge-style').value = state.meta.badgeStyle;
+  $('inp-edition').value = state.meta.edition;
+  $('sel-frame').value = state.meta.frameStyle;
+  $('inp-back-header').value = state.meta.backHeader;
+  $('sel-back-emblem').value = state.meta.backEmblem;
+  $('sel-back-pattern').value = String(state.meta.backPattern);
+  $('inp-back-note').value = state.meta.backNote;
+}
+
+function switchMode(mode) {
+  state.mode = mode;
+  engine.setMode(mode);
+  const isLent = mode === 'lenticular';
+  $('holo-assets-group').classList.toggle('hidden', isLent);
+  $('lent-assets-group').classList.toggle('hidden', !isLent);
+  $('holo-optics-group').classList.toggle('hidden', isLent);
+  $('lent-optics-group').classList.toggle('hidden', !isLent);
+  $('bg-brightness-row')?.classList.toggle('hidden', isLent);
+  $('lent-hud').classList.toggle('hidden', !isLent);
+  renderMetaPrompt();
+
+  document.querySelectorAll('.mode-tab').forEach((btn) => {
+    const active = btn.dataset.mode === mode;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-selected', String(active));
+  });
+
+  if (isLent && state.meta.title === '沧溟锦鲤') {
+    state.meta.title = '一念神魔';
+    state.meta.subtitle = 'DUALITY LENTICULAR';
+    syncMetaInputs();
+    refreshAllCardOverlays();
+  } else if (!isLent && state.meta.title === '一念神魔') {
+    state.meta.title = '沧溟锦鲤';
+    state.meta.subtitle = 'CELESTIAL TWIN KOI';
+    syncMetaInputs();
+    refreshAllCardOverlays();
+  }
+}
+
+document.querySelectorAll('.mode-tab').forEach((btn) => {
+  btn.addEventListener('click', () => switchMode(btn.dataset.mode));
+});
+
+document.querySelectorAll('.sec-tab').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const target = btn.dataset.tab;
+    document.querySelectorAll('.sec-tab').forEach((b) => b.classList.toggle('active', b === btn));
+    document.querySelectorAll('.tab-pane').forEach((pane) => {
+      pane.classList.toggle('active', pane.dataset.pane === target);
+    });
+  });
+});
+
+// ==================== TYPOGRAPHY & BACK BINDINGS ====================
+for (const [id, key] of [
+  ['inp-title', 'title'],
+  ['inp-subtitle', 'subtitle'],
+  ['inp-rarity', 'rarity'],
+  ['inp-edition', 'edition'],
+  ['inp-back-header', 'backHeader'],
+  ['inp-back-note', 'backNote']
+]) {
+  $(id).addEventListener('input', (e) => {
+    state.meta[key] = e.target.value;
+    refreshAllCardOverlays();
+  });
+}
+
+for (const [id, key] of [['sel-badge-style', 'badgeStyle'], ['sel-frame', 'frameStyle']]) {
+  $(id).addEventListener('change', (e) => {
+    state.meta[key] = e.target.value;
+    refreshAllCardOverlays();
+  });
+}
+
+$('sel-back-emblem').addEventListener('change', (e) => {
+  state.meta.backEmblem = e.target.value;
+  $('back-emblem-upload-row').classList.toggle('hidden', e.target.value !== 'custom');
+  refreshAllCardOverlays();
+});
+
+$('btn-upload-back-emblem').addEventListener('click', () => $('inp-back-emblem-file').click());
+$('inp-back-emblem-file').addEventListener('change', async (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  try {
+    state.customEmblemImg = await loadFileAsImage(file);
+    refreshAllCardOverlays();
+    showToast('已更新背面徽章图片');
+  } catch (err) {
+    showToast(err.message || '图片加载失败');
+  }
+  e.target.value = '';
+});
+
+$('sel-back-pattern').addEventListener('change', (e) => {
+  state.meta.backPattern = Number(e.target.value);
+  engine.setBackPattern(state.meta.backPattern);
+});
+
+// ==================== OPTICS, EDGE & GRADING CONTROLS ====================
+function setEdgeModeUI(modeIdx) {
+  state.meta.edgeMode = modeIdx;
+  engine.setEdgeMode(modeIdx);
+  $('sel-edge-mode').value = String(modeIdx);
+  $('edge-color1-row').classList.toggle('hidden', modeIdx === 2);
+  $('edge-color2-row').classList.toggle('hidden', modeIdx !== 1 && modeIdx !== 4);
+}
+
+$('sel-edge-mode').addEventListener('change', (e) => {
+  setEdgeModeUI(Number(e.target.value));
+  markHoloPresetCustom();
+});
+$('sel-breakout').addEventListener('change', (e) => engine.setHoloParam('uBreakout', Number(e.target.value)));
+$('sel-texture-mode').addEventListener('change', (e) => { engine.setTextureMode(Number(e.target.value)); markHoloPresetCustom(); });
+$('sel-holo-pattern').addEventListener('change', (e) => { engine.setHoloParam('uHoloPattern', Number(e.target.value)); markHoloPresetCustom(); });
+$('sel-holo-palette').addEventListener('change', (e) => {
+  const v = Number(e.target.value);
+  engine.setHoloParam('uPaletteMode', v);
+  colorUI.syncCustomPaletteEditorVisibility(v);
+  markHoloPresetCustom();
+});
+$('sel-glare-style').addEventListener('change', (e) => { engine.setHoloParam('uGlareStyle', Number(e.target.value)); markHoloPresetCustom(); });
+$('sl-thickness').addEventListener('input', (e) => {
+  const scale = Number(e.target.value);
+  $('val-thickness').textContent = `${(scale * 0.4).toFixed(1)} mm`;
+  engine.setCardThickness(scale);
+});
+
+const holoSliders = [
+  ['sl-gloss', 'val-gloss', 'uGloss', (v) => `${Math.round(v * 100)}%`],
+  ['sl-foil', 'val-foil', 'uFoil', (v) => `${Math.round(v * 100)}%`],
+  ['sl-glare', 'val-glare', 'uGlare', (v) => `${Math.round(v * 100)}%`],
+  ['sl-edge-sweep', 'val-edge-sweep', 'uEdgeSweep', (v) => `${Math.round(v * 100)}%`],
+  ['sl-depth', 'val-depth', 'uDepth', (v) => Number(v).toFixed(2)],
+  ['sl-bg-depth', 'val-bg-depth', 'uBgDepth', (v) => Number(v).toFixed(2)],
+  ['sl-scale', 'val-scale', 'uScale', (v) => `${Math.round(v * 100)}%`],
+  ['sl-sparkle', 'val-sparkle', 'uSparkle', (v) => `${Math.round(v * 100)}%`],
+  ['sl-line-glow', 'val-line-glow', 'uLineGlow', (v) => `${Math.round(v * 100)}%`],
+  ['sl-mood-dark', 'val-mood-dark', 'uMoodDark', (v) => `${Math.round(v * 100)}%`]
+];
+for (const [slId, valId, key, fmt] of holoSliders) {
+  $(slId).addEventListener('input', (e) => {
+    const v = Number(e.target.value);
+    $(valId).textContent = fmt(v);
+    engine.setHoloParam(key, v);
+    markHoloPresetCustom();
+  });
+}
+
+function applyHoloPreset(presetKey, showFeedback = true) {
+  const p = HOLO_PRESETS[presetKey];
+  if (!p) return;
+  isApplyingPreset = true;
+  try {
+    $('sel-holo-preset').value = presetKey;
+    for (const [slId, valId, key, fmt] of holoSliders) {
+      $(slId).value = String(p[key]);
+      $(valId).textContent = fmt(p[key]);
+      engine.setHoloParam(key, p[key]);
+    }
+    $('sel-holo-pattern').value = String(p.pattern);
+    engine.setHoloParam('uHoloPattern', p.pattern);
+    $('sel-holo-palette').value = String(p.palette);
+    engine.setHoloParam('uPaletteMode', p.palette);
+    colorUI.syncCustomPaletteEditorVisibility(p.palette);
+    $('sel-glare-style').value = String(p.glareStyle);
+    engine.setHoloParam('uGlareStyle', p.glareStyle);
+    $('sel-texture-mode').value = String(p.tex);
+    engine.setTextureMode(p.tex);
+    setEdgeModeUI(p.edgeMode);
+    colorUI.applyEdgeColor1(p.edge1, false);
+    colorUI.applyEdgeColor2(p.edge2, false);
+    if (showFeedback) {
+      showToast(`已应用预设：${$('sel-holo-preset').selectedOptions[0]?.textContent || presetKey}`);
+    }
+  } finally {
+    isApplyingPreset = false;
+  }
+}
+$('sel-holo-preset').addEventListener('change', (e) => applyHoloPreset(e.target.value, true));
+
+const lentSliders = [
+  ['sl-lent-gloss', 'val-lent-gloss', 'uGloss', (v) => `${Math.round(v * 100)}%`],
+  ['sl-lent-flip', 'val-lent-flip', 'uFlip', (v) => `${Math.round(v)}°`],
+  ['sl-lent-soft', 'val-lent-soft', 'uSoft', (v) => Number(v).toFixed(2)],
+  ['sl-lent-pitch', 'val-lent-pitch', 'uPitch', (v) => `${Math.round(v)}`],
+  ['sl-lent-foil', 'val-lent-foil', 'uFoil', (v) => `${Math.round(v * 100)}%`],
+  ['sl-lent-particles', 'val-lent-particles', 'uParticles', (v) => `${Math.round(v * 100)}%`],
+  ['sl-lent-glow', 'val-lent-glow', 'uGlow', (v) => `${Math.round(v * 100)}%`]
+];
+for (const [slId, valId, key, fmt] of lentSliders) {
+  $(slId).addEventListener('input', (e) => {
+    const v = Number(e.target.value);
+    $(valId).textContent = fmt(v);
+    engine.setLentParam(key, v);
+    markLentPresetCustom();
+  });
+}
+
+function applyLentPreset(presetKey, showFeedback = true) {
+  const p = LENT_PRESETS[presetKey];
+  if (!p) return;
+  isApplyingPreset = true;
+  try {
+    $('sel-lent-preset').value = presetKey;
+    for (const [slId, valId, key, fmt] of lentSliders) {
+      $(slId).value = String(p[key]);
+      $(valId).textContent = fmt(p[key]);
+      engine.setLentParam(key, p[key]);
+    }
+    if (showFeedback) {
+      showToast(`已应用光栅预设：${$('sel-lent-preset').selectedOptions[0]?.textContent || presetKey}`);
+    }
+  } finally {
+    isApplyingPreset = false;
+  }
+}
+$('sel-lent-preset').addEventListener('change', (e) => applyLentPreset(e.target.value, true));
+
+const gradingSliders = [
+  ['sl-brightness', 'val-brightness', 'uBrightness'],
+  ['sl-bg-brightness', 'val-bg-brightness', 'uBgBrightness'],
+  ['sl-contrast', 'val-contrast', 'uContrast'],
+  ['sl-saturation', 'val-saturation', 'uSaturation']
+];
+for (const [slId, valId, key] of gradingSliders) {
+  $(slId).addEventListener('input', (e) => {
+    const v = Number(e.target.value);
+    $(valId).textContent = `${Math.round(v * 100)}%`;
+    engine.setHoloParam(key, v);
+  });
+}
+$('btn-reset-grading')?.addEventListener('click', () => {
+  for (const [slId, valId, key] of gradingSliders) {
+    $(slId).value = '1.00';
+    $(valId).textContent = '100%';
+    engine.setHoloParam(key, 1.0);
+  }
+  showToast('已重置色彩校正');
+});
+
+// ==================== STAGE TOOLBAR & FOCUSED SELECT WHEEL CYCLING ====================
+$('btn-auto').addEventListener('click', () => engine.setAuto(!engine.auto));
+$('btn-reset').addEventListener('click', () => engine.resetView());
+$('btn-zoom-in').addEventListener('click', () => engine.setZoom(engine.targetZoom + 0.15));
+$('btn-zoom-out').addEventListener('click', () => engine.setZoom(engine.targetZoom - 0.15));
+$('btn-state-a').addEventListener('click', () => engine.setAngleDegrees(0));
+$('btn-state-b').addEventListener('click', () => engine.setAngleDegrees(30));
+$('lent-angle-slider').addEventListener('input', (e) => engine.setAngleDegrees(Number(e.target.value)));
+
+$('theme-toggle').addEventListener('click', () => {
+  const next = document.body.dataset.theme === 'dark' ? 'light' : 'dark';
+  document.body.dataset.theme = next;
+  engine.setTheme(next);
+  $('theme-toggle').textContent = next === 'dark' ? '浅色背景' : '深色背景';
+});
+$('panel-toggle').addEventListener('click', () => $('studio-panel').classList.toggle('open'));
+
+document.querySelectorAll('select').forEach((sel) => {
+  sel.addEventListener(
+    'wheel',
+    (e) => {
+      if (document.activeElement !== sel) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const enabled = [];
+      for (let i = 0; i < sel.options.length; i++) if (!sel.options[i].disabled) enabled.push(i);
+      if (enabled.length < 2) return;
+      const cur = enabled.indexOf(sel.selectedIndex);
+      const dir = e.deltaY > 0 ? 1 : -1;
+      sel.selectedIndex = enabled[cur === -1 ? (dir > 0 ? 0 : enabled.length - 1) : (cur + dir + enabled.length) % enabled.length];
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+    },
+    { passive: false }
+  );
+});
+
+applyHoloPreset('standard', false);
+applyLentPreset('standard', false);
+engine.setTextScrim(true);
+window.__holoStudio = { engine, state, switchMode };

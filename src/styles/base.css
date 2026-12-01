@@ -1,0 +1,92 @@
+/* ==================== DESIGN TOKENS & TYPOGRAPHY SCALE ==================== */
+:root {
+  --bg-stage: #f4f5f8;
+  --bg-panel: #ffffff;
+  --bg-subtle: #f1f3f7;
+  --bg-card: #f8f9fc;
+  --border: #e5e8f0;
+  --border-strong: #cdd3e0;
+  --text-main: #111622;
+  --text-secondary: #374151;
+  --text-muted: #647084;
+  --accent: #181c28;
+  --accent-text: #ffffff;
+  --brand-gold: #c99738;
+
+  /* Strict 4-level typographic hierarchy */
+  --fs-tab: 13px;
+  --fs-section: 13.5px;
+  --fs-control: 12.5px;
+  --fs-label: 11.5px;
+  --fs-meta: 11px;
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --shadow-float: 0 10px 30px rgba(15, 23, 42, 0.08), 0 1px 3px rgba(15, 23, 42, 0.05);
+}
+
+body[data-theme='dark'] {
+  --bg-stage: #0b0e16;
+  --bg-panel: #121622;
+  --bg-subtle: #1a2030;
+  --bg-card: #171c2b;
+  --border: #252d42;
+  --border-strong: #37425e;
+  --text-main: #f2f5fb;
+  --text-secondary: #cfd7e6;
+  --text-muted: #9aa4ba;
+  --accent: #f5d487;
+  --accent-text: #111520;
+  --shadow-float: 0 12px 32px rgba(0, 0, 0, 0.45), 0 1px 3px rgba(0, 0, 0, 0.32);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  background: var(--bg-stage);
+  color: var(--text-main);
+  -webkit-font-smoothing: antialiased;
+}
+
+.hidden {
+  display: none !important;
+}
+
+.app-shell {
+  display: flex;
+  width: 100%;
+  height: 100%;
+}
+
+/* Custom themed scrollbars */
+.panel-scroll::-webkit-scrollbar,
+.meta-prompt-box::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.panel-scroll::-webkit-scrollbar-track,
+.meta-prompt-box::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.panel-scroll::-webkit-scrollbar-thumb,
+.meta-prompt-box::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--border-strong) 75%, transparent);
+  border-radius: 999px;
+}
+
+.panel-scroll::-webkit-scrollbar-thumb:hover,
+.meta-prompt-box::-webkit-scrollbar-thumb:hover {
+  background: var(--text-muted);
+}
