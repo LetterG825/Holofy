@@ -1,0 +1,3 @@
+# Preserve Windows CRLF verbatim in Git index and GitHub Release source archives
+*.bat -text
+*.cmd -text
