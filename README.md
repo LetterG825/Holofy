@@ -1,13 +1,13 @@
-# 闪卡工坊 Holofy `v1.3.5`
+# 闪卡工坊 Holofy `v1.4.0`
 
 <p>
-  <a href="https://github.com/LetterG825/Holofy/releases"><img src="https://img.shields.io/github/v/release/LetterG825/Holofy?style=flat-square&color=c99738&label=Release" alt="GitHub Release" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/LetterG825/Holofy?style=flat-square&color=2563eb&label=License" alt="MIT License" /></a>
-  <a href="https://threejs.org/"><img src="https://img.shields.io/badge/Three.js-0.175-000000?style=flat-square&logo=threedotjs&logoColor=white" alt="Three.js" /></a>
-  <a href="https://vite.dev/"><img src="https://img.shields.io/badge/Vite-6-646CFF?style=flat-square&logo=vite&logoColor=white" alt="Vite" /></a>
-  <img src="https://img.shields.io/badge/WebGL2-GLSL%20Shaders-990000?style=flat-square&logo=webgl&logoColor=white" alt="WebGL2" />
-  <img src="https://img.shields.io/badge/Backend-Zero%20Server-16a34a?style=flat-square" alt="Pure Frontend" />
-  <a href="https://github.com/LetterG825/Holofy/stargazers"><img src="https://img.shields.io/github/stars/LetterG825/Holofy?style=flat-square&color=f59e0b&label=Stars" alt="GitHub Stars" /></a>
+  <a href="https://github.com/LetterG825"><img src="https://img.shields.io/badge/by-Letter__G-c99738?style=flat&logo=github&logoColor=f5d487&labelColor=181c28" alt="by Letter_G" /></a>
+  <a href="https://github.com/LetterG825/Holofy/releases"><img src="https://img.shields.io/github/v/release/LetterG825/Holofy?style=flat&color=2b7de9&label=Release" alt="GitHub Release" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/LetterG825/Holofy?style=flat&color=16a34a&label=License" alt="MIT License" /></a>
+  <a href="https://threejs.org/"><img src="https://img.shields.io/badge/Three.js-0.175-181c28?style=flat&logo=threedotjs&logoColor=ffffff" alt="Three.js" /></a>
+  <a href="https://vite.dev/"><img src="https://img.shields.io/badge/Vite-6-646CFF?style=flat&logo=vite&logoColor=ffffff" alt="Vite" /></a>
+  <img src="https://img.shields.io/badge/WebGL2-GLSL%20Shaders-990000?style=flat&logo=webgl&logoColor=ffffff" alt="WebGL2" />
+  <a href="https://github.com/LetterG825/Holofy/stargazers"><img src="https://img.shields.io/github/stars/LetterG825/Holofy?style=flat&color=d97706&label=Stars" alt="GitHub Stars" /></a>
 </p>
 
 > 纯前端实时 3D 全息分层卡与双图光栅收藏卡制作工坊 · **by @Letter_G**
@@ -53,11 +53,11 @@
 - 内置完全通用、无题材限定的中文元提示词生成器，覆盖「全息分层卡 / 双图光栅卡」×「已有主体图 / 仅文字构思」四种组合，可直接复制粘贴至任意多模态或文生图 AI 生成配套图层。
 
 ### 5. 全格式本地导出
-- **USDZ**：Apple 3D / AR Quick Look 资产（支持 iPhone / iPad / Mac 原生预览）。
-- **GLB**：标准 3D 模型（适配 Windows 3D 查看器、Blender 与 Web 引擎）。
-- **HTML**：单文件独立交互网页（内嵌完整着色器与移动端陀螺仪倾斜交互）。
-- **PNG**：按当前画幅导出的透明圆角高清正面卡面。
-- **MP4 / WebM**：2 圈 360° 自动旋转展示视频录屏。
+- **HTML（100% 所见即所得）**：单文件独立交互网页，内嵌完整全息/光栅 GLSL 着色器与移动端陀螺仪倾斜交互。
+- **MP4 / WebM（100% 所见即所得）**：2 圈 360° 自动旋转展示视频录屏，适合微信、小红书、抖音等社交平台直接分享。
+- **USDZ**：Apple 3D / AR Quick Look 实体分层 PBR 模型（支持 iPhone / iPad / Mac 立体景深预览与 AR 摆放；受标准 PBR 格式所限不包含自定义全息彩虹衍射与光栅切图着色器）。
+- **GLB**：标准 3D 立体分层 PBR 模型（支持清漆光泽与虹彩反射，适配 Windows 3D 查看器、Blender 与 Web 引擎）。
+- **PNG**：按当前朝向导出的透明圆角高清卡面（正面或背面）。
 - **JSON**：完整卡片参数配置文件。
 
 ---

@@ -213,7 +213,12 @@ export function initFontPickers({ $, state, customSelects, refreshAllCardOverlay
       customSelects.refreshSelect(backSel);
       syncFrontWeights(state.meta.frontWeight);
       syncBackWeights(state.meta.backWeight);
-      showToast(`已加载 ${discovered.length} 款本机字体（已按实际可用字重匹配）`);
+      const scanBtn = $('btn-scan-front-fonts');
+      if (scanBtn) {
+        scanBtn.textContent = `已加载 ${discovered.length} 款`;
+        scanBtn.title = `已加载 ${discovered.length} 款本机字体，点击重新扫描`;
+      }
+      showToast(`已加载 ${discovered.length} 款本机字体（正背面通用，已匹配可用字重）`);
     } catch (err) {
       if (err?.name === 'NotAllowedError') {
         showToast('未授予本机字体访问权限，继续使用内置免版税字体');
@@ -224,5 +229,4 @@ export function initFontPickers({ $, state, customSelects, refreshAllCardOverlay
   }
 
   $('btn-scan-front-fonts')?.addEventListener('click', scanLocalFonts);
-  $('btn-scan-back-fonts')?.addEventListener('click', scanLocalFonts);
 }

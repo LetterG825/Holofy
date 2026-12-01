@@ -48,7 +48,8 @@ export function bindExportsAndPromptsUI({ $, state, engine, getCustomPaletteStop
         finishStyle: state.meta.edgeMode === 0 && state.meta.edgeColor1 === '#1B202C' ? 'obsidian' : 'gold',
         thicknessScale: engine.thicknessScale,
         backColorHex: state.meta.backColor,
-        breakout: engine.holoUniforms.uBreakout.value > 0.5
+        breakout: engine.holoUniforms.uBreakout.value > 0.5,
+        depth: engine.holoUniforms.uDepth.value
       });
       showToast('已导出 USDZ 文件');
     } catch (err) {
@@ -77,7 +78,8 @@ export function bindExportsAndPromptsUI({ $, state, engine, getCustomPaletteStop
         finishStyle: state.meta.edgeMode === 0 && state.meta.edgeColor1 === '#1B202C' ? 'obsidian' : 'gold',
         thicknessScale: engine.thicknessScale,
         backColorHex: state.meta.backColor,
-        breakout: engine.holoUniforms.uBreakout.value > 0.5
+        breakout: engine.holoUniforms.uBreakout.value > 0.5,
+        depth: engine.holoUniforms.uDepth.value
       });
       showToast('已导出 GLB 文件');
     } catch (err) {
@@ -153,6 +155,12 @@ export function bindExportsAndPromptsUI({ $, state, engine, getCustomPaletteStop
     showToast(`已导出${sideLabel}透明 PNG（${res.width}×${res.height}）`);
   });
 
+  const setBtnLabel = (btn, text) => {
+    const label = btn?.querySelector?.('.btn-label');
+    if (label) label.textContent = text;
+    else if (btn) btn.textContent = text;
+  };
+
   $('btn-record').addEventListener('click', async () => {
     closeExportMenu();
     if (isRecording) {
@@ -160,7 +168,7 @@ export function bindExportsAndPromptsUI({ $, state, engine, getCustomPaletteStop
       return;
     }
     isRecording = true;
-    exportBtn.textContent = '录制中 (2圈)...';
+    setBtnLabel(exportBtn, '录制中 (2圈)...');
     exportBtn.classList.add('recording');
     try {
       const slug = sanitizeFilename(state.meta.title);
@@ -171,14 +179,14 @@ export function bindExportsAndPromptsUI({ $, state, engine, getCustomPaletteStop
     } finally {
       isRecording = false;
       exportBtn.classList.remove('recording');
-      exportBtn.textContent = '导出';
+      setBtnLabel(exportBtn, '导出');
     }
   });
 
   $('btn-export-json').addEventListener('click', () => {
     closeExportMenu();
     const cfg = {
-      version: '1.3.5',
+      version: '1.4.0',
       mode: state.mode,
       orientation: state.orientation,
       aspect: state.aspect,
@@ -298,11 +306,11 @@ export function bindExportsAndPromptsUI({ $, state, engine, getCustomPaletteStop
       ta.remove();
     }
     btn.classList.add('copied');
-    btn.textContent = '已复制';
+    setBtnLabel(btn, '已复制');
     showToast('已复制元提示词');
     setTimeout(() => {
       btn.classList.remove('copied');
-      btn.textContent = '复制元提示词';
+      setBtnLabel(btn, '复制元提示词');
     }, 1800);
   });
 

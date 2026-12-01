@@ -285,7 +285,12 @@
 
 .copy-meta-cta {
   width: 100%;
-  padding: 10px 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 14px;
   margin: 10px 0 12px;
   border-radius: var(--radius-md);
   border: none;
@@ -294,6 +299,15 @@
   font-size: var(--fs-tab);
   font-weight: 700;
   cursor: pointer;
+  transition: opacity 0.14s ease, background-color 0.15s ease;
+}
+
+.copy-meta-cta:hover {
+  opacity: 0.92;
+}
+
+.copy-meta-cta:active {
+  opacity: 0.82;
 }
 
 .copy-meta-cta.copied {

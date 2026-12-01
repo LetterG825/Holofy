@@ -73,6 +73,7 @@ function buildPhysicalCardScene({
   thicknessScale = 1.0,
   backColorHex = '#0C1220',
   breakout = true,
+  depth = 0.42,
   scale = 1.0,
   forUSDZ = false
 }) {
@@ -86,8 +87,10 @@ function buildPhysicalCardScene({
   const radius = layout?.radius || 0.295;
   const cw = layout?.canvasW || 1152;
   const ch = layout?.canvasH || 1536;
-  const bodyDepth = Math.max(forUSDZ ? 0.065 : 0.036, 0.016 * thicknessScale);
-  const frontZ = bodyDepth / 2 + 0.006;
+  const bodyDepth = Math.max(forUSDZ ? 0.08 : 0.045, 0.022 * thicknessScale);
+  const frontZ = bodyDepth / 2 + 0.008;
+  // Pronounced physical 3D layered parallax separation so Apple Quick Look & 3D Viewers show real depth
+  const depthLift = THREE.MathUtils.clamp((Number(depth) || 0.42) * 0.44, 0.12, 0.38);
 
   const coreShape = createRoundedRectShape(width, height, radius);
   const coreGeom = new THREE.ExtrudeGeometry(coreShape, {
@@ -98,10 +101,12 @@ function buildPhysicalCardScene({
   coreGeom.translate(0, 0, -bodyDepth / 2);
   coreGeom.computeVertexNormals();
 
-  const bodyMat = new THREE.MeshStandardMaterial({
+  const bodyMat = new THREE.MeshPhysicalMaterial({
     color: new THREE.Color(metallicColor || '#c9a65d'),
-    metalness: finishStyle === 'obsidian' ? 0.55 : 0.88,
-    roughness: finishStyle === 'obsidian' ? 0.42 : 0.24
+    metalness: finishStyle === 'obsidian' ? 0.62 : 0.92,
+    roughness: finishStyle === 'obsidian' ? 0.34 : 0.18,
+    clearcoat: 0.75,
+    clearcoatRoughness: 0.14
   });
   const coreMesh = new THREE.Mesh(coreGeom, bodyMat);
   coreMesh.name = 'CardBody';
@@ -117,21 +122,27 @@ function buildPhysicalCardScene({
   const pureTextCanvas = renderTypographyCanvas(meta, { canvasW: cw, canvasH: ch });
   const needsFade = meta.frameStyle !== 'none' && meta.frameStyle !== 'nameplate' && Boolean(meta.title || meta.subtitle);
 
-  const makeOverlayMat = (tex, metal = 0.25, rough = 0.26) => {
+  const makeOverlayMat = (tex, { metal = 0.28, rough = 0.20, clearcoat = 0.85, iridescence = 0.0 } = {}) => {
     const mat = forUSDZ
-      ? new THREE.MeshStandardMaterial({
+      ? new THREE.MeshPhysicalMaterial({
           map: tex,
           transparent: false,
           alphaTest: 0.28,
           metalness: metal,
-          roughness: rough
+          roughness: rough,
+          clearcoat,
+          clearcoatRoughness: 0.12
         })
-      : new THREE.MeshStandardMaterial({
+      : new THREE.MeshPhysicalMaterial({
           map: tex,
           transparent: true,
           depthWrite: false,
           metalness: metal,
-          roughness: rough
+          roughness: rough,
+          clearcoat,
+          clearcoatRoughness: 0.12,
+          iridescence,
+          iridescenceIOR: 1.35
         });
     disposables.push(mat);
     return mat;
@@ -143,10 +154,14 @@ function buildPhysicalCardScene({
     const subTex = canvasToSrgbTexture(canvases.subject);
     disposables.push(bgTex, subTex);
 
-    const bgMat = new THREE.MeshStandardMaterial({
+    const bgMat = new THREE.MeshPhysicalMaterial({
       map: bgTex,
-      metalness: 0.22,
-      roughness: 0.34
+      metalness: 0.32,
+      roughness: 0.24,
+      clearcoat: 0.9,
+      clearcoatRoughness: 0.10,
+      iridescence: forUSDZ ? 0 : 0.72,
+      iridescenceIOR: 1.38
     });
     disposables.push(bgMat);
     const bgMesh = new THREE.Mesh(bgGeom, bgMat);
@@ -155,23 +170,32 @@ function buildPhysicalCardScene({
     group.add(bgMesh);
 
     if (breakout && canvases.frame) {
-      // Breakout depth: Background < Frame < Subject < Typography
+      // Breakout 3D depth: Background < Frame < Floating Subject < Floating Typography
       const frameTex = canvasToSrgbTexture(canvases.frame);
       const textTex = canvasToSrgbTexture(pureTextCanvas);
       disposables.push(frameTex, textTex);
 
-      const frameMesh = new THREE.Mesh(frameGeom, makeOverlayMat(frameTex, 0.36, 0.22));
-      frameMesh.position.z = frontZ + (forUSDZ ? 0.022 : 0.026);
+      const frameMesh = new THREE.Mesh(
+        frameGeom,
+        makeOverlayMat(frameTex, { metal: 0.72, rough: 0.18, clearcoat: 0.9, iridescence: 0.55 })
+      );
+      frameMesh.position.z = frontZ + depthLift * 0.38;
       frameMesh.name = 'Layer_Frame';
       group.add(frameMesh);
 
-      const subMesh = new THREE.Mesh(subGeom, makeOverlayMat(subTex, 0.14, 0.28));
-      subMesh.position.z = frontZ + (forUSDZ ? 0.048 : 0.056);
+      const subMesh = new THREE.Mesh(
+        subGeom,
+        makeOverlayMat(subTex, { metal: 0.16, rough: 0.24, clearcoat: 0.65, iridescence: 0.18 })
+      );
+      subMesh.position.z = frontZ + depthLift;
       subMesh.name = 'Layer_Subject';
       group.add(subMesh);
 
-      const topMesh = new THREE.Mesh(topGeom, makeOverlayMat(textTex, 0.38, 0.20));
-      topMesh.position.z = frontZ + (forUSDZ ? 0.075 : 0.085);
+      const topMesh = new THREE.Mesh(
+        topGeom,
+        makeOverlayMat(textTex, { metal: 0.65, rough: 0.18, clearcoat: 0.9, iridescence: 0.45 })
+      );
+      topMesh.position.z = frontZ + depthLift * 1.32;
       topMesh.name = 'Layer_Typography';
       group.add(topMesh);
     } else {
@@ -186,13 +210,19 @@ function buildPhysicalCardScene({
       const topTex = canvasToSrgbTexture(overlayCanvas);
       disposables.push(topTex);
 
-      const subMesh = new THREE.Mesh(subGeom, makeOverlayMat(subTex, 0.14, 0.28));
-      subMesh.position.z = frontZ + (forUSDZ ? 0.045 : 0.055);
+      const subMesh = new THREE.Mesh(
+        subGeom,
+        makeOverlayMat(subTex, { metal: 0.16, rough: 0.24, clearcoat: 0.65, iridescence: 0.18 })
+      );
+      subMesh.position.z = frontZ + depthLift * 0.72;
       subMesh.name = 'Layer_Subject';
       group.add(subMesh);
 
-      const topMesh = new THREE.Mesh(topGeom, makeOverlayMat(topTex, 0.38, 0.20));
-      topMesh.position.z = frontZ + (forUSDZ ? 0.075 : 0.085);
+      const topMesh = new THREE.Mesh(
+        topGeom,
+        makeOverlayMat(topTex, { metal: 0.68, rough: 0.18, clearcoat: 0.9, iridescence: 0.50 })
+      );
+      topMesh.position.z = frontZ + depthLift * 1.18;
       topMesh.name = 'Layer_Typography';
       group.add(topMesh);
     }
@@ -210,10 +240,14 @@ function buildPhysicalCardScene({
     const topTex = canvasToSrgbTexture(overlayCanvas);
     disposables.push(aTex, topTex);
 
-    const frontMat = new THREE.MeshStandardMaterial({
+    const frontMat = new THREE.MeshPhysicalMaterial({
       map: aTex,
-      metalness: 0.22,
-      roughness: 0.28
+      metalness: 0.26,
+      roughness: 0.20,
+      clearcoat: 0.95,
+      clearcoatRoughness: 0.08,
+      iridescence: forUSDZ ? 0 : 0.60,
+      iridescenceIOR: 1.35
     });
     disposables.push(frontMat);
     const frontMesh = new THREE.Mesh(bgGeom, frontMat);
@@ -221,8 +255,11 @@ function buildPhysicalCardScene({
     frontMesh.name = 'Layer_Front';
     group.add(frontMesh);
 
-    const topMesh = new THREE.Mesh(topGeom, makeOverlayMat(topTex, 0.35, 0.22));
-    topMesh.position.z = frontZ + 0.04;
+    const topMesh = new THREE.Mesh(
+      topGeom,
+      makeOverlayMat(topTex, { metal: 0.62, rough: 0.20, clearcoat: 0.9, iridescence: 0.40 })
+    );
+    topMesh.position.z = frontZ + 0.12;
     topMesh.name = 'Layer_Typography';
     group.add(topMesh);
   }
@@ -236,10 +273,12 @@ function buildPhysicalCardScene({
   bctx.drawImage(canvases.back, 0, 0, cw, ch);
 
   const backTex = canvasToSrgbTexture(backComposite);
-  const backMat = new THREE.MeshStandardMaterial({
+  const backMat = new THREE.MeshPhysicalMaterial({
     map: backTex,
-    metalness: 0.24,
-    roughness: 0.35
+    metalness: 0.34,
+    roughness: 0.28,
+    clearcoat: 0.72,
+    clearcoatRoughness: 0.16
   });
   disposables.push(backTex, backMat);
 
@@ -259,7 +298,7 @@ function buildPhysicalCardScene({
 /**
  * Export standard binary `.glb` 3D model (Windows Paint 3D / 3D Viewer, Blender, Web, Android).
  */
-export async function exportCardGLB({ mode, meta, canvases, layout, metallicColor, finishStyle, thicknessScale, backColorHex, breakout = true }) {
+export async function exportCardGLB({ mode, meta, canvases, layout, metallicColor, finishStyle, thicknessScale, backColorHex, breakout = true, depth = 0.42 }) {
   const { GLTFExporter } = await import('three/addons/exporters/GLTFExporter.js');
   const { exportScene, dispose } = buildPhysicalCardScene({
     mode,
@@ -271,6 +310,7 @@ export async function exportCardGLB({ mode, meta, canvases, layout, metallicColo
     thicknessScale,
     backColorHex,
     breakout,
+    depth,
     scale: 1.0,
     forUSDZ: false
   });
@@ -292,7 +332,7 @@ export async function exportCardGLB({ mode, meta, canvases, layout, metallicColo
   }
 }
 
-export async function exportCardUSDZ({ mode, meta, canvases, layout, metallicColor, finishStyle, thicknessScale, backColorHex, breakout = true }) {
+export async function exportCardUSDZ({ mode, meta, canvases, layout, metallicColor, finishStyle, thicknessScale, backColorHex, breakout = true, depth = 0.42 }) {
   const { USDZExporter } = await import('three/addons/exporters/USDZExporter.js');
   const { exportScene, dispose } = buildPhysicalCardScene({
     mode,
@@ -304,6 +344,7 @@ export async function exportCardUSDZ({ mode, meta, canvases, layout, metallicCol
     thicknessScale,
     backColorHex,
     breakout,
+    depth,
     scale: 0.015,
     forUSDZ: true
   });

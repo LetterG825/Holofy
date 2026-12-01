@@ -104,8 +104,10 @@ state.canvases.text = renderTypographyCanvas(state.meta, state.layout);
 state.canvases.back = renderBackCanvas(state.meta, state.customEmblemImg, state.layout);
 
 const engine = new HoloCardStudioEngine($('stage'), state.canvases, (info) => {
-  $('btn-auto').setAttribute('aria-pressed', String(info.auto));
-  $('btn-auto').textContent = info.auto ? '暂停旋转' : '自动旋转';
+  const autoBtn = $('btn-auto');
+  autoBtn.setAttribute('aria-pressed', String(info.auto));
+  const autoLabel = autoBtn.querySelector('.btn-label');
+  if (autoLabel) autoLabel.textContent = info.auto ? '暂停旋转' : '自动旋转';
   $('zoom-readout').textContent = `${info.zoomPercent}%`;
 }, state.layout);
 
@@ -471,7 +473,8 @@ $('theme-toggle').addEventListener('click', () => {
   const next = document.body.dataset.theme === 'dark' ? 'light' : 'dark';
   document.body.dataset.theme = next;
   engine.setTheme(next);
-  $('theme-toggle').textContent = next === 'dark' ? '浅色背景' : '深色背景';
+  const label = $('theme-toggle').querySelector('.btn-label');
+  if (label) label.textContent = next === 'dark' ? '浅色背景' : '深色背景';
 });
 const setMobilePanelOpen = (open) => {
   $('studio-panel').classList.toggle('open', open);
