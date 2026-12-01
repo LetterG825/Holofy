@@ -66,8 +66,10 @@ vec3 spectrum(float t) {
 float phase(vec3 V, out float lens, out float aa) {
   float pitchFw = fwidth(vUv.x * uPitch);
   aa = smoothstep(0.58, 0.14, pitchFw);
-  float a = degrees(atan(V.x, max(V.z, 0.05))) + (vUv.x - 0.5) * uSweep;
-  float t = min(abs(a) / max(uFlip, 1.0), 1.0);
+  float a = degrees(atan(V.x, max(V.z, 0.001))) + (vUv.x - 0.5) * uSweep;
+  // Real-world periodic cylindrical lenticular viewing lobes: continuously flips A <-> B <-> A <-> B
+  float halfPeriod = max(uFlip, 1.0);
+  float t = abs(fract(a / (2.0 * halfPeriod) + 0.5) * 2.0 - 1.0);
   lens = (fract(vUv.x * uPitch) - 0.5) * aa;
   t += lens * uStripe * 0.5;
   return smoothstep(0.5 - uSoft, 0.5 + uSoft, t);
@@ -116,9 +118,11 @@ export function createLentEffectFragment(kind) {
   let body = '';
   if (kind === 'foil') {
     body = /* glsl */ `
-      float dDiag = (vUv.x - 0.5) * 0.80 - (vUv.y - 0.5) * 0.48 + V.x * 0.95;
+      float yaw = atan(V.x, max(V.z, 0.001));
+      float dPhase = (vUv.x - 0.5) * 0.80 - (vUv.y - 0.5) * 0.48 + yaw * 1.15;
+      float dDiag = abs(fract(dPhase / 1.55 + 0.5) - 0.5) * 1.55;
       float sweep = exp(-dDiag * dDiag * 14.0);
-      c = spectrum(dDiag * 0.65 + V.x * 0.4 + 0.5) * 1.45;
+      c = spectrum(dPhase * 0.65 + yaw * 0.4 + 0.5) * 1.45;
       a = sweep * uFoil * 0.18;
     `;
   } else if (kind === 'lines') {
@@ -126,8 +130,10 @@ export function createLentEffectFragment(kind) {
       float lineA = texture2D(tLineA, uv).r;
       float lineB = texture2D(tLineB, uv).r;
       float line = mix(lineA, lineB, m);
-      float dLine = (vUv.x - 0.5) * 0.85 + (vUv.y - 0.5) * 0.35 + V.x * 0.95;
-      float sweep = 0.20 + 0.80 * exp(-dLine * dLine * 12.0);
+      float yaw = atan(V.x, max(V.z, 0.001));
+      float dPhase = (vUv.x - 0.5) * 0.85 + (vUv.y - 0.5) * 0.35 + yaw * 1.15;
+      float dLine = abs(fract(dPhase / 1.55 + 0.5) - 0.5) * 1.55;
+      float sweep = 0.24 + 0.76 * exp(-dLine * dLine * 12.0);
       a = line * uGlow * 0.12 * sweep;
       c = mix(vec3(1.15, 1.45, 1.95), vec3(1.95, 1.05, 0.55), m);
     `;

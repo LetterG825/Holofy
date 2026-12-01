@@ -334,3 +334,126 @@
   .stage-hint { display: none; }
   .toast { left: 50%; }
 }
+
+/* ==================== CUSTOM THEMED DROPDOWN MENU ==================== */
+.cselect {
+  position: relative;
+  width: 100%;
+}
+
+.cselect-native {
+  display: none !important;
+}
+
+.cselect-trigger {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 7.5px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-card);
+  color: var(--text-main);
+  font-family: inherit;
+  font-size: var(--fs-control);
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+.cselect-trigger:hover {
+  border-color: color-mix(in srgb, var(--brand-gold) 55%, var(--border-strong));
+}
+
+.cselect-trigger:focus-visible,
+.cselect-trigger.open {
+  border-color: var(--brand-gold);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--brand-gold) 24%, transparent);
+}
+
+.cselect-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.cselect-arrow {
+  flex-shrink: 0;
+  color: var(--text-muted);
+  transition: transform 0.16s ease, color 0.15s ease;
+}
+
+.cselect-trigger.open .cselect-arrow {
+  transform: rotate(180deg);
+  color: var(--brand-gold);
+}
+
+.cselect-menu {
+  position: fixed;
+  z-index: 220;
+  padding: 5px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-panel);
+  box-shadow: 0 14px 36px rgba(10, 14, 24, 0.18);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+body[data-theme='dark'] .cselect-menu {
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.52);
+}
+
+.cselect-option {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 9px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-main);
+  font-family: inherit;
+  font-size: var(--fs-control);
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.cselect-option:hover:not(:disabled) {
+  background: var(--bg-subtle);
+}
+
+.cselect-option.selected {
+  background: color-mix(in srgb, var(--brand-gold) 15%, transparent);
+  color: var(--brand-gold);
+  font-weight: 600;
+}
+
+.cselect-option.disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.cselect-opt-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cselect-check {
+  flex-shrink: 0;
+  color: var(--brand-gold);
+}

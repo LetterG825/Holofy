@@ -560,8 +560,8 @@ export class HoloCardStudioEngine {
     } else {
       if (this.auto) {
         if (this.mode === 'lenticular') {
-          this.targetY = Math.sin(this.elapsed * 0.9) * THREE.MathUtils.degToRad(32);
-          this.targetX = Math.sin(this.elapsed * 0.65) * 0.08;
+          this.targetY = Math.sin(this.elapsed * 0.75) * THREE.MathUtils.degToRad(62);
+          this.targetX = Math.sin(this.elapsed * 0.55) * 0.08;
         } else {
           this.targetY += dt * 0.65;
           this.targetX = Math.sin(this.elapsed * 0.85) * 0.14;

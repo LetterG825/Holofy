@@ -34,19 +34,26 @@ void main() {
 
   vec3 texData = surfaceTextureData(uv);
   vec3 N = normalize(vec3(texData.xy * (0.6 + uGloss * 0.8), 1.0));
-  vec3 V = normalize(vec3(uView.x, -uView.y, max(abs(uView.z), 0.15)));
+  vec3 V = normalize(vec3(uView.x, -uView.y, max(abs(uView.z), 0.08)));
+  float viewYaw = atan(V.x, max(V.z, 0.001));
+  float viewPitch = atan(V.y, max(V.z, 0.001));
   vec3 L1 = normalize(vec3(-0.38, 0.48, 0.86));
-  vec3 H1 = normalize(L1 + V);
-  float cardSheen = pow(max(dot(N, H1), 0.0), 26.0);
+  vec3 L2 = normalize(vec3(0.46, 0.36, 0.82));
+  float cardSheen = max(
+    pow(max(dot(N, normalize(L1 + V)), 0.0), 26.0),
+    pow(max(dot(N, normalize(L2 + V)), 0.0), 26.0) * 0.88
+  );
 
-  // Single continuous physical specular reflection plane across card (ZERO ghost sub-beam!)
+  // Continuous real-world specular reflection across the entire -90..+90 viewing hemisphere.
+  // Period 1.55 > card diagonal (~1.22) guarantees strictly ONE clean beam at any angle (zero ghost double-beam)
+  // while smoothly sweeping & re-entering continuously as the card rotates.
   float tiltDiag = (uv.x - 0.5) * 0.74 + (uv.y - 0.5) * 0.48;
-  float beamCenter = clamp(-V.x * 1.05 + V.y * 0.58, -0.78, 0.78);
-  float distFromBeam = abs(tiltDiag - beamCenter);
-  float lightWindow = smoothstep(0.66, 0.0, distFromBeam);
+  float beamPhase = tiltDiag + viewYaw * 1.18 - viewPitch * 0.72;
+  float distFromBeam = abs(fract(beamPhase / 1.55 + 0.5) - 0.5) * 1.55;
+  float lightWindow = 0.36 + 0.64 * smoothstep(0.76, 0.0, distFromBeam);
   float beamSharp = exp(-distFromBeam * distFromBeam * 22.0);
 
-  float basePhase = uv.x * 0.55 - uv.y * 0.38 + V.x * 1.65 - V.y * 1.05 + noise(uv * 2.5) * 0.08;
+  float basePhase = uv.x * 0.55 - uv.y * 0.38 + viewYaw * 1.45 - viewPitch * 0.92 + noise(uv * 2.5) * 0.08;
   vec3 foilColor = getFoilColor(basePhase);
   vec3 inkFilter = mix(vec3(0.32), bg * 1.55 + vec3(0.10), 0.62);
 
@@ -55,11 +62,11 @@ void main() {
   float foilOverlayAmt = 0.0;
 
   if (uHoloPattern < 0.5) {
-    // 0: 平滑斜闪 (Focused sleek single diagonal holographic beam — no wide ambient wash!)
-    float beamCore = exp(-distFromBeam * distFromBeam * 62.0);
-    float beamHalo = exp(-distFromBeam * distFromBeam * 18.0);
-    foilOverlayAmt = uFoil * (beamHalo * 0.12 + beamCore * 0.16);
-    patternGlow = foilColor * (beamCore * 0.44 + beamHalo * 0.10 + cardSheen * 0.05) * uFoil;
+    // 0: 平滑斜闪 (Focused single diagonal holographic beam sweeping continuously on rotation)
+    float beamCore = exp(-distFromBeam * distFromBeam * 56.0);
+    float beamHalo = exp(-distFromBeam * distFromBeam * 16.0);
+    foilOverlayAmt = uFoil * (0.04 + beamHalo * 0.12 + beamCore * 0.16);
+    patternGlow = foilColor * (beamCore * 0.46 + beamHalo * 0.12 + cardSheen * 0.08) * uFoil;
   } else if (uHoloPattern < 1.5) {
     // 1: 碎镜棱镜
     vec2 prism = crackedIcePrism(uv, V);
@@ -104,15 +111,16 @@ void main() {
     foilOverlayAmt = uFoil * (0.05 + crest * 0.13);
     patternGlow = waveCol * (crest * 0.24 + beamSharp * 0.10) * uFoil;
   } else if (uHoloPattern < 6.5) {
-    // 6: 棋盘格栅 (Single tilt-gated micro-facet checkerboard — zero double stripe!)
+    // 6: 棋盘格栅 (Continuous periodic tilt-gated micro-facet checkerboard — zero dead angle!)
     vec2 grid = vec2(uv.x * 18.0, uv.y * 18.0 * uAspect);
     float fade = aaFreqFade(grid * 0.55);
     vec2 cid = floor(grid);
     vec2 cf = fract(grid);
     float parity = mod(cid.x + cid.y, 2.0);
-    float facetDist = abs((tiltDiag - beamCenter) + (parity - 0.5) * 0.18 + (hash(cid) - 0.5) * 0.10);
+    float facetPhase = beamPhase + (parity - 0.5) * 0.22 + (hash(cid) - 0.5) * 0.14;
+    float facetDist = abs(fract(facetPhase / 1.55 + 0.5) - 0.5) * 1.55;
     float bevel = smoothstep(0.0, 0.14, min(min(cf.x, 1.0 - cf.x), min(cf.y, 1.0 - cf.y)));
-    float facet = exp(-facetDist * facetDist * 14.0) * mix(1.0, bevel, fade);
+    float facet = (0.14 + 0.86 * exp(-facetDist * facetDist * 14.0)) * mix(1.0, bevel, fade);
     vec3 mosCol = getFoilColor(basePhase + parity * 0.25 + hash(cid) * 0.22);
     foilOverlayAmt = uFoil * (0.05 + facet * 0.14);
     patternGlow = mosCol * (facet * 0.30 + beamSharp * 0.06) * uFoil;
@@ -242,10 +250,10 @@ void main() {
     float softbox = smoothstep(0.76, 0.0, d);
     glareAdd = vec3(1.0, 0.99, 0.97) * (softbox * softbox * 0.24);
   } else if (uGlareStyle < 1.5) {
-    // 1: 斜向灯带 (Single Gaussian overhead studio lamp bar at orthogonal angle)
+    // 1: 斜向灯带 (Continuous wrapping overhead studio lamp bar across all angles)
     float lampAxis = (uv.x - 0.5) * 0.48 - (uv.y - 0.5) * 0.88;
-    float lampCenter = clamp(-V.x * 0.68 - V.y * 0.88, -0.82, 0.82);
-    float distLamp = abs(lampAxis - lampCenter);
+    float lampPhase = lampAxis + viewYaw * 0.92 + viewPitch * 0.85;
+    float distLamp = abs(fract(lampPhase / 1.65 + 0.5) - 0.5) * 1.65;
     float softWrap = exp(-distLamp * distLamp * 12.0) * 0.12;
     float tubeCore = exp(-distLamp * distLamp * 95.0) * 0.22;
     glareAdd = vec3(0.98, 0.99, 1.0) * (softWrap + tubeCore);

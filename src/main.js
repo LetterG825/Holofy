@@ -3,6 +3,7 @@
  */
 import { loadBuiltinPresetSources } from './canvas/demo-art.js';
 import {
+  computeSmartSubjectPlacement,
   computeSubjectSafeMargins,
   extractLineartCanvas,
   renderBackCanvas,
@@ -13,6 +14,7 @@ import { getCardLayout } from './config/card-layout.js';
 import { HoloCardStudioEngine } from './engine/studio.js';
 import { HOLO_PRESETS, LENT_PRESETS } from './config/presets.js';
 import { createColorAndGradientUI } from './ui/color-picker.js';
+import { initCustomSelects } from './ui/custom-select.js';
 import { bindUploadControls, loadFileAsImage, renderSlotCanvas } from './ui/uploads.js';
 import { bindExportsAndPromptsUI } from './ui/exports-ui.js';
 
@@ -21,10 +23,15 @@ const $ = (id) => document.getElementById(id);
 async function bootstrap() {
 const builtinSources = await loadBuiltinPresetSources();
 const initialLayout = getCardLayout('vertical', '3:4');
+const initialSubjectPlacement = computeSmartSubjectPlacement(
+  builtinSources.subject,
+  initialLayout.canvasW,
+  initialLayout.canvasH
+);
 
 const initialBg = renderSlotCanvas('background', builtinSources.background, initialLayout);
-const initialSub = renderSlotCanvas('subject', builtinSources.subject, initialLayout);
-const initialLine = renderSlotCanvas('lineart', builtinSources.lineart, initialLayout);
+const initialSub = renderSlotCanvas('subject', builtinSources.subject, initialLayout, initialSubjectPlacement);
+const initialLine = renderSlotCanvas('lineart', builtinSources.lineart, initialLayout, initialSubjectPlacement);
 const initialImgA = renderSlotCanvas('imageA', builtinSources.imageA, initialLayout);
 const initialImgB = renderSlotCanvas('imageB', builtinSources.imageB, initialLayout);
 const initialLineA = extractLineartCanvas(initialImgA, { invertForLenticular: true, strength: 1.5 });
@@ -35,6 +42,7 @@ const state = {
   orientation: 'vertical',
   aspect: '3:4',
   layout: initialLayout,
+  subjectPlacement: initialSubjectPlacement,
   lineartAutoFromSubject: false,
   metaBgIsDefault: true,
   customEmblemImg: null,
@@ -78,12 +86,6 @@ const engine = new HoloCardStudioEngine($('stage'), state.canvases, (info) => {
   $('btn-auto').setAttribute('aria-pressed', String(info.auto));
   $('btn-auto').textContent = info.auto ? '暂停旋转' : '自动旋转';
   $('zoom-readout').textContent = `${info.zoomPercent}%`;
-
-  const clamped = Math.max(-42, Math.min(42, info.angleDeg));
-  $('lent-angle-slider').value = String(clamped);
-  $('lent-angle-val').textContent = `${info.angleDeg}°`;
-  $('btn-state-a').classList.toggle('active', Math.abs(info.angleDeg) < 14);
-  $('btn-state-b').classList.toggle('active', Math.abs(info.angleDeg) >= 14);
 }, state.layout);
 
 const initialMargins = computeSubjectSafeMargins(state.canvases.subject);
@@ -130,9 +132,13 @@ function applyCanvasLayout() {
   state.layout = getCardLayout(state.orientation, state.aspect);
   engine.setCardDimensions(state.layout);
   uploadCtrl.rebuildAllLayerCanvases();
+  // Smart subject placement already computes optimal scale at native resolution; sync slider cleanly
+  $('sl-scale').value = '1.00';
+  $('val-scale').textContent = '100%';
+  engine.setHoloParam('uScale', 1.0);
   refreshAllCardOverlays();
   const dirLabel = state.orientation === 'horizontal' ? '水平' : '垂直';
-  showToast(`已切换画幅：${dirLabel} ${state.aspect}`);
+  showToast(`已切换画幅并智能适配主体：${dirLabel} ${state.aspect}`);
 }
 
 $('sel-orientation').addEventListener('change', (e) => {
@@ -171,7 +177,6 @@ function switchMode(mode) {
   $('holo-optics-group').classList.toggle('hidden', isLent);
   $('lent-optics-group').classList.toggle('hidden', !isLent);
   $('bg-brightness-row')?.classList.toggle('hidden', isLent);
-  $('lent-hud').classList.toggle('hidden', !isLent);
   renderMetaPrompt();
 
   document.querySelectorAll('.mode-tab').forEach((btn) => {
@@ -197,9 +202,12 @@ document.querySelectorAll('.mode-tab').forEach((btn) => {
   btn.addEventListener('click', () => switchMode(btn.dataset.mode));
 });
 
+const customSelects = initCustomSelects(document);
+
 document.querySelectorAll('.sec-tab').forEach((btn) => {
   btn.addEventListener('click', () => {
     colorUI.closeColorPalette();
+    customSelects.closeMenu();
     const target = btn.dataset.tab;
     document.querySelectorAll('.sec-tab').forEach((b) => b.classList.toggle('active', b === btn));
     document.querySelectorAll('.tab-pane').forEach((pane) => {
@@ -408,9 +416,6 @@ $('btn-auto').addEventListener('click', () => engine.setAuto(!engine.auto));
 $('btn-reset').addEventListener('click', () => engine.resetView());
 $('btn-zoom-in').addEventListener('click', () => engine.setZoom(engine.targetZoom + 0.15));
 $('btn-zoom-out').addEventListener('click', () => engine.setZoom(engine.targetZoom - 0.15));
-$('btn-state-a').addEventListener('click', () => engine.setAngleDegrees(0));
-$('btn-state-b').addEventListener('click', () => engine.setAngleDegrees(30));
-$('lent-angle-slider').addEventListener('input', (e) => engine.setAngleDegrees(Number(e.target.value)));
 
 $('theme-toggle').addEventListener('click', () => {
   const next = document.body.dataset.theme === 'dark' ? 'light' : 'dark';
@@ -419,25 +424,6 @@ $('theme-toggle').addEventListener('click', () => {
   $('theme-toggle').textContent = next === 'dark' ? '浅色背景' : '深色背景';
 });
 $('panel-toggle').addEventListener('click', () => $('studio-panel').classList.toggle('open'));
-
-document.querySelectorAll('select').forEach((sel) => {
-  sel.addEventListener(
-    'wheel',
-    (e) => {
-      if (document.activeElement !== sel) return;
-      e.preventDefault();
-      e.stopPropagation();
-      const enabled = [];
-      for (let i = 0; i < sel.options.length; i++) if (!sel.options[i].disabled) enabled.push(i);
-      if (enabled.length < 2) return;
-      const cur = enabled.indexOf(sel.selectedIndex);
-      const dir = e.deltaY > 0 ? 1 : -1;
-      sel.selectedIndex = enabled[cur === -1 ? (dir > 0 ? 0 : enabled.length - 1) : (cur + dir + enabled.length) % enabled.length];
-      sel.dispatchEvent(new Event('change', { bubbles: true }));
-    },
-    { passive: false }
-  );
-});
 
 applyHoloPreset('standard', false);
 applyLentPreset('standard', false);

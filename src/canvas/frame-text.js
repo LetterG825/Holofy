@@ -5,10 +5,12 @@ import { CARD_W, CARD_H, drawDiamond, roundRect } from './image-ops.js';
 
 export { renderBackCanvas } from './card-back.js';
 export {
+  computeSmartSubjectPlacement,
   computeSubjectSafeMargins,
   extractLineartCanvas,
   inspectImageAlpha,
-  normalizeImageToCardCanvas
+  normalizeImageToCardCanvas,
+  renderImageWithPlacement
 } from './image-ops.js';
 
 export function renderFrameCanvas(meta, layout = null) {

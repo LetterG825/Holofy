@@ -221,3 +221,123 @@ export function normalizeImageToCardCanvas(img, opts = {}) {
   drawCoverOrContain(ctx, img, width, height, fit, 0, 0, align);
   return c;
 }
+
+/**
+ * Analyze tight alpha bounding box & edge contacts of a transparent cutout image.
+ */
+export function analyzeSubjectBounds(img) {
+  const iw = img.naturalWidth || img.width || 1152;
+  const ih = img.naturalHeight || img.height || 1536;
+  const sampleScale = Math.min(1, 384 / Math.max(iw, ih));
+  const sw = Math.max(16, Math.round(iw * sampleScale));
+  const sh = Math.max(16, Math.round(ih * sampleScale));
+
+  const c = document.createElement('canvas');
+  c.width = sw;
+  c.height = sh;
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.clearRect(0, 0, sw, sh);
+  ctx.drawImage(img, 0, 0, sw, sh);
+  const data = ctx.getImageData(0, 0, sw, sh).data;
+
+  let minX = sw, maxX = 0, minY = sh, maxY = 0;
+  let found = false;
+  for (let y = 0; y < sh; y++) {
+    for (let x = 0; x < sw; x++) {
+      if (data[(y * sw + x) * 4 + 3] > 18) {
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+        found = true;
+      }
+    }
+  }
+
+  if (!found) {
+    return {
+      iw, ih, minX: 0, maxX: iw, minY: 0, maxY: ih, bw: iw, bh: ih,
+      bcx: iw / 2, bcy: ih / 2,
+      touchesTop: false, touchesBottom: true, touchesLeft: false, touchesRight: false
+    };
+  }
+
+  const rx0 = (minX / sw) * iw;
+  const rx1 = ((maxX + 1) / sw) * iw;
+  const ry0 = (minY / sh) * ih;
+  const ry1 = ((maxY + 1) / sh) * ih;
+  const bw = Math.max(1, rx1 - rx0);
+  const bh = Math.max(1, ry1 - ry0);
+
+  return {
+    iw, ih, minX: rx0, maxX: rx1, minY: ry0, maxY: ry1, bw, bh,
+    bcx: (rx0 + rx1) / 2,
+    bcy: (ry0 + ry1) / 2,
+    touchesTop: ry0 / ih < 0.025,
+    touchesBottom: (ih - ry1) / ih < 0.025,
+    touchesLeft: rx0 / iw < 0.025,
+    touchesRight: (iw - rx1) / iw < 0.025
+  };
+}
+
+/**
+ * Compute optimal destination rectangle (dx, dy, dw, dh) for a cutout subject across any card ratio.
+ * Reusing the exact same rect for lineart guarantees 1:1 pixel registration across all aspect ratios.
+ */
+export function computeSmartSubjectPlacement(subjectImg, targetW, targetH) {
+  const b = analyzeSubjectBounds(subjectImg);
+  const cardRatio = targetW / targetH;
+  let scale;
+  let dx;
+  let dy;
+
+  if (b.touchesBottom && !b.touchesTop) {
+    // Bottom-cropped bust/half-body: stay flush to bottom edge, scale heroically without clipping head
+    const maxW = targetW * (cardRatio < 0.65 ? 0.96 : cardRatio > 1.25 ? 0.76 : 0.92);
+    const maxH = targetH * (cardRatio > 1.45 ? 1.06 : cardRatio > 1.15 ? 0.96 : 0.90);
+    scale = Math.min(maxW / b.bw, maxH / b.bh);
+    dx = targetW * 0.5 - b.bcx * scale;
+    if (b.touchesLeft && !b.touchesRight) dx = -b.minX * scale;
+    else if (b.touchesRight && !b.touchesLeft) dx = targetW - b.maxX * scale;
+    dy = targetH - b.maxY * scale;
+    // Guarantee head/top never gets cropped on ultra-wide landscape ratios
+    const topPos = b.minY * scale + dy;
+    const minTop = targetH * 0.055;
+    if (topPos < minTop) dy += minTop - topPos;
+  } else if (b.touchesTop && !b.touchesBottom) {
+    scale = Math.min((targetW * 0.90) / b.bw, (targetH * 0.84) / b.bh);
+    dx = targetW * 0.5 - b.bcx * scale;
+    dy = -b.minY * scale;
+  } else if (!b.touchesTop && !b.touchesBottom) {
+    // Floating or full-body isolated subject: optically center above bottom title area
+    const availW = targetW * (cardRatio > 1.25 ? 0.78 : 0.86);
+    const availH = targetH * (cardRatio > 1.25 ? 0.78 : 0.74);
+    scale = Math.min(availW / b.bw, availH / b.bh);
+    dx = targetW * 0.5 - b.bcx * scale;
+    const opticalY = targetH * (cardRatio > 1.25 ? 0.45 : 0.46);
+    dy = opticalY - b.bcy * scale;
+    if (b.minY * scale + dy < targetH * 0.07) dy = targetH * 0.07 - b.minY * scale;
+    if (b.maxY * scale + dy > targetH * 0.88) dy = targetH * 0.88 - b.maxY * scale;
+  } else {
+    scale = Math.min((targetW * 0.94) / b.bw, (targetH * 0.94) / b.bh);
+    dx = targetW * 0.5 - b.bcx * scale;
+    dy = targetH * 0.5 - b.bcy * scale;
+  }
+
+  return { dx, dy, dw: b.iw * scale, dh: b.ih * scale, scale };
+}
+
+export function renderImageWithPlacement(img, width, height, placement, bgFill = null) {
+  const c = document.createElement('canvas');
+  c.width = width;
+  c.height = height;
+  const ctx = c.getContext('2d');
+  if (bgFill) {
+    ctx.fillStyle = bgFill;
+    ctx.fillRect(0, 0, width, height);
+  } else {
+    ctx.clearRect(0, 0, width, height);
+  }
+  ctx.drawImage(img, placement.dx, placement.dy, placement.dw, placement.dh);
+  return c;
+}

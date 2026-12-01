@@ -3,10 +3,12 @@
  * Auto-Lineart Extraction & Demo Reset.
  */
 import {
+  computeSmartSubjectPlacement,
   computeSubjectSafeMargins,
   extractLineartCanvas,
   inspectImageAlpha,
-  normalizeImageToCardCanvas
+  normalizeImageToCardCanvas,
+  renderImageWithPlacement
 } from '../canvas/frame-text.js';
 
 export function loadFileAsImage(file) {
@@ -25,13 +27,17 @@ export function loadFileAsImage(file) {
   });
 }
 
-export function renderSlotCanvas(slot, sourceImg, layout) {
+export function renderSlotCanvas(slot, sourceImg, layout, subjectPlacement = null) {
   const width = layout.canvasW;
   const height = layout.canvasH;
   if (slot === 'subject') {
-    return normalizeImageToCardCanvas(sourceImg, { width, height, fit: 'contain', align: 'bottom' });
+    const placement = subjectPlacement || computeSmartSubjectPlacement(sourceImg, width, height);
+    return renderImageWithPlacement(sourceImg, width, height, placement, null);
   }
   if (slot === 'lineart') {
+    if (subjectPlacement) {
+      return renderImageWithPlacement(sourceImg, width, height, subjectPlacement, '#ffffff');
+    }
     return normalizeImageToCardCanvas(sourceImg, { width, height, fit: 'contain', align: 'bottom', bgFill: '#ffffff' });
   }
   return normalizeImageToCardCanvas(sourceImg, { width, height, fit: 'cover', align: 'center' });
@@ -52,7 +58,8 @@ export function bindUploadControls({ $, state, engine, builtinSources, showToast
       engine.updateTexture('background', canvas);
       setThumb('background', canvas);
     } else if (slot === 'subject') {
-      const canvas = renderSlotCanvas('subject', state.sources.subject, layout);
+      state.subjectPlacement = computeSmartSubjectPlacement(state.sources.subject, layout.canvasW, layout.canvasH);
+      const canvas = renderSlotCanvas('subject', state.sources.subject, layout, state.subjectPlacement);
       state.canvases.subject = canvas;
       engine.updateTexture('subject', canvas);
       setThumb('subject', canvas);
@@ -61,7 +68,7 @@ export function bindUploadControls({ $, state, engine, builtinSources, showToast
     } else if (slot === 'lineart') {
       const canvas = state.lineartAutoFromSubject
         ? extractLineartCanvas(state.canvases.subject, { invertForLenticular: false, strength: 1.75 })
-        : renderSlotCanvas('lineart', state.sources.lineart, layout);
+        : renderSlotCanvas('lineart', state.sources.lineart, layout, state.subjectPlacement);
       state.canvases.lineart = canvas;
       engine.updateTexture('lineart', canvas);
       setThumb('lineart', canvas);
@@ -128,6 +135,8 @@ export function bindUploadControls({ $, state, engine, builtinSources, showToast
           state.lineartAutoFromSubject = true;
           applyNormalizedSlot('lineart');
           $('meta-lineart').textContent = '已从主体层自动提取';
+        } else {
+          applyNormalizedSlot('lineart');
         }
         showToast(info.hasAlpha ? '已更新主体层' : '主体层已上传，建议使用透明背景 PNG');
       } else if (slot === 'lineart') {

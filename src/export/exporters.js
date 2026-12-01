@@ -545,7 +545,7 @@ bGyro.onclick=async ()=>{
 renderer.setAnimationLoop(now=>{
   const dt=Math.min((now-lt)/1000,0.1)||0; lt=now; el+=dt;
   if(auto){
-    if(DATA.mode === 'lenticular'){ ty=Math.sin(el*0.9)*0.56; tx=Math.sin(el*0.65)*0.08; }
+    if(DATA.mode === 'lenticular'){ ty=Math.sin(el*0.75)*1.08; tx=Math.sin(el*0.55)*0.08; }
     else { ty+=dt*0.65; tx=Math.sin(el*0.85)*0.14; }
   }
   const k=1-Math.exp(-dt*8.5); rx+=(tx-rx)*k; ry+=(ty-ry)*k;

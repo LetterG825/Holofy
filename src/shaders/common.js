@@ -207,8 +207,9 @@ vec2 crackedIcePrism(vec2 uv, vec3 V) {
   }
   vec2 rnd = hash2(bestId + 13.7);
   vec2 shardTilt = (rnd - 0.5) * 1.9;
-  float align = 1.0 - smoothstep(0.0, 0.52, length(shardTilt - V.xy * 1.5));
-  return vec2(pow(align, 3.0) * aaFreqFade(q * 0.45), rnd.x + V.x * 0.9 - V.y * 0.6);
+  vec2 shardDiff = (fract((shardTilt - V.xy * 1.45) / 1.9 + 0.5) - 0.5) * 1.9;
+  float align = 1.0 - smoothstep(0.0, 0.56, length(shardDiff));
+  return vec2(pow(align, 2.8) * aaFreqFade(q * 0.45), rnd.x + V.x * 0.9 - V.y * 0.6);
 }
 
 vec3 hexGrid(vec2 p) {
