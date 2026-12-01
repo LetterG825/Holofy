@@ -116,8 +116,8 @@ export function computeSubjectSafeMargins(subjectCanvas) {
   const bottomMargin = (h - 1 - maxY) / h;
 
   return {
-    maxShiftX: Math.max(0.025, Math.min(leftMargin, rightMargin, 0.085) * 0.9),
-    maxShiftY: Math.max(0.025, Math.min(topMargin, bottomMargin, 0.085) * 0.9)
+    maxShiftX: Math.max(0.032, Math.min(leftMargin, rightMargin, 0.085) * 0.9),
+    maxShiftY: bottomMargin < 0.015 ? 0.014 : Math.max(0.024, Math.min(topMargin, bottomMargin, 0.085) * 0.9)
   };
 }
 

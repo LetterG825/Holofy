@@ -1,7 +1,7 @@
 /**
  * 闪卡工坊Holofy — Application Entry Point.
  */
-import { createHolographicDemoAssets, createLenticularDemoAssets } from './canvas/demo-art.js';
+import { loadBuiltinPresetAssets } from './canvas/demo-art.js';
 import {
   computeSubjectSafeMargins,
   extractLineartCanvas,
@@ -17,8 +17,8 @@ import { bindExportsAndPromptsUI } from './ui/exports-ui.js';
 
 const $ = (id) => document.getElementById(id);
 
-const holoDemo = createHolographicDemoAssets();
-const lentDemo = createLenticularDemoAssets();
+async function bootstrap() {
+const { holo: holoDemo, lent: lentDemo } = await loadBuiltinPresetAssets();
 const lentDemoLineA = extractLineartCanvas(lentDemo.imageA, { invertForLenticular: true, strength: 1.5 });
 const lentDemoLineB = extractLineartCanvas(lentDemo.imageB, { invertForLenticular: true, strength: 1.5 });
 
@@ -26,21 +26,21 @@ const state = {
   mode: 'holographic',
   customEmblemImg: null,
   meta: {
-    title: '沧溟锦鲤',
-    subtitle: 'CELESTIAL TWIN KOI',
+    title: '落日孤影',
+    subtitle: 'VICE SUNSET · DRIFTER',
     rarity: 'SSR',
     badgeStyle: 'plain',
     edition: 'No.001 / 099',
     frameStyle: 'classic',
-    accentColor: '#F5D487',
-    backHeader: 'ARCHIVE EDITION',
+    accentColor: '#F5B971',
+    backHeader: 'VICE ARCHIVE',
     backEmblem: 'star8',
     backColor: '#0C1220',
     backPattern: 0,
     edgeMode: 0,
     edgeColor1: '#C9A65D',
     edgeColor2: '#8C5B18',
-    backNote: '四层视差叠加，随视角流转的虹彩与星芒。'
+    backNote: '暮色棕榈与霓虹余晖交织，随视角流转的立体光影与烫金轮廓。'
   },
   canvases: {
     background: holoDemo.background,
@@ -148,14 +148,14 @@ function switchMode(mode) {
     btn.setAttribute('aria-selected', String(active));
   });
 
-  if (isLent && state.meta.title === '沧溟锦鲤') {
-    state.meta.title = '一念神魔';
-    state.meta.subtitle = 'DUALITY LENTICULAR';
+  if (isLent && state.meta.title === '落日孤影') {
+    state.meta.title = '落日霓夜';
+    state.meta.subtitle = 'SUNSET TO SIREN';
     syncMetaInputs();
     refreshAllCardOverlays();
-  } else if (!isLent && state.meta.title === '一念神魔') {
-    state.meta.title = '沧溟锦鲤';
-    state.meta.subtitle = 'CELESTIAL TWIN KOI';
+  } else if (!isLent && state.meta.title === '落日霓夜') {
+    state.meta.title = '落日孤影';
+    state.meta.subtitle = 'VICE SUNSET · DRIFTER';
     syncMetaInputs();
     refreshAllCardOverlays();
   }
@@ -404,3 +404,6 @@ applyHoloPreset('standard', false);
 applyLentPreset('standard', false);
 engine.setTextScrim(true);
 window.__holoStudio = { engine, state, switchMode };
+}
+
+bootstrap();

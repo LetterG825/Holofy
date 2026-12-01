@@ -307,7 +307,8 @@
   color: var(--text-secondary);
   white-space: pre-wrap;
   word-break: break-word;
-  user-select: all;
+  user-select: text;
+  cursor: text;
 }
 
 @media (max-width: 900px) {
