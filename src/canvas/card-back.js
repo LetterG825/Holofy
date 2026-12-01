@@ -55,11 +55,13 @@ export function renderBackCanvas(meta, customEmblemImg = null, layout = null) {
   const isWide = W > H * 1.1;
   const es = isWide ? s * 0.76 : s;
 
+  const maxTextW = Math.max(120, W - 220 * s);
+
   if (backHeader) {
     ctx.fillStyle = backHeaderColor;
     ctx.font = `${Math.min(900, backWeight + 100)} ${Math.round(26 * s)}px ${backFont}`;
     ctx.textAlign = 'center';
-    ctx.fillText(backHeader, cx, m2 + 72 * s);
+    ctx.fillText(backHeader, cx, m2 + 72 * s, maxTextW);
   }
 
   const cy = isWide ? H * 0.35 : H * 0.345;
@@ -164,9 +166,15 @@ export function renderBackCanvas(meta, customEmblemImg = null, layout = null) {
   const titleY = isWide ? H * 0.62 : H * 0.54;
   if (title) {
     ctx.fillStyle = primaryText;
-    ctx.font = `${backTitleWeight} ${Math.round(54 * s)}px ${backFont}`;
+    let tSize = Math.round(54 * s);
+    ctx.font = `${backTitleWeight} ${tSize}px ${backFont}`;
+    const tWidth = ctx.measureText(title).width;
+    if (tWidth > maxTextW && tWidth > 0) {
+      tSize = Math.max(Math.round(28 * s), Math.floor((tSize * maxTextW) / tWidth));
+      ctx.font = `${backTitleWeight} ${tSize}px ${backFont}`;
+    }
     ctx.textAlign = 'center';
-    ctx.fillText(title, cx, titleY);
+    ctx.fillText(title, cx, titleY, maxTextW);
 
     ctx.strokeStyle = accent;
     ctx.lineWidth = 2 * s;
@@ -188,7 +196,7 @@ export function renderBackCanvas(meta, customEmblemImg = null, layout = null) {
     ctx.fillStyle = backNoteColor;
     ctx.font = `${Math.min(900, backWeight + 100)} ${Math.round(25 * s)}px ${backFont}`;
     ctx.textAlign = 'center';
-    ctx.fillText(footer, cx, H - m2 - 58 * s);
+    ctx.fillText(footer, cx, H - m2 - 58 * s, maxTextW);
   }
 
   return canvas;

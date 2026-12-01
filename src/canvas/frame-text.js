@@ -240,7 +240,7 @@ export function renderTypographyCanvas(meta, layout = null) {
       ctx.font = `800 ${Math.round(24 * s)}px "Noto Serif SC", "Microsoft YaHei", serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(rarity.slice(0, 4), bx + sz / 2, topY + s);
+      ctx.fillText(rarity.slice(0, 4), bx + sz / 2, topY + s, sz - 10 * s);
     } else {
       ctx.fillStyle = 'rgba(10, 12, 18, 0.72)';
       roundRect(ctx, bx, by, boxW, boxH, 10 * s);
@@ -264,7 +264,7 @@ export function renderTypographyCanvas(meta, layout = null) {
     ctx.shadowColor = 'rgba(0,0,0,0.82)';
     ctx.shadowBlur = 12 * s;
     ctx.fillStyle = 'rgba(255,255,255,0.92)';
-    ctx.fillText(edition, W - 86 * s, topY);
+    ctx.fillText(edition, W - 86 * s, topY, W * 0.45);
     ctx.restore();
   }
 
@@ -273,6 +273,8 @@ export function renderTypographyCanvas(meta, layout = null) {
     const barH = 180 * s;
     const barBottomMargin = 60 * s;
     const barY = H - barBottomMargin - barH;
+    const maxTitleW = Math.max(120, W - (isNameplate ? 184 : 156) * s);
+    const maxSubW = Math.max(120, W - (isNameplate ? 196 : 168) * s);
     if (isNameplate) {
       const barX = 64 * s;
       const barW = W - 128 * s;
@@ -290,6 +292,18 @@ export function renderTypographyCanvas(meta, layout = null) {
       ctx.restore();
     }
 
+    const fitFontSize = (text, basePx, minPx, weight) => {
+      let size = Math.round(basePx * s);
+      const minSize = Math.round(minPx * s);
+      ctx.font = `${weight} ${size}px ${frontFont}`;
+      const measured = ctx.measureText(text).width;
+      if (measured > maxTitleW && measured > 0) {
+        size = Math.max(minSize, Math.floor((size * maxTitleW) / measured));
+        ctx.font = `${weight} ${size}px ${frontFont}`;
+      }
+      return size;
+    };
+
     ctx.save();
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -300,42 +314,38 @@ export function renderTypographyCanvas(meta, layout = null) {
     if (isNameplate) {
       const boxCenterY = barY + barH / 2;
       if (title && subtitle) {
-        const fontSize = Math.round((title.length > 10 ? 56 : 68) * s);
-        ctx.font = `${frontWeight} ${fontSize}px ${frontFont}`;
+        fitFontSize(title, title.length > 10 ? 56 : 68, 30, frontWeight);
         ctx.fillStyle = titleColor;
-        ctx.fillText(title, W / 2, boxCenterY - 25 * s);
+        ctx.fillText(title, W / 2, boxCenterY - 25 * s, maxTitleW);
 
         ctx.font = `${subWeight} ${Math.round(25 * s)}px ${frontFont}`;
         ctx.fillStyle = subtitleColor;
-        ctx.fillText(subtitle.toUpperCase(), W / 2, boxCenterY + 40 * s);
+        ctx.fillText(subtitle.toUpperCase(), W / 2, boxCenterY + 40 * s, maxSubW);
       } else if (title) {
-        const fontSize = Math.round((title.length > 10 ? 58 : 70) * s);
-        ctx.font = `${frontWeight} ${fontSize}px ${frontFont}`;
+        fitFontSize(title, title.length > 10 ? 58 : 70, 30, frontWeight);
         ctx.fillStyle = titleColor;
-        ctx.fillText(title, W / 2, boxCenterY);
+        ctx.fillText(title, W / 2, boxCenterY, maxTitleW);
       } else if (subtitle) {
         ctx.font = `${subWeight} ${Math.round(28 * s)}px ${frontFont}`;
         ctx.fillStyle = subtitleColor;
-        ctx.fillText(subtitle.toUpperCase(), W / 2, boxCenterY);
+        ctx.fillText(subtitle.toUpperCase(), W / 2, boxCenterY, maxSubW);
       }
     } else if (title && subtitle) {
-      const fontSize = Math.round((title.length > 10 ? 58 : 72) * s);
-      ctx.font = `${frontWeight} ${fontSize}px ${frontFont}`;
+      fitFontSize(title, title.length > 10 ? 58 : 72, 32, frontWeight);
       ctx.fillStyle = titleColor;
-      ctx.fillText(title, W / 2, H - 176 * s);
+      ctx.fillText(title, W / 2, H - 176 * s, maxTitleW);
 
       ctx.font = `${subWeight} ${Math.round(26 * s)}px ${frontFont}`;
       ctx.fillStyle = subtitleColor;
-      ctx.fillText(subtitle.toUpperCase(), W / 2, H - 110 * s);
+      ctx.fillText(subtitle.toUpperCase(), W / 2, H - 110 * s, maxSubW);
     } else if (title) {
-      const fontSize = Math.round((title.length > 10 ? 58 : 72) * s);
-      ctx.font = `${frontWeight} ${fontSize}px ${frontFont}`;
+      fitFontSize(title, title.length > 10 ? 58 : 72, 32, frontWeight);
       ctx.fillStyle = titleColor;
-      ctx.fillText(title, W / 2, H - 144 * s);
+      ctx.fillText(title, W / 2, H - 144 * s, maxTitleW);
     } else if (subtitle) {
       ctx.font = `${subWeight} ${Math.round(26 * s)}px ${frontFont}`;
       ctx.fillStyle = subtitleColor;
-      ctx.fillText(subtitle.toUpperCase(), W / 2, H - 118 * s);
+      ctx.fillText(subtitle.toUpperCase(), W / 2, H - 118 * s, maxSubW);
     }
     ctx.restore();
   }

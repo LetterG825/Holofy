@@ -101,7 +101,7 @@ vec4 evalHoloLayer(vec2 uv, vec2 bu, vec3 Vopt, float viewYaw, float viewPitch, 
     float r = length(pc);
     float ang = atan(pc.y, pc.x);
     float dirSign = mix(1.0, -1.0, isB);
-    float swirl = 0.5 + 0.5 * aaSin(ang * 5.0 * dirSign + r * 24.0 - Vopt.x * 6.8 + Vopt.y * 6.2 + isB * 3.14159);
+    float swirl = 0.5 + 0.5 * aaSinAngle(ang, 5.0 * dirSign, r * 24.0 - Vopt.x * 6.8 + Vopt.y * 6.2 + isB * 3.14159);
     float arms = pow(swirl, 3.8) * smoothstep(0.04, 0.28, r);
     vec3 swCol = getFoilColor(ang * 0.31831 + r * 1.2 + Vopt.x * 1.1 - Vopt.y * 0.9 + isB * 0.30);
     foilOverlayAmt = uFoil * (0.05 + arms * 0.13);
@@ -137,7 +137,7 @@ vec4 evalHoloLayer(vec2 uv, vec2 bu, vec3 Vopt, float viewYaw, float viewPitch, 
     vec2 dirU = vec2(cos(ang), sin(ang));
     float rayCoarse = noise(dirU * 5.2 + vec2(Vopt.x * 1.35, -Vopt.y * 1.25) + isB * vec2(6.4, 2.7));
     float rayMed = noise(dirU * 14.0 - vec2(Vopt.x * 1.85, Vopt.y * 1.65) + vec2(3.7, 1.9) + isB * vec2(4.1, 8.3));
-    float rayFine = 0.5 + 0.5 * aaSin(ang * 28.0 + Vopt.x * 5.4 - Vopt.y * 4.8 + isB * 3.14159);
+    float rayFine = 0.5 + 0.5 * aaSinAngle(ang, 28.0, Vopt.x * 5.4 - Vopt.y * 4.8 + isB * 3.14159);
     float spokes = pow(clamp(rayCoarse * 0.40 + rayMed * 0.36 + rayFine * 0.32, 0.0, 1.0), 1.60);
     float fineStreaks = pow(rayFine, 2.3) * (0.48 + 0.52 * rayMed);
     float radialEnv = smoothstep(0.02, 0.16, r) * (1.0 - smoothstep(0.68, 1.32, r));

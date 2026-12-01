@@ -155,7 +155,7 @@
 /* Bottom Floating Dock */
 .stage-bottom-dock {
   position: absolute;
-  bottom: 26px;
+  bottom: calc(26px + env(safe-area-inset-bottom, 0px));
   left: 50%;
   transform: translateX(-50%);
   z-index: 25;

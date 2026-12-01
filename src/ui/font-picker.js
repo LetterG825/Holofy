@@ -64,30 +64,43 @@ export function initFontPickers({ $, state, customSelects, refreshAllCardOverlay
   customSelects.refreshSelect(frontSel);
   customSelects.refreshSelect(backSel);
 
+  function refreshWithFontLoad(fontStack, weight) {
+    refreshAllCardOverlays();
+    if (!document.fonts?.load || !fontStack) return;
+    const primary = fontStack.split(',')[0]?.trim();
+    if (!primary) return;
+    const sampleText = `${state.meta.title || ''}${state.meta.subtitle || ''}${state.meta.backHeader || ''}${state.meta.backNote || ''}闪卡Aa`;
+    document.fonts
+      .load(`${weight || 700} 48px ${primary}`, sampleText)
+      .then(() => refreshAllCardOverlays())
+      .catch(() => {});
+  }
+
   frontSel.addEventListener('change', (e) => {
     state.meta.frontFont = e.target.value;
-    refreshAllCardOverlays();
+    refreshWithFontLoad(state.meta.frontFont, state.meta.frontWeight);
   });
 
   backSel.addEventListener('change', (e) => {
     state.meta.backFont = e.target.value;
-    refreshAllCardOverlays();
+    refreshWithFontLoad(state.meta.backFont, state.meta.backWeight);
   });
 
   frontWeightSel?.addEventListener('change', (e) => {
     state.meta.frontWeight = Number(e.target.value) || 700;
-    refreshAllCardOverlays();
+    refreshWithFontLoad(state.meta.frontFont, state.meta.frontWeight);
   });
 
   backWeightSel?.addEventListener('change', (e) => {
     state.meta.backWeight = Number(e.target.value) || 500;
-    refreshAllCardOverlays();
+    refreshWithFontLoad(state.meta.backFont, state.meta.backWeight);
   });
 
   // Re-render card typography once remote SIL OFL web fonts finish downloading
   if (document.fonts?.ready) {
     document.fonts.ready.then(() => refreshAllCardOverlays());
   }
+  document.fonts?.addEventListener?.('loadingdone', () => refreshAllCardOverlays());
 
   async function scanLocalFonts() {
     if (typeof window.queryLocalFonts !== 'function') {

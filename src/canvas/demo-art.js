@@ -18,14 +18,26 @@ function loadRawImage(url) {
   });
 }
 
-export async function loadBuiltinPresetSources() {
-  const [background, subject, lineart, imageA, imageB] = await Promise.all([
+export async function loadHoloPresetSources() {
+  const [background, subject, lineart] = await Promise.all([
     loadRawImage('./presets/holo-background.jpg'),
     loadRawImage('./presets/holo-subject.png'),
-    loadRawImage('./presets/holo-lineart.jpg'),
+    loadRawImage('./presets/holo-lineart.jpg')
+  ]);
+
+  return { background, subject, lineart };
+}
+
+export async function loadLenticularPresetSources() {
+  const [imageA, imageB] = await Promise.all([
     loadRawImage('./presets/lent-a.jpg'),
     loadRawImage('./presets/lent-b.jpg')
   ]);
 
-  return { background, subject, lineart, imageA, imageB };
+  return { imageA, imageB };
+}
+
+export async function loadBuiltinPresetSources() {
+  const [holo, lent] = await Promise.all([loadHoloPresetSources(), loadLenticularPresetSources()]);
+  return { ...holo, ...lent };
 }

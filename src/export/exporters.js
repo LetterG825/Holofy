@@ -1,6 +1,4 @@
 import * as THREE from 'three';
-import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
-import { USDZExporter } from 'three/addons/exporters/USDZExporter.js';
 import { createRoundedRectShape, createCardFaceGeometry } from '../engine/geometry.js';
 import { renderTypographyCanvas } from '../canvas/frame-text.js';
 import {
@@ -12,6 +10,23 @@ import {
   LENT_FRONT_FRAGMENT,
   createLentEffectFragment
 } from '../shaders/index.js';
+
+export function sanitizeFilename(name, fallback = 'holofy-card') {
+  const cleaned = String(name || '')
+    .trim()
+    .replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '-')
+    .replace(/\s+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '');
+  return cleaned || fallback;
+}
+
+function safeInlineJSON(obj) {
+  return JSON.stringify(obj)
+    .replace(/</g, '\\u003c')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
+}
 
 function downloadBlob(blob, filename) {
   const url = URL.createObjectURL(blob);
@@ -57,6 +72,7 @@ function buildPhysicalCardScene({
   finishStyle,
   thicknessScale = 1.0,
   backColorHex = '#0C1220',
+  breakout = true,
   scale = 1.0,
   forUSDZ = false
 }) {
@@ -93,23 +109,16 @@ function buildPhysicalCardScene({
 
   const bgGeom = createCardFaceGeometry(width, height, radius, 36);
   const subGeom = createCardFaceGeometry(width, height, radius, 36);
+  const frameGeom = createCardFaceGeometry(width, height, radius, 36);
   const topGeom = createCardFaceGeometry(width, height, radius, 36);
   const backGeom = createCardFaceGeometry(width, height, radius, 36);
-  const disposables = [coreGeom, bgGeom, subGeom, topGeom, backGeom];
+  const disposables = [coreGeom, bodyMat, bgGeom, subGeom, frameGeom, topGeom, backGeom];
 
   const pureTextCanvas = renderTypographyCanvas(meta, { canvasW: cw, canvasH: ch });
-  const overlayCanvas = document.createElement('canvas');
-  overlayCanvas.width = cw;
-  overlayCanvas.height = ch;
-  const octx = overlayCanvas.getContext('2d');
-  octx.clearRect(0, 0, cw, ch);
-  if (canvases.frame) octx.drawImage(canvases.frame, 0, 0, cw, ch);
-  octx.drawImage(pureTextCanvas, 0, 0, cw, ch);
-
   const needsFade = meta.frameStyle !== 'none' && meta.frameStyle !== 'nameplate' && Boolean(meta.title || meta.subtitle);
 
-  const makeOverlayMat = (tex, metal = 0.25, rough = 0.26) =>
-    forUSDZ
+  const makeOverlayMat = (tex, metal = 0.25, rough = 0.26) => {
+    const mat = forUSDZ
       ? new THREE.MeshStandardMaterial({
           map: tex,
           transparent: false,
@@ -124,49 +133,90 @@ function buildPhysicalCardScene({
           metalness: metal,
           roughness: rough
         });
+    disposables.push(mat);
+    return mat;
+  };
 
   if (mode === 'holographic') {
     const bakedBg = bakeBgWithSoftBottomFade(canvases.background, needsFade, cw, ch);
     const bgTex = canvasToSrgbTexture(bakedBg);
     const subTex = canvasToSrgbTexture(canvases.subject);
-    const topTex = canvasToSrgbTexture(overlayCanvas);
-    disposables.push(bgTex, subTex, topTex);
+    disposables.push(bgTex, subTex);
 
-    const bgMesh = new THREE.Mesh(
-      bgGeom,
-      new THREE.MeshStandardMaterial({
-        map: bgTex,
-        metalness: 0.22,
-        roughness: 0.34
-      })
-    );
+    const bgMat = new THREE.MeshStandardMaterial({
+      map: bgTex,
+      metalness: 0.22,
+      roughness: 0.34
+    });
+    disposables.push(bgMat);
+    const bgMesh = new THREE.Mesh(bgGeom, bgMat);
     bgMesh.position.z = frontZ;
     bgMesh.name = 'Layer_Background';
     group.add(bgMesh);
 
-    const subMesh = new THREE.Mesh(subGeom, makeOverlayMat(subTex, 0.14, 0.28));
-    subMesh.position.z = frontZ + (forUSDZ ? 0.045 : 0.055);
-    subMesh.name = 'Layer_Subject';
-    group.add(subMesh);
+    if (breakout && canvases.frame) {
+      // Breakout depth: Background < Frame < Subject < Typography
+      const frameTex = canvasToSrgbTexture(canvases.frame);
+      const textTex = canvasToSrgbTexture(pureTextCanvas);
+      disposables.push(frameTex, textTex);
 
-    const topMesh = new THREE.Mesh(topGeom, makeOverlayMat(topTex, 0.38, 0.20));
-    topMesh.position.z = frontZ + (forUSDZ ? 0.075 : 0.085);
-    topMesh.name = 'Layer_Typography';
-    group.add(topMesh);
+      const frameMesh = new THREE.Mesh(frameGeom, makeOverlayMat(frameTex, 0.36, 0.22));
+      frameMesh.position.z = frontZ + (forUSDZ ? 0.022 : 0.026);
+      frameMesh.name = 'Layer_Frame';
+      group.add(frameMesh);
+
+      const subMesh = new THREE.Mesh(subGeom, makeOverlayMat(subTex, 0.14, 0.28));
+      subMesh.position.z = frontZ + (forUSDZ ? 0.048 : 0.056);
+      subMesh.name = 'Layer_Subject';
+      group.add(subMesh);
+
+      const topMesh = new THREE.Mesh(topGeom, makeOverlayMat(textTex, 0.38, 0.20));
+      topMesh.position.z = frontZ + (forUSDZ ? 0.075 : 0.085);
+      topMesh.name = 'Layer_Typography';
+      group.add(topMesh);
+    } else {
+      const overlayCanvas = document.createElement('canvas');
+      overlayCanvas.width = cw;
+      overlayCanvas.height = ch;
+      const octx = overlayCanvas.getContext('2d');
+      octx.clearRect(0, 0, cw, ch);
+      if (canvases.frame) octx.drawImage(canvases.frame, 0, 0, cw, ch);
+      octx.drawImage(pureTextCanvas, 0, 0, cw, ch);
+
+      const topTex = canvasToSrgbTexture(overlayCanvas);
+      disposables.push(topTex);
+
+      const subMesh = new THREE.Mesh(subGeom, makeOverlayMat(subTex, 0.14, 0.28));
+      subMesh.position.z = frontZ + (forUSDZ ? 0.045 : 0.055);
+      subMesh.name = 'Layer_Subject';
+      group.add(subMesh);
+
+      const topMesh = new THREE.Mesh(topGeom, makeOverlayMat(topTex, 0.38, 0.20));
+      topMesh.position.z = frontZ + (forUSDZ ? 0.075 : 0.085);
+      topMesh.name = 'Layer_Typography';
+      group.add(topMesh);
+    }
   } else {
+    const overlayCanvas = document.createElement('canvas');
+    overlayCanvas.width = cw;
+    overlayCanvas.height = ch;
+    const octx = overlayCanvas.getContext('2d');
+    octx.clearRect(0, 0, cw, ch);
+    if (canvases.frame) octx.drawImage(canvases.frame, 0, 0, cw, ch);
+    octx.drawImage(pureTextCanvas, 0, 0, cw, ch);
+
     const bakedA = bakeBgWithSoftBottomFade(canvases.imageA, needsFade, cw, ch);
     const aTex = canvasToSrgbTexture(bakedA);
     const topTex = canvasToSrgbTexture(overlayCanvas);
     disposables.push(aTex, topTex);
 
-    const frontMesh = new THREE.Mesh(
-      bgGeom,
-      new THREE.MeshStandardMaterial({
-        map: aTex,
-        metalness: 0.22,
-        roughness: 0.28
-      })
-    );
+    const frontMat = new THREE.MeshStandardMaterial({
+      map: aTex,
+      metalness: 0.22,
+      roughness: 0.28
+    });
+    disposables.push(frontMat);
+    const frontMesh = new THREE.Mesh(bgGeom, frontMat);
     frontMesh.position.z = frontZ;
     frontMesh.name = 'Layer_Front';
     group.add(frontMesh);
@@ -186,16 +236,14 @@ function buildPhysicalCardScene({
   bctx.drawImage(canvases.back, 0, 0, cw, ch);
 
   const backTex = canvasToSrgbTexture(backComposite);
-  disposables.push(backTex);
+  const backMat = new THREE.MeshStandardMaterial({
+    map: backTex,
+    metalness: 0.24,
+    roughness: 0.35
+  });
+  disposables.push(backTex, backMat);
 
-  const backMesh = new THREE.Mesh(
-    backGeom,
-    new THREE.MeshStandardMaterial({
-      map: backTex,
-      metalness: 0.24,
-      roughness: 0.35
-    })
-  );
+  const backMesh = new THREE.Mesh(backGeom, backMat);
   backMesh.position.z = -frontZ;
   backMesh.rotation.y = Math.PI;
   backMesh.name = 'CardBack';
@@ -211,7 +259,8 @@ function buildPhysicalCardScene({
 /**
  * Export standard binary `.glb` 3D model (Windows Paint 3D / 3D Viewer, Blender, Web, Android).
  */
-export async function exportCardGLB({ mode, meta, canvases, layout, metallicColor, finishStyle, thicknessScale, backColorHex }) {
+export async function exportCardGLB({ mode, meta, canvases, layout, metallicColor, finishStyle, thicknessScale, backColorHex, breakout = true }) {
+  const { GLTFExporter } = await import('three/addons/exporters/GLTFExporter.js');
   const { exportScene, dispose } = buildPhysicalCardScene({
     mode,
     meta,
@@ -221,27 +270,30 @@ export async function exportCardGLB({ mode, meta, canvases, layout, metallicColo
     finishStyle,
     thicknessScale,
     backColorHex,
+    breakout,
     scale: 1.0,
     forUSDZ: false
   });
 
-  const exporter = new GLTFExporter();
-  const glbBuffer = await new Promise((resolve, reject) => {
-    exporter.parse(
-      exportScene,
-      (result) => resolve(result),
-      (err) => reject(err),
-      { binary: true }
-    );
-  });
-
-  dispose();
-
-  const slug = (meta.title || 'holofy-card').replace(/\s+/g, '-');
-  downloadBlob(new Blob([glbBuffer], { type: 'model/gltf-binary' }), `${slug}.glb`);
+  try {
+    const exporter = new GLTFExporter();
+    const glbBuffer = await new Promise((resolve, reject) => {
+      exporter.parse(
+        exportScene,
+        (result) => resolve(result),
+        (err) => reject(err),
+        { binary: true }
+      );
+    });
+    const slug = sanitizeFilename(meta.title);
+    downloadBlob(new Blob([glbBuffer], { type: 'model/gltf-binary' }), `${slug}.glb`);
+  } finally {
+    dispose();
+  }
 }
 
-export async function exportCardUSDZ({ mode, meta, canvases, layout, metallicColor, finishStyle, thicknessScale, backColorHex }) {
+export async function exportCardUSDZ({ mode, meta, canvases, layout, metallicColor, finishStyle, thicknessScale, backColorHex, breakout = true }) {
+  const { USDZExporter } = await import('three/addons/exporters/USDZExporter.js');
   const { exportScene, dispose } = buildPhysicalCardScene({
     mode,
     meta,
@@ -251,20 +303,22 @@ export async function exportCardUSDZ({ mode, meta, canvases, layout, metallicCol
     finishStyle,
     thicknessScale,
     backColorHex,
+    breakout,
     scale: 0.015,
     forUSDZ: true
   });
 
-  const exporter = new USDZExporter();
-  const usdzArray = await exporter.parseAsync(exportScene, {
-    quickLookCompatible: true,
-    maxTextureSize: 1024
-  });
-
-  dispose();
-
-  const slug = (meta.title || 'holofy-card').replace(/\s+/g, '-');
-  downloadBlob(new Blob([usdzArray], { type: 'model/vnd.usdz+zip' }), `${slug}.usdz`);
+  try {
+    const exporter = new USDZExporter();
+    const usdzArray = await exporter.parseAsync(exportScene, {
+      quickLookCompatible: true,
+      maxTextureSize: 1024
+    });
+    const slug = sanitizeFilename(meta.title);
+    downloadBlob(new Blob([usdzArray], { type: 'model/vnd.usdz+zip' }), `${slug}.usdz`);
+  } finally {
+    dispose();
+  }
 }
 
 export function exportStandaloneHTML({ mode, meta, canvases, layout, holoParams, lentParams, metallicColor, finishStyle, thicknessScale = 1.0, theme }) {
@@ -340,7 +394,7 @@ export function exportStandaloneHTML({ mode, meta, canvases, layout, holoParams,
   .msg.show{opacity:1}
 </style>
 <script type="importmap">
-{"imports":{"three":"https://unpkg.com/three@0.175.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.175.0/examples/jsm/"}}
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.175.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.175.0/examples/jsm/"}}
 </script>
 </head>
 <body>
@@ -355,6 +409,18 @@ export function exportStandaloneHTML({ mode, meta, canvases, layout, holoParams,
   <button id="b-gyro">陀螺仪</button>
   <button id="b-reset">重置视角</button>
 </div>
+<script>
+window.__holofyBooted = false;
+setTimeout(function() {
+  if (!window.__holofyBooted) {
+    var m = document.getElementById('msg');
+    if (m) {
+      m.textContent = '3D 渲染引擎加载超时，请确认网络连接正常后刷新重试';
+      m.classList.add('show');
+    }
+  }
+}, 8000);
+</script>
 <script type="module">
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -363,8 +429,9 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
-const DATA = ${JSON.stringify(payload)};
-const SHADERS = ${JSON.stringify(shadersBundle)};
+window.__holofyBooted = true;
+const DATA = ${safeInlineJSON(payload)};
+const SHADERS = ${safeInlineJSON(shadersBundle)};
 
 const msgEl = document.getElementById('msg');
 let msgT = null;
@@ -381,13 +448,16 @@ stage.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 const pmrem = new THREE.PMREMGenerator(renderer);
-scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+const roomEnv = new RoomEnvironment();
+scene.environment = pmrem.fromScene(roomEnv, 0.04).texture;
+roomEnv.dispose();
 pmrem.dispose();
 
 const camera = new THREE.PerspectiveCamera(26, 1, 0.1, 100);
 camera.position.set(0, 0, 21.5);
 
-const rt = new THREE.WebGLRenderTarget(800, 1000, { samples: 4, type: THREE.HalfFloatType });
+const msaaSamples = Math.min(4, renderer.capabilities.maxSamples || 0);
+const rt = new THREE.WebGLRenderTarget(800, 1000, { samples: msaaSamples, type: THREE.HalfFloatType });
 const composer = new EffectComposer(renderer, rt);
 composer.addPass(new RenderPass(scene, camera));
 composer.addPass(new UnrealBloomPass(new THREE.Vector2(800, 1000), 0.16, 0.30, 1.28));
@@ -477,7 +547,7 @@ if (DATA.mode === 'holographic') {
   fMesh.position.z = fz; root.add(fMesh);
 } else {
   const [tA, tB, tLA, tLB] = await Promise.all([loadTex(DATA.assets.imageA), loadTex(DATA.assets.imageB), loadTex(DATA.assets.lineA), loadTex(DATA.assets.lineB)]);
-  holoU = { uTime:{value:0}, uFoil:{value:DATA.lentParams.uFoil}, uScale:{value:1}, uDepth:{value:0}, uBgDepth:{value:0}, uSparkle:{value:0}, uLineGlow:{value:0}, uGloss:{value:DATA.lentParams.uGloss}, uGlare:{value:0}, uGlareStyle:{value:5}, uEdgeSweep:{value:0}, uBreakout:{value:0}, uTextureMode:{value:0}, uHoloPattern:{value:0}, uDualLayer:{value:0}, uPaletteMode:{value:0}, uMoodDark:{value:0}, uTextScrim:{value:0}, uBrightness:{value:DATA.lentParams.uBrightness ?? 1.0}, uBgBrightness:{value:1.0}, uContrast:{value:DATA.lentParams.uContrast ?? 1.0}, uSaturation:{value:DATA.lentParams.uSaturation ?? 1.0}, uMaxShift:{value:new THREE.Vector2(0.05,0.05)}, uAccent:{value:accentCol}, uBackColor:{value:backCol}, uBackPattern:{value:DATA.holoParams?.uBackPattern ?? 0}, uEdgeMode:{value:DATA.holoParams?.uEdgeMode ?? 0}, uEdgeColor1:{value:edgeCol1}, uEdgeColor2:{value:edgeCol2}, uAspect:{value:cAsp}, uView:{value:new THREE.Vector3(0,0,1)}, tPalette:{value:tPalette}, tBack:{value:tBack} };
+  holoU = { uTime:{value:0}, uFoil:{value:DATA.lentParams.uFoil}, uScale:{value:1}, uDepth:{value:0}, uBgDepth:{value:0}, uSparkle:{value:0}, uLineGlow:{value:0}, uGloss:{value:DATA.lentParams.uGloss}, uGlare:{value:0}, uGlareStyle:{value:5}, uEdgeSweep:{value:0}, uBreakout:{value:0}, uTextureMode:{value:0}, uHoloPattern:{value:0}, uDualLayer:{value:0}, uPaletteMode:{value:DATA.holoParams?.uPaletteMode ?? 0}, uMoodDark:{value:0}, uTextScrim:{value:0}, uBrightness:{value:DATA.lentParams.uBrightness ?? 1.0}, uBgBrightness:{value:1.0}, uContrast:{value:DATA.lentParams.uContrast ?? 1.0}, uSaturation:{value:DATA.lentParams.uSaturation ?? 1.0}, uMaxShift:{value:new THREE.Vector2(0.05,0.05)}, uAccent:{value:accentCol}, uBackColor:{value:backCol}, uBackPattern:{value:DATA.holoParams?.uBackPattern ?? 0}, uEdgeMode:{value:DATA.holoParams?.uEdgeMode ?? 0}, uEdgeColor1:{value:edgeCol1}, uEdgeColor2:{value:edgeCol2}, uAspect:{value:cAsp}, uView:{value:new THREE.Vector3(0,0,1)}, tPalette:{value:tPalette}, tBack:{value:tBack} };
   root.add(new THREE.Mesh(bodyG, new THREE.ShaderMaterial({ uniforms: holoU, vertexShader: SHADERS.HOLO_VERTEX, fragmentShader: SHADERS.HOLO_EDGE_FRAGMENT })));
   lentU = {
     uRootInverse:{value:inv}, tA:{value:tA}, tB:{value:tB}, tFrame:{value:tFrame}, tText:{value:tText}, tLineA:{value:tLA}, tLineB:{value:tLB},
@@ -559,6 +629,6 @@ renderer.setAnimationLoop(now=>{
 </body>
 </html>`;
 
-  const slug = (meta.title || 'holofy-card').replace(/\s+/g, '-');
+  const slug = sanitizeFilename(meta.title);
   downloadBlob(new Blob([html], { type: 'text/html;charset=utf-8' }), `${slug}.html`);
 }

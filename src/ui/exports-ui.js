@@ -1,12 +1,14 @@
 /**
  * Export Dropdown (USDZ, GLB, HTML, PNG, MP4/WebM, JSON) & Meta-Prompt UI Bindings.
  */
-import { exportCardGLB, exportCardUSDZ, exportStandaloneHTML } from '../export/exporters.js';
+import { exportCardGLB, exportCardUSDZ, exportStandaloneHTML, sanitizeFilename } from '../export/exporters.js';
 import { buildMetaPrompt } from '../config/prompts.js';
 
 export function bindExportsAndPromptsUI({ $, state, engine, getCustomPaletteStops, showToast }) {
   const exportMenu = $('export-menu');
   const exportBtn = $('btn-export-toggle');
+  let isExporting3D = false;
+  let isRecording = false;
 
   function closeExportMenu() {
     exportMenu.classList.add('hidden');
@@ -15,6 +17,10 @@ export function bindExportsAndPromptsUI({ $, state, engine, getCustomPaletteStop
 
   exportBtn.addEventListener('click', (e) => {
     e.stopPropagation();
+    if (isRecording) {
+      showToast('正在录制展示视频，请稍候...');
+      return;
+    }
     const willOpen = exportMenu.classList.contains('hidden');
     exportMenu.classList.toggle('hidden', !willOpen);
     exportBtn.setAttribute('aria-expanded', String(willOpen));
@@ -26,6 +32,11 @@ export function bindExportsAndPromptsUI({ $, state, engine, getCustomPaletteStop
 
   $('btn-export-usdz').addEventListener('click', async () => {
     closeExportMenu();
+    if (isExporting3D) {
+      showToast('正在生成 3D 文件，请稍候...');
+      return;
+    }
+    isExporting3D = true;
     showToast('正在生成 USDZ 文件...');
     try {
       await exportCardUSDZ({
@@ -36,17 +47,25 @@ export function bindExportsAndPromptsUI({ $, state, engine, getCustomPaletteStop
         metallicColor: engine.getMetallicHex(),
         finishStyle: state.meta.edgeMode === 0 && state.meta.edgeColor1 === '#1B202C' ? 'obsidian' : 'gold',
         thicknessScale: engine.thicknessScale,
-        backColorHex: state.meta.backColor
+        backColorHex: state.meta.backColor,
+        breakout: engine.holoUniforms.uBreakout.value > 0.5
       });
       showToast('已导出 USDZ 文件');
     } catch (err) {
       console.error(err);
       showToast('USDZ 导出失败');
+    } finally {
+      isExporting3D = false;
     }
   });
 
   $('btn-export-glb').addEventListener('click', async () => {
     closeExportMenu();
+    if (isExporting3D) {
+      showToast('正在生成 3D 文件，请稍候...');
+      return;
+    }
+    isExporting3D = true;
     showToast('正在生成 GLB 文件...');
     try {
       await exportCardGLB({
@@ -57,12 +76,15 @@ export function bindExportsAndPromptsUI({ $, state, engine, getCustomPaletteStop
         metallicColor: engine.getMetallicHex(),
         finishStyle: state.meta.edgeMode === 0 && state.meta.edgeColor1 === '#1B202C' ? 'obsidian' : 'gold',
         thicknessScale: engine.thicknessScale,
-        backColorHex: state.meta.backColor
+        backColorHex: state.meta.backColor,
+        breakout: engine.holoUniforms.uBreakout.value > 0.5
       });
       showToast('已导出 GLB 文件');
     } catch (err) {
       console.error(err);
       showToast('GLB 导出失败');
+    } finally {
+      isExporting3D = false;
     }
   });
 
@@ -125,22 +147,29 @@ export function bindExportsAndPromptsUI({ $, state, engine, getCustomPaletteStop
 
   $('btn-save-png').addEventListener('click', () => {
     closeExportMenu();
-    const slug = (state.meta.title || 'holofy-card').replace(/\s+/g, '-');
-    engine.capturePNG(`${slug}.png`);
-    showToast(`已导出正面透明 PNG（${state.layout.canvasW}×${state.layout.canvasH}）`);
+    const slug = sanitizeFilename(state.meta.title);
+    const res = engine.capturePNG(`${slug}.png`);
+    const sideLabel = res.facingBack ? '背面' : '正面';
+    showToast(`已导出${sideLabel}透明 PNG（${res.width}×${res.height}）`);
   });
 
   $('btn-record').addEventListener('click', async () => {
     closeExportMenu();
+    if (isRecording) {
+      showToast('正在录制展示视频，请稍候...');
+      return;
+    }
+    isRecording = true;
     exportBtn.textContent = '录制中 (2圈)...';
     exportBtn.classList.add('recording');
     try {
-      const slug = (state.meta.title || 'holofy-card').replace(/\s+/g, '-');
+      const slug = sanitizeFilename(state.meta.title);
       const res = await engine.recordShowcaseVideo(slug);
       showToast(`已导出 2 圈展示视频（${res.ext.toUpperCase()}）`);
     } catch (err) {
       showToast(err.message || '视频录制失败');
     } finally {
+      isRecording = false;
       exportBtn.classList.remove('recording');
       exportBtn.textContent = '导出';
     }
@@ -149,11 +178,16 @@ export function bindExportsAndPromptsUI({ $, state, engine, getCustomPaletteStop
   $('btn-export-json').addEventListener('click', () => {
     closeExportMenu();
     const cfg = {
+      version: '1.3.0',
       mode: state.mode,
       orientation: state.orientation,
       aspect: state.aspect,
       title: state.meta.title,
       subtitle: state.meta.subtitle,
+      titleColor: state.meta.titleColor,
+      subtitleColor: state.meta.subtitleColor,
+      frontFont: state.meta.frontFont,
+      frontWeight: state.meta.frontWeight,
       rarity: state.meta.rarity,
       badgeStyle: state.meta.badgeStyle,
       edition: state.meta.edition,
@@ -162,6 +196,10 @@ export function bindExportsAndPromptsUI({ $, state, engine, getCustomPaletteStop
       accentColor: state.meta.accentColor,
       back: {
         header: state.meta.backHeader,
+        headerColor: state.meta.backHeaderColor,
+        noteColor: state.meta.backNoteColor,
+        font: state.meta.backFont,
+        weight: state.meta.backWeight,
         emblem: state.meta.backEmblem,
         color: state.meta.backColor,
         pattern: state.meta.backPattern
@@ -172,12 +210,21 @@ export function bindExportsAndPromptsUI({ $, state, engine, getCustomPaletteStop
         color2: state.meta.edgeColor2,
         thicknessMm: Number((engine.thicknessScale * 0.4).toFixed(2))
       },
+      grading: {
+        brightness: engine.holoUniforms.uBrightness.value,
+        bgBrightness: engine.holoUniforms.uBgBrightness.value,
+        contrast: engine.holoUniforms.uContrast.value,
+        saturation: engine.holoUniforms.uSaturation.value
+      },
       parallax: {
         pattern: engine.holoUniforms.uHoloPattern.value,
         dualLayer: engine.holoUniforms.uDualLayer.value > 0.5,
         palette: engine.holoUniforms.uPaletteMode.value,
         customPaletteStops: getCustomPaletteStops(),
+        textureMode: engine.holoUniforms.uTextureMode.value,
         foil: engine.holoUniforms.uFoil.value,
+        sparkle: engine.holoUniforms.uSparkle.value,
+        lineGlow: engine.holoUniforms.uLineGlow.value,
         scale: engine.holoUniforms.uScale.value,
         depth: engine.holoUniforms.uDepth.value,
         backgroundDepth: engine.holoUniforms.uBgDepth.value,
@@ -192,7 +239,10 @@ export function bindExportsAndPromptsUI({ $, state, engine, getCustomPaletteStop
         flipAngle: engine.lentUniforms.uFlip.value,
         softness: engine.lentUniforms.uSoft.value,
         pitch: engine.lentUniforms.uPitch.value,
-        foil: engine.lentUniforms.uFoil.value
+        gloss: engine.lentUniforms.uGloss.value,
+        foil: engine.lentUniforms.uFoil.value,
+        particles: engine.lentUniforms.uParticles.value,
+        glow: engine.lentUniforms.uGlow.value
       }
     };
     const blob = new Blob([JSON.stringify(cfg, null, 2)], { type: 'application/json' });

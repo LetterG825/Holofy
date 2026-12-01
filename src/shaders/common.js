@@ -79,6 +79,14 @@ float aaSin(float phase) {
   return sin(phase) * smoothstep(1.35, 0.26, w);
 }
 
+// Branch-cut safe angular sine: eliminates the 1px atan(y,x) +-PI seam
+float aaSinAngle(float ang, float freq, float offset) {
+  float angMod = mod(ang + 6.2831853, 6.2831853);
+  float wAng = min(fwidth(ang), fwidth(angMod));
+  float w = wAng * abs(freq) + fwidth(offset);
+  return sin(ang * freq + offset) * smoothstep(1.35, 0.26, w);
+}
+
 float aaCos(float phase) {
   float w = fwidth(phase);
   return cos(phase) * smoothstep(1.35, 0.26, w);

@@ -70,8 +70,10 @@ export class HoloCardStudioEngine {
     this.scene = new THREE.Scene();
 
     const pmrem = new THREE.PMREMGenerator(this.renderer);
-    this.envRT = pmrem.fromScene(new RoomEnvironment(), 0.04);
+    const roomEnv = new RoomEnvironment();
+    this.envRT = pmrem.fromScene(roomEnv, 0.04);
     this.scene.environment = this.envRT.texture;
+    roomEnv.dispose();
     pmrem.dispose();
 
     const keyLight = new THREE.DirectionalLight(0xfff6e5, 2.2);
@@ -85,10 +87,6 @@ export class HoloCardStudioEngine {
     this.camera = new THREE.PerspectiveCamera(26, 1, 0.1, 100);
     this.camera.position.set(0, 0, 21.5);
     this.camera.lookAt(0, 0, 0);
-
-    this.shadowMesh = this._createSoftShadow();
-    this.shadowMesh.position.set(0, -3.95, -1.0);
-    this.scene.add(this.shadowMesh);
 
     this.maxAniso = Math.min(16, this.renderer.capabilities.getMaxAnisotropy() || 8);
     const msaaSamples = Math.min(8, this.renderer.capabilities.maxSamples || 4);
@@ -265,7 +263,6 @@ export class HoloCardStudioEngine {
     this.baseThickness = built.dimensions.cardThickness;
     this.meshes = built.meshes;
     this.scene.add(this.root);
-    this._syncShadowLayout();
 
     this._bindInteractions();
     this.resizeObserver = new ResizeObserver(() => this.resize());
@@ -273,32 +270,6 @@ export class HoloCardStudioEngine {
     this.resize();
 
     this.renderer.setAnimationLoop((now) => this._animate(now));
-  }
-
-  _createSoftShadow() {
-    const c = document.createElement('canvas');
-    c.width = 256;
-    c.height = 64;
-    const ctx = c.getContext('2d');
-    const g = ctx.createRadialGradient(128, 32, 8, 128, 32, 124);
-    g.addColorStop(0, 'rgba(15, 20, 35, 0.24)');
-    g.addColorStop(0.55, 'rgba(15, 20, 35, 0.08)');
-    g.addColorStop(1, 'rgba(15, 20, 35, 0)');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, 256, 64);
-
-    const tex = new THREE.CanvasTexture(c);
-    const mat = new THREE.MeshBasicMaterial({
-      map: tex,
-      transparent: true,
-      depthWrite: false
-    });
-    return new THREE.Mesh(new THREE.PlaneGeometry(6.6, 1.3), mat);
-  }
-
-  _syncShadowLayout() {
-    this.shadowBaseScaleX = this.layout.cardW / 5.2;
-    this.shadowMesh.position.y = -(this.layout.cardH / 2 + 0.18);
   }
 
   setCardDimensions(layout) {
@@ -332,7 +303,6 @@ export class HoloCardStudioEngine {
     this.meshes.lentParticles.visible = isLent;
     this.scene.add(this.root);
     this.setCardThickness(this.thicknessScale);
-    this._syncShadowLayout();
     this.resize();
   }
 
@@ -432,7 +402,6 @@ export class HoloCardStudioEngine {
   setTheme(theme) {
     this.theme = theme === 'dark' ? 'dark' : 'light';
     this.renderer.setClearColor(this.theme === 'dark' ? 0x0b0e16 : 0xf4f5f8, 1);
-    this.shadowMesh.material.opacity = this.theme === 'dark' ? 0.55 : 1.0;
   }
 
   updateTexture(slot, canvasOrImage) {
@@ -490,7 +459,7 @@ export class HoloCardStudioEngine {
 
   setZoom(zoomFactor) {
     this.targetZoom = THREE.MathUtils.clamp(Number(zoomFactor) || 1.0, 0.5, 2.0);
-    this.resize();
+    this._updateCameraFov();
     this._emitState();
   }
 
@@ -504,7 +473,7 @@ export class HoloCardStudioEngine {
     this.targetZoom = 1.0;
     this.targetX = this.mode === 'lenticular' ? 0 : 0.04;
     this.targetY = this.mode === 'lenticular' ? 0 : -0.18;
-    this.resize();
+    this._updateCameraFov();
     this._emitState();
   }
 
@@ -516,6 +485,18 @@ export class HoloCardStudioEngine {
     return recordCardShowcaseVideo(this, baseName);
   }
 
+  _updateCameraFov() {
+    const w = this.stageEl.clientWidth;
+    const h = this.stageEl.clientHeight;
+    if (!w || !h) return;
+    this.camera.aspect = w / h;
+    const targetHalfH = (this.layout.cardH * 0.72) / this.targetZoom;
+    const targetHalfW = (this.layout.cardW * 0.72) / this.targetZoom;
+    const halfH = Math.max(targetHalfH, targetHalfW / this.camera.aspect);
+    this.camera.fov = 2 * Math.atan(halfH / this.camera.position.z) * (180 / Math.PI);
+    this.camera.updateProjectionMatrix();
+  }
+
   resize() {
     const w = this.stageEl.clientWidth;
     const h = this.stageEl.clientHeight;
@@ -523,13 +504,7 @@ export class HoloCardStudioEngine {
 
     this.renderer.setSize(w, h);
     this.composer.setSize(w, h);
-    this.camera.aspect = w / h;
-
-    const targetHalfH = (this.layout.cardH * 0.72) / this.targetZoom;
-    const targetHalfW = (this.layout.cardW * 0.72) / this.targetZoom;
-    const halfH = Math.max(targetHalfH, targetHalfW / this.camera.aspect);
-    this.camera.fov = 2 * Math.atan(halfH / this.camera.position.z) * (180 / Math.PI);
-    this.camera.updateProjectionMatrix();
+    this._updateCameraFov();
   }
 
   _bindInteractions() {
@@ -553,7 +528,7 @@ export class HoloCardStudioEngine {
     if (!document.hidden) this.elapsed += dt;
 
     if (this._recordAnim) {
-      const p = Math.min(1, (now - this._recordAnim.startTime) / this._recordAnim.durationMs);
+      const p = Math.max(0, Math.min(1, (now - this._recordAnim.startTime) / this._recordAnim.durationMs));
       this.rotationY = p * Math.PI * 2 * this._recordAnim.turns;
       this.targetY = this.rotationY;
       this.rotationX = Math.sin(p * Math.PI * 4) * 0.14;
@@ -575,7 +550,6 @@ export class HoloCardStudioEngine {
 
     this.root.rotation.set(this.rotationX, this.rotationY, 0);
     this.root.position.y = 0.28 + Math.sin(this.elapsed * 1.4) * 0.04;
-    this.shadowMesh.position.y = -(this.layout.cardH / 2 + 0.18);
     this.root.updateMatrixWorld(true);
 
     this.rootInverse.copy(this.root.matrixWorld).invert();
@@ -586,8 +560,6 @@ export class HoloCardStudioEngine {
       .normalize();
     this.holoUniforms.uTime.value = this.elapsed;
     this.lentUniforms.uTime.value = this.elapsed;
-
-    this.shadowMesh.scale.x = (this.shadowBaseScaleX || 1) * (0.82 + Math.abs(Math.cos(this.rotationY)) * 0.22);
 
     this.composer.render();
   }

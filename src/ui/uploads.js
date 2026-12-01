@@ -43,11 +43,21 @@ export function renderSlotCanvas(slot, sourceImg, layout, subjectPlacement = nul
   return normalizeImageToCardCanvas(sourceImg, { width, height, fit: 'cover', align: 'center' });
 }
 
-export function bindUploadControls({ $, state, engine, builtinSources, showToast }) {
+export function bindUploadControls({ $, state, engine, builtinSources, ensureLenticularPresets, showToast }) {
   function setThumb(slot, canvas) {
     const box = $(`thumb-${slot}`);
-    if (!box) return;
-    box.innerHTML = `<img src="${canvas.toDataURL('image/png')}" alt="${slot}" />`;
+    if (!box || !canvas) return;
+    // Downscale to tiny thumbnail canvas instead of full-resolution 1152x1536 PNG encoding
+    const maxDim = 128;
+    const scale = Math.min(1, maxDim / Math.max(canvas.width || 1, canvas.height || 1));
+    const tw = Math.max(1, Math.round((canvas.width || 96) * scale));
+    const th = Math.max(1, Math.round((canvas.height || 128) * scale));
+    const thumb = document.createElement('canvas');
+    thumb.width = tw;
+    thumb.height = th;
+    thumb.getContext('2d').drawImage(canvas, 0, 0, tw, th);
+    const dataUrl = slot === 'subject' ? thumb.toDataURL('image/png') : thumb.toDataURL('image/jpeg', 0.82);
+    box.innerHTML = `<img src="${dataUrl}" alt="${slot}" />`;
   }
 
   function applyNormalizedSlot(slot) {
@@ -73,6 +83,7 @@ export function bindUploadControls({ $, state, engine, builtinSources, showToast
       engine.updateTexture('lineart', canvas);
       setThumb('lineart', canvas);
     } else if (slot === 'imageA') {
+      if (!state.sources.imageA) return;
       const canvas = renderSlotCanvas('imageA', state.sources.imageA, layout);
       const lineA = extractLineartCanvas(canvas, { invertForLenticular: true, strength: 1.5 });
       state.canvases.imageA = canvas;
@@ -81,6 +92,7 @@ export function bindUploadControls({ $, state, engine, builtinSources, showToast
       engine.updateTexture('lineA', lineA);
       setThumb('imageA', canvas);
     } else if (slot === 'imageB') {
+      if (!state.sources.imageB) return;
       const canvas = renderSlotCanvas('imageB', state.sources.imageB, layout);
       const lineB = extractLineartCanvas(canvas, { invertForLenticular: true, strength: 1.5 });
       state.canvases.imageB = canvas;
@@ -210,7 +222,8 @@ export function bindUploadControls({ $, state, engine, builtinSources, showToast
     showToast('已恢复默认示例');
   });
 
-  $('btn-reset-lent-demo').addEventListener('click', () => {
+  $('btn-reset-lent-demo').addEventListener('click', async () => {
+    if (ensureLenticularPresets) await ensureLenticularPresets();
     state.sources.imageA = builtinSources.imageA;
     state.sources.imageB = builtinSources.imageB;
     applyNormalizedSlot('imageA');
@@ -220,5 +233,5 @@ export function bindUploadControls({ $, state, engine, builtinSources, showToast
     showToast('已恢复默认示例');
   });
 
-  return { rebuildAllLayerCanvases };
+  return { rebuildAllLayerCanvases, applyNormalizedSlot };
 }

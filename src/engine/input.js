@@ -37,17 +37,30 @@ export function bindStageInteractions(engine) {
     'wheel',
     (e) => {
       e.preventDefault();
-      engine.targetZoom = THREE.MathUtils.clamp(engine.targetZoom - e.deltaY * 0.0012, 0.5, 2.0);
-      engine.resize();
-      engine._emitState();
+      engine.setZoom(engine.targetZoom - e.deltaY * 0.0012);
     },
     { passive: false }
   );
 
-  el.addEventListener('keydown', (e) => {
+  window.addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const active = document.activeElement;
+    const tag = active?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || active?.isContentEditable) return;
+
     const k = e.key.toLowerCase();
+    // Let Space/Arrows work normally when a button or custom select combobox is focused
+    if (
+      (k === ' ' || k === 'arrowup' || k === 'arrowdown') &&
+      (tag === 'BUTTON' || active?.getAttribute?.('role') === 'combobox')
+    ) {
+      return;
+    }
+
     if (['arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'r', ' ', '=', '+', '-'].includes(k)) {
       e.preventDefault();
+    } else {
+      return;
     }
     if (k === 'arrowleft') {
       engine.auto = false;

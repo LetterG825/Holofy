@@ -2,14 +2,24 @@
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>闪卡工坊 Holofy v1.2.0 · by @Letter_G</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="description" content="闪卡工坊 Holofy — 纯前端实时 3D 全息分层卡与双图光栅收藏卡制作工坊，支持多画幅智能抠图、光学微调与 USDZ / GLB / HTML / PNG / 视频本地导出。" />
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23ff7eb3'/%3E%3Cstop offset='50%25' stop-color='%23ffd86f'/%3E%3Cstop offset='100%25' stop-color='%236ce5ff'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='10' y='4' width='44' height='56' rx='8' fill='%23121622' stroke='url(%23g)' stroke-width='4'/%3E%3Cpolygon points='32,16 36,28 48,32 36,36 32,48 28,36 16,32 28,28' fill='url(%23g)'/%3E%3C/svg%3E" />
+    <title>闪卡工坊 Holofy v1.3.0 · by @Letter_G</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&family=Jua&family=M+PLUS+Rounded+1c:wght@400;700&family=Ma+Shan+Zheng&family=Noto+Sans+JP:wght@300;400;500;600;700;900&family=Noto+Sans+KR:wght@300;400;500;600;700;900&family=Noto+Sans+SC:wght@300;400;500;600;700;900&family=Noto+Serif+JP:wght@400;500;600;700;900&family=Noto+Serif+KR:wght@400;500;600;700;900&family=Noto+Serif+SC:wght@400;500;600;700;900&family=Shippori+Mincho:wght@400;600;700&family=Space+Grotesk:wght@400;500;600;700&family=Yuji+Syuku&family=ZCOOL+QingKe+HuangYou&family=ZCOOL+XiaoWei&display=swap"
+      media="print"
+      onload="this.media='all'"
     />
+    <noscript>
+      <link
+        rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&family=Jua&family=M+PLUS+Rounded+1c:wght@400;700&family=Ma+Shan+Zheng&family=Noto+Sans+JP:wght@300;400;500;600;700;900&family=Noto+Sans+KR:wght@300;400;500;600;700;900&family=Noto+Sans+SC:wght@300;400;500;600;700;900&family=Noto+Serif+JP:wght@400;500;600;700;900&family=Noto+Serif+KR:wght@400;500;600;700;900&family=Noto+Serif+SC:wght@400;500;600;700;900&family=Shippori+Mincho:wght@400;600;700&family=Space+Grotesk:wght@400;500;600;700&family=Yuji+Syuku&family=ZCOOL+QingKe+HuangYou&family=ZCOOL+XiaoWei&display=swap"
+      />
+    </noscript>
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body data-theme="light">
@@ -19,7 +29,7 @@
           <div class="brand-badge">
             <span class="brand-dot"></span>
             <span class="brand-name">闪卡工坊 Holofy</span>
-            <span class="brand-ver">v1.2.0</span>
+            <span class="brand-ver">v1.3.0</span>
             <span class="brand-author">by @Letter_G</span>
           </div>
           <div class="stage-top-actions">
@@ -53,7 +63,7 @@
             <div class="export-sep"></div>
             <button class="export-item" id="btn-save-png" role="menuitem">
               <span class="exp-badge">PNG</span>
-              <span class="exp-text"><strong>正面透明卡面（PNG）</strong><small>按当前画幅导出正面透明圆角 PNG</small></span>
+              <span class="exp-text"><strong>透明卡面（PNG）</strong><small>按当前朝向导出透明圆角 PNG（正/背面）</small></span>
             </button>
             <button class="export-item" id="btn-record" role="menuitem">
               <span class="exp-badge">MP4</span>
@@ -76,7 +86,13 @@
         <p class="stage-hint">拖拽 360° 旋转 · 滚轮缩放 50%–200% · R 重置 · 空格 自动旋转</p>
       </main>
 
+      <div class="panel-backdrop" id="panel-backdrop" aria-hidden="true"></div>
+
       <aside class="studio-panel" id="studio-panel">
+        <div class="mobile-drawer-bar mobile-only">
+          <span class="mobile-drawer-title">工坊参数</span>
+          <button type="button" class="mini-btn" id="btn-close-panel" aria-label="关闭参数面板">关闭 ✕</button>
+        </div>
         <div class="mode-switcher" role="tablist" aria-label="卡片类型">
           <button class="mode-tab active" data-mode="holographic" role="tab" aria-selected="true">全息分层卡</button>
           <button class="mode-tab" data-mode="lenticular" role="tab" aria-selected="false">双图光栅卡</button>
@@ -411,7 +427,7 @@
                   </select>
                 </div>
               </div>
-              <div class="form-group">
+              <div class="form-group color-inline-row">
                 <label for="inp-accent-hex">边框与徽章强调色</label>
                 <div class="color-trigger-bar" id="color-trigger-bar">
                   <button type="button" class="color-swatch-rect" id="accent-preview" style="background: #f5b971" title="点击打开色盘"></button>
@@ -429,14 +445,14 @@
                   <option value="3">拉丝镀铬</option><option value="4">流动霓虹</option><option value="5">锻打锤纹</option>
                 </select>
               </div>
-              <div class="form-group" id="edge-color1-row">
+              <div class="form-group color-inline-row" id="edge-color1-row">
                 <label for="inp-edge-color1-hex">切边主色</label>
                 <div class="color-trigger-bar" id="edge-color1-trigger-bar">
                   <button type="button" class="color-swatch-rect" id="edge-color1-preview" style="background: #c9a65d" title="点击打开色盘"></button>
                   <input type="text" id="inp-edge-color1-hex" class="hex-input" value="#C9A65D" maxlength="7" aria-label="切边主色" />
                 </div>
               </div>
-              <div class="form-group hidden" id="edge-color2-row">
+              <div class="form-group color-inline-row hidden" id="edge-color2-row">
                 <label for="inp-edge-color2-hex">切边辅色</label>
                 <div class="color-trigger-bar" id="edge-color2-trigger-bar">
                   <button type="button" class="color-swatch-rect" id="edge-color2-preview" style="background: #8c5b18" title="点击打开色盘"></button>
@@ -467,20 +483,30 @@
                   </select>
                 </div>
               </div>
-              <div class="form-group">
-                <label for="inp-title">正面标题和颜色</label>
-                <input type="text" id="inp-title" value="落日孤影" placeholder="输入正面标题" />
-                <div class="color-trigger-bar field-color-bar" id="title-color-trigger-bar">
-                  <button type="button" class="color-swatch-rect" id="title-color-preview" style="background: #ffffff" title="点击打开色盘"></button>
-                  <input type="text" id="inp-title-color-hex" class="hex-input" value="#FFFFFF" maxlength="7" aria-label="正面标题颜色" />
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="inp-title">正面标题</label>
+                  <input type="text" id="inp-title" value="落日孤影" placeholder="输入正面标题" />
+                </div>
+                <div class="form-group">
+                  <label for="inp-title-color-hex">标题颜色</label>
+                  <div class="color-trigger-bar" id="title-color-trigger-bar">
+                    <button type="button" class="color-swatch-rect" id="title-color-preview" style="background: #ffffff" title="点击打开色盘"></button>
+                    <input type="text" id="inp-title-color-hex" class="hex-input" value="#FFFFFF" maxlength="7" aria-label="正面标题颜色" />
+                  </div>
                 </div>
               </div>
-              <div class="form-group">
-                <label for="inp-subtitle">正面副标题和颜色</label>
-                <input type="text" id="inp-subtitle" value="VICE SUNSET · DRIFTER" placeholder="输入正面副标题" />
-                <div class="color-trigger-bar field-color-bar" id="subtitle-color-trigger-bar">
-                  <button type="button" class="color-swatch-rect" id="subtitle-color-preview" style="background: #f5b971" title="点击打开色盘"></button>
-                  <input type="text" id="inp-subtitle-color-hex" class="hex-input" value="#F5B971" maxlength="7" aria-label="正面副标题颜色" />
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="inp-subtitle">正面副标题</label>
+                  <input type="text" id="inp-subtitle" value="VICE SUNSET · DRIFTER" placeholder="输入正面副标题" />
+                </div>
+                <div class="form-group">
+                  <label for="inp-subtitle-color-hex">副标题颜色</label>
+                  <div class="color-trigger-bar" id="subtitle-color-trigger-bar">
+                    <button type="button" class="color-swatch-rect" id="subtitle-color-preview" style="background: #f5b971" title="点击打开色盘"></button>
+                    <input type="text" id="inp-subtitle-color-hex" class="hex-input" value="#F5B971" maxlength="7" aria-label="正面副标题颜色" />
+                  </div>
                 </div>
               </div>
               <div class="form-row-2">
@@ -504,12 +530,17 @@
                   </select>
                 </div>
               </div>
-              <div class="form-group">
-                <label for="inp-back-header">背面顶部文字和颜色</label>
-                <input type="text" id="inp-back-header" value="VICE ARCHIVE" placeholder="留空则隐藏" />
-                <div class="color-trigger-bar field-color-bar" id="back-header-color-trigger-bar">
-                  <button type="button" class="color-swatch-rect" id="back-header-color-preview" style="background: #f5b971" title="点击打开色盘"></button>
-                  <input type="text" id="inp-back-header-color-hex" class="hex-input" value="#F5B971" maxlength="7" aria-label="背面顶部文字颜色" />
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="inp-back-header">背面顶部文字</label>
+                  <input type="text" id="inp-back-header" value="VICE ARCHIVE" placeholder="留空则隐藏" />
+                </div>
+                <div class="form-group">
+                  <label for="inp-back-header-color-hex">顶部文字颜色</label>
+                  <div class="color-trigger-bar" id="back-header-color-trigger-bar">
+                    <button type="button" class="color-swatch-rect" id="back-header-color-preview" style="background: #f5b971" title="点击打开色盘"></button>
+                    <input type="text" id="inp-back-header-color-hex" class="hex-input" value="#F5B971" maxlength="7" aria-label="背面顶部文字颜色" />
+                  </div>
                 </div>
               </div>
               <div class="form-row-2">
@@ -532,20 +563,25 @@
                 <input type="file" id="inp-back-emblem-file" accept="image/*" hidden />
                 <button type="button" class="mini-btn" id="btn-upload-back-emblem">上传徽章图片</button>
               </div>
-              <div class="form-group">
-                <label for="inp-back-color-hex">背面底色</label>
-                <div class="color-trigger-bar" id="back-color-trigger-bar">
-                  <button type="button" class="color-swatch-rect" id="back-color-preview" style="background: #0c1220" title="点击打开色盘"></button>
-                  <input type="text" id="inp-back-color-hex" class="hex-input" value="#0C1220" maxlength="7" aria-label="背面底色" />
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="inp-back-color-hex">背面底色</label>
+                  <div class="color-trigger-bar" id="back-color-trigger-bar">
+                    <button type="button" class="color-swatch-rect" id="back-color-preview" style="background: #0c1220" title="点击打开色盘"></button>
+                    <input type="text" id="inp-back-color-hex" class="hex-input" value="#0C1220" maxlength="7" aria-label="背面底色" />
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label for="inp-back-note-color-hex">背面文字颜色</label>
+                  <div class="color-trigger-bar" id="back-note-color-trigger-bar">
+                    <button type="button" class="color-swatch-rect" id="back-note-color-preview" style="background: #ebf0fa" title="点击打开色盘"></button>
+                    <input type="text" id="inp-back-note-color-hex" class="hex-input" value="#EBF0FA" maxlength="7" aria-label="背面文字颜色" />
+                  </div>
                 </div>
               </div>
               <div class="form-group">
-                <label for="inp-back-note">背面文字和颜色</label>
+                <label for="inp-back-note">背面文字</label>
                 <textarea id="inp-back-note" rows="2" placeholder="输入背面说明文字">暮色棕榈与霓虹余晖交织，随视角流转的立体光影与烫金轮廓。</textarea>
-                <div class="color-trigger-bar field-color-bar" id="back-note-color-trigger-bar">
-                  <button type="button" class="color-swatch-rect" id="back-note-color-preview" style="background: #ebf0fa" title="点击打开色盘"></button>
-                  <input type="text" id="inp-back-note-color-hex" class="hex-input" value="#EBF0FA" maxlength="7" aria-label="背面文字颜色" />
-                </div>
               </div>
             </div>
           </section>
@@ -564,6 +600,7 @@
             <div class="panel-section prompts-stretch-section">
               <div class="section-head"><span class="section-title">输入方式</span></div>
               <div class="form-group">
+                <label for="sel-meta-source" class="sr-only">输入方式</label>
                 <select id="sel-meta-source" aria-label="输入方式">
                   <option value="true" selected>已有主体图</option>
                   <option value="false">仅文字构思</option>

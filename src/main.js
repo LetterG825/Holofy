@@ -1,11 +1,10 @@
 /**
  * 闪卡工坊Holofy — Application Entry Point.
  */
-import { loadBuiltinPresetSources } from './canvas/demo-art.js';
+import { loadHoloPresetSources, loadLenticularPresetSources } from './canvas/demo-art.js';
 import {
   computeSmartSubjectPlacement,
   computeSubjectSafeMargins,
-  extractLineartCanvas,
   renderBackCanvas,
   renderFrameCanvas,
   renderTypographyCanvas
@@ -21,8 +20,23 @@ import { bindExportsAndPromptsUI } from './ui/exports-ui.js';
 
 const $ = (id) => document.getElementById(id);
 
+function createBlankPlaceholderCanvas(w = 16, h = 16) {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  return c;
+}
+
+function renderFatalStageError(err) {
+  const stage = $('stage');
+  if (!stage) return;
+  const msg = err?.message ? `（${err.message}）` : '';
+  stage.innerHTML = `<div class="stage-fatal-error"><strong>3D 渲染引擎初始化失败</strong><p>请确认当前浏览器已启用 WebGL2 与硬件加速，或刷新页面后重试${msg}</p></div>`;
+}
+
 async function bootstrap() {
-const builtinSources = await loadBuiltinPresetSources();
+const holoBuiltins = await loadHoloPresetSources();
+const builtinSources = { ...holoBuiltins, imageA: null, imageB: null };
 const initialLayout = getCardLayout('vertical', '3:4');
 const initialSubjectPlacement = computeSmartSubjectPlacement(
   builtinSources.subject,
@@ -33,10 +47,7 @@ const initialSubjectPlacement = computeSmartSubjectPlacement(
 const initialBg = renderSlotCanvas('background', builtinSources.background, initialLayout);
 const initialSub = renderSlotCanvas('subject', builtinSources.subject, initialLayout, initialSubjectPlacement);
 const initialLine = renderSlotCanvas('lineart', builtinSources.lineart, initialLayout, initialSubjectPlacement);
-const initialImgA = renderSlotCanvas('imageA', builtinSources.imageA, initialLayout);
-const initialImgB = renderSlotCanvas('imageB', builtinSources.imageB, initialLayout);
-const initialLineA = extractLineartCanvas(initialImgA, { invertForLenticular: true, strength: 1.5 });
-const initialLineB = extractLineartCanvas(initialImgB, { invertForLenticular: true, strength: 1.5 });
+const blankTex = createBlankPlaceholderCanvas(16, 16);
 
 const state = {
   mode: 'holographic',
@@ -80,10 +91,10 @@ const state = {
     frame: null,
     text: null,
     back: null,
-    imageA: initialImgA,
-    imageB: initialImgB,
-    lineA: initialLineA,
-    lineB: initialLineB
+    imageA: blankTex,
+    imageB: blankTex,
+    lineA: blankTex,
+    lineB: blankTex
   }
 };
 
@@ -107,6 +118,26 @@ function showToast(msg) {
   el.classList.remove('hidden');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+}
+
+let lentPresetsPromise = null;
+function ensureLenticularPresets() {
+  if (builtinSources.imageA && builtinSources.imageB) return Promise.resolve();
+  if (!lentPresetsPromise) {
+    lentPresetsPromise = loadLenticularPresetSources().then(({ imageA, imageB }) => {
+      builtinSources.imageA = imageA;
+      builtinSources.imageB = imageB;
+      if (!state.sources.imageA) {
+        state.sources.imageA = imageA;
+        uploadCtrl.applyNormalizedSlot('imageA');
+      }
+      if (!state.sources.imageB) {
+        state.sources.imageB = imageB;
+        uploadCtrl.applyNormalizedSlot('imageB');
+      }
+    });
+  }
+  return lentPresetsPromise;
 }
 
 function refreshAllCardOverlays() {
@@ -135,7 +166,7 @@ const colorUI = createColorAndGradientUI({
   $, state, engine, refreshAllCardOverlays, markHoloPresetCustom, showToast
 });
 
-const uploadCtrl = bindUploadControls({ $, state, engine, builtinSources, showToast });
+const uploadCtrl = bindUploadControls({ $, state, engine, builtinSources, ensureLenticularPresets, showToast });
 
 function applyCanvasLayout() {
   state.layout = getCardLayout(state.orientation, state.aspect);
@@ -178,9 +209,12 @@ function syncMetaInputs() {
 }
 
 function switchMode(mode) {
+  colorUI.closeColorPalette();
+  customSelects.closeMenu();
   state.mode = mode;
   engine.setMode(mode);
   const isLent = mode === 'lenticular';
+  if (isLent) ensureLenticularPresets();
   $('holo-assets-group').classList.toggle('hidden', isLent);
   $('lent-assets-group').classList.toggle('hidden', !isLent);
   $('holo-optics-group').classList.toggle('hidden', isLent);
@@ -283,6 +317,7 @@ function setEdgeModeUI(modeIdx) {
 }
 
 $('sel-edge-mode').addEventListener('change', (e) => {
+  colorUI.closeColorPalette();
   setEdgeModeUI(Number(e.target.value));
   markHoloPresetCustom();
 });
@@ -437,12 +472,27 @@ $('theme-toggle').addEventListener('click', () => {
   engine.setTheme(next);
   $('theme-toggle').textContent = next === 'dark' ? '浅色背景' : '深色背景';
 });
-$('panel-toggle').addEventListener('click', () => $('studio-panel').classList.toggle('open'));
+const setMobilePanelOpen = (open) => {
+  $('studio-panel').classList.toggle('open', open);
+  $('panel-backdrop')?.classList.toggle('open', open);
+};
+$('panel-toggle').addEventListener('click', () => {
+  setMobilePanelOpen(!$('studio-panel').classList.contains('open'));
+});
+$('btn-close-panel')?.addEventListener('click', () => setMobilePanelOpen(false));
+$('panel-backdrop')?.addEventListener('click', () => setMobilePanelOpen(false));
 
 applyHoloPreset('standard', false);
 applyLentPreset('standard', false);
 engine.setTextScrim(true);
-window.__holoStudio = { engine, state, switchMode };
+// Background prefetch lenticular demo presets after initial Holo paint settles
+setTimeout(() => ensureLenticularPresets(), 600);
+if (import.meta.env.DEV) {
+  window.__holoStudio = { engine, state, switchMode };
+}
 }
 
-bootstrap();
+bootstrap().catch((err) => {
+  console.error('[Holofy] Bootstrap failed:', err);
+  renderFatalStageError(err);
+});

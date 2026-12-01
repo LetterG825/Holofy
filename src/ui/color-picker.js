@@ -221,7 +221,8 @@ export function createColorAndGradientUI({ $, state, engine, refreshAllCardOverl
     $('palette-pop-title').textContent = COLOR_TITLES[target] || '选择颜色';
     renderSwatchesForTarget(target, hex);
     syncPaletteVisual(hex);
-    trigger.insertAdjacentElement('afterend', palettePopover);
+    const anchor = trigger.closest('.form-row-2, .color-inline-row') || trigger;
+    anchor.insertAdjacentElement('afterend', palettePopover);
     palettePopover.classList.remove('hidden');
     palettePopover.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
@@ -236,6 +237,7 @@ export function createColorAndGradientUI({ $, state, engine, refreshAllCardOverl
   const svWrap = $('sv-canvas').parentElement;
   let svDragging = false;
   function pickSV(e) {
+    if (!activeColorTarget) return;
     const rect = svWrap.getBoundingClientRect();
     const s = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
     const v = Math.max(0, Math.min(1, 1 - (e.clientY - rect.top) / rect.height));
@@ -255,6 +257,7 @@ export function createColorAndGradientUI({ $, state, engine, refreshAllCardOverl
   svWrap.addEventListener('pointercancel', () => (svDragging = false));
 
   $('hue-slider').addEventListener('input', (e) => {
+    if (!activeColorTarget) return;
     paletteHSV.h = Number(e.target.value);
     drawSVCanvas(paletteHSV.h);
     applyColorByTarget(activeColorTarget, hsvToHex(paletteHSV.h, paletteHSV.s, paletteHSV.v), false);
@@ -312,16 +315,39 @@ export function createColorAndGradientUI({ $, state, engine, refreshAllCardOverl
     $('btn-grad-del-stop').disabled = customPaletteStops.length <= 2;
   }
 
+  function updateGradientBarVisual() {
+    const bar = $('grad-bar');
+    if (!bar) return;
+    const sorted = [...customPaletteStops].sort((a, b) => a.pos - b.pos);
+    bar.style.background = `linear-gradient(to right, ${sorted.map((s) => `${s.color} ${(s.pos * 100).toFixed(1)}%`).join(', ')})`;
+  }
+
+  function syncGradHandleStates() {
+    const track = $('grad-stops-track');
+    if (!track) return;
+    track.querySelectorAll('.grad-stop-handle').forEach((el) => {
+      const id = Number(el.dataset.stopId);
+      const stop = customPaletteStops.find((s) => s.id === id);
+      if (!stop) return;
+      el.classList.toggle('active', id === activeGradStopId);
+      el.style.left = `${(stop.pos * 100).toFixed(2)}%`;
+      el.title = `拖动调整位置 (${Math.round(stop.pos * 100)}%)，双击选色`;
+      const chip = el.querySelector('.grad-stop-chip');
+      if (chip) chip.style.background = stop.color;
+    });
+  }
+
   function renderCustomGradientUI() {
     const bar = $('grad-bar'), track = $('grad-stops-track');
     if (!bar || !track) return;
-    const sorted = [...customPaletteStops].sort((a, b) => a.pos - b.pos);
-    bar.style.background = `linear-gradient(to right, ${sorted.map((s) => `${s.color} ${(s.pos * 100).toFixed(1)}%`).join(', ')})`;
+    updateGradientBarVisual();
 
     track.innerHTML = '';
+    const sorted = [...customPaletteStops].sort((a, b) => a.pos - b.pos);
     for (const s of sorted) {
       const handle = document.createElement('div');
       handle.className = `grad-stop-handle${s.id === activeGradStopId ? ' active' : ''}`;
+      handle.dataset.stopId = String(s.id);
       handle.style.left = `${(s.pos * 100).toFixed(2)}%`;
       handle.title = `拖动调整位置 (${Math.round(s.pos * 100)}%)，双击选色`;
       handle.innerHTML = `<span class="grad-stop-chip" style="background:${s.color}"></span>`;
@@ -330,29 +356,41 @@ export function createColorAndGradientUI({ $, state, engine, refreshAllCardOverl
         e.stopPropagation();
         activeGradStopId = s.id;
         syncActiveGradStopReadout();
-        renderCustomGradientUI();
+        syncGradHandleStates();
         if (activeColorTarget === 'gradStop') syncPaletteVisual(s.color);
         const barRect = bar.getBoundingClientRect();
+        let moved = false;
         const onMove = (ev) => {
-          s.pos = Math.round(Math.max(0, Math.min(1, (ev.clientX - barRect.left) / barRect.width)) * 100) / 100;
+          const nextPos = Math.round(Math.max(0, Math.min(1, (ev.clientX - barRect.left) / barRect.width)) * 100) / 100;
+          if (nextPos === s.pos) return;
+          moved = true;
+          s.pos = nextPos;
           engine.setCustomPaletteStops(customPaletteStops);
-          renderCustomGradientUI();
+          updateGradientBarVisual();
+          syncGradHandleStates();
           syncActiveGradStopReadout();
         };
         const onUp = () => {
           window.removeEventListener('pointermove', onMove);
           window.removeEventListener('pointerup', onUp);
+          window.removeEventListener('pointercancel', onUp);
+          if (moved) markHoloPresetCustom();
         };
         window.addEventListener('pointermove', onMove);
         window.addEventListener('pointerup', onUp);
+        window.addEventListener('pointercancel', onUp);
       });
 
       handle.addEventListener('dblclick', (e) => {
         e.stopPropagation();
         activeGradStopId = s.id;
         syncActiveGradStopReadout();
-        renderCustomGradientUI();
-        openColorPalette('gradStop');
+        syncGradHandleStates();
+        if (activeColorTarget !== 'gradStop' || palettePopover.classList.contains('hidden')) {
+          openColorPalette('gradStop');
+        } else {
+          syncPaletteVisual(s.color);
+        }
       });
 
       track.appendChild(handle);

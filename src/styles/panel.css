@@ -329,6 +329,10 @@
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
+.form-group input[type='text'] {
+  height: 34px;
+}
+
 .form-group select {
   cursor: pointer;
 }
@@ -354,7 +358,7 @@
 
 .form-row-font {
   display: grid;
-  grid-template-columns: 1.5fr 1fr;
+  grid-template-columns: 1fr 1fr;
   gap: 10px;
   margin-bottom: 11px;
 }

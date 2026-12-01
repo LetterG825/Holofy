@@ -14,7 +14,6 @@ export function captureFrontalPNG(engine, filename = 'holofy-card.png') {
 
   const prevRot = engine.root.rotation.clone();
   const prevPos = engine.root.position.clone();
-  const prevShadowVis = engine.shadowMesh.visible;
   const prevCoreVis = engine.meshes.core.visible;
   const prevView = engine.holoUniforms.uView.value.clone();
   const prevPixelRatio = engine.renderer.getPixelRatio();
@@ -30,84 +29,131 @@ export function captureFrontalPNG(engine, filename = 'holofy-card.png') {
   orthoCam.position.set(0, 0, 20);
   orthoCam.lookAt(0, 0, 0);
 
-  engine.shadowMesh.visible = false;
-  engine.meshes.core.visible = false;
-  engine.root.rotation.set(0, facingBack ? Math.PI : 0, 0);
-  engine.root.position.set(0, 0, 0);
-  engine.root.updateMatrixWorld(true);
-  engine.rootInverse.copy(engine.root.matrixWorld).invert();
-  engine.holoUniforms.uView.value.set(0.16, -0.09, facingBack ? -0.98 : 0.98).normalize();
+  let exportRT = null;
+  let exportComposer = null;
+  let rPass = null;
+  let outPass = null;
+  let dataUrl = '';
 
-  engine.renderer.setPixelRatio(1);
-  engine.renderer.setSize(outW, outH, false);
-  engine.renderer.setClearColor(0x000000, 0);
+  try {
+    engine.meshes.core.visible = false;
+    engine.root.rotation.set(0, facingBack ? Math.PI : 0, 0);
+    engine.root.position.set(0, 0, 0);
+    engine.root.updateMatrixWorld(true);
+    engine.rootInverse.copy(engine.root.matrixWorld).invert();
+    engine.holoUniforms.uView.value.set(0.16, -0.09, facingBack ? -0.98 : 0.98).normalize();
 
-  const exportRT = new THREE.WebGLRenderTarget(outW, outH, {
-    samples: 4,
-    type: THREE.HalfFloatType
-  });
-  const exportComposer = new EffectComposer(engine.renderer, exportRT);
-  exportComposer.setPixelRatio(1);
-  exportComposer.setSize(outW, outH);
-  const rPass = new RenderPass(engine.scene, orthoCam);
-  rPass.clearColor = new THREE.Color(0x000000);
-  rPass.clearAlpha = 0;
-  exportComposer.addPass(rPass);
-  exportComposer.addPass(new OutputPass());
-  exportComposer.render();
+    engine.renderer.setPixelRatio(1);
+    engine.renderer.setSize(outW, outH, false);
+    engine.renderer.setClearColor(0x000000, 0);
 
-  const clipCanvas = document.createElement('canvas');
-  clipCanvas.width = outW;
-  clipCanvas.height = outH;
-  const ctx = clipCanvas.getContext('2d');
-  const r = Math.round((layout.radius / layout.cardW) * outW) - 1;
-  ctx.beginPath();
-  ctx.moveTo(r, 0);
-  ctx.lineTo(outW - r, 0);
-  ctx.quadraticCurveTo(outW, 0, outW, r);
-  ctx.lineTo(outW, outH - r);
-  ctx.quadraticCurveTo(outW, outH, outW - r, outH);
-  ctx.lineTo(r, outH);
-  ctx.quadraticCurveTo(0, outH, 0, outH - r);
-  ctx.lineTo(0, r);
-  ctx.quadraticCurveTo(0, 0, r, 0);
-  ctx.closePath();
-  ctx.clip();
-  ctx.drawImage(engine.renderer.domElement, 0, 0, outW, outH);
+    const msaaSamples = Math.min(4, engine.renderer.capabilities.maxSamples || 0);
+    exportRT = new THREE.WebGLRenderTarget(outW, outH, {
+      samples: msaaSamples,
+      type: THREE.HalfFloatType
+    });
+    exportComposer = new EffectComposer(engine.renderer, exportRT);
+    exportComposer.setPixelRatio(1);
+    exportComposer.setSize(outW, outH);
+    rPass = new RenderPass(engine.scene, orthoCam);
+    rPass.clearColor = new THREE.Color(0x000000);
+    rPass.clearAlpha = 0;
+    outPass = new OutputPass();
+    exportComposer.addPass(rPass);
+    exportComposer.addPass(outPass);
+    exportComposer.render();
 
-  const dataUrl = clipCanvas.toDataURL('image/png');
-  exportComposer.dispose();
-  exportRT.dispose();
+    const clipCanvas = document.createElement('canvas');
+    clipCanvas.width = outW;
+    clipCanvas.height = outH;
+    const ctx = clipCanvas.getContext('2d');
+    const r = Math.round((layout.radius / layout.cardW) * outW) - 1;
+    ctx.beginPath();
+    ctx.moveTo(r, 0);
+    ctx.lineTo(outW - r, 0);
+    ctx.quadraticCurveTo(outW, 0, outW, r);
+    ctx.lineTo(outW, outH - r);
+    ctx.quadraticCurveTo(outW, outH, outW - r, outH);
+    ctx.lineTo(r, outH);
+    ctx.quadraticCurveTo(0, outH, 0, outH - r);
+    ctx.lineTo(0, r);
+    ctx.quadraticCurveTo(0, 0, r, 0);
+    ctx.closePath();
+    ctx.clip();
+    ctx.drawImage(engine.renderer.domElement, 0, 0, outW, outH);
 
-  engine.renderer.setPixelRatio(prevPixelRatio);
-  engine.renderer.setSize(prevSize.x, prevSize.y, false);
-  engine.renderer.setClearColor(engine.theme === 'dark' ? 0x0b0e16 : 0xf4f5f8, 1);
-  engine.shadowMesh.visible = prevShadowVis;
-  engine.meshes.core.visible = prevCoreVis;
-  engine.root.rotation.copy(prevRot);
-  engine.root.position.copy(prevPos);
-  engine.root.updateMatrixWorld(true);
-  engine.rootInverse.copy(engine.root.matrixWorld).invert();
-  engine.holoUniforms.uView.value.copy(prevView);
-  engine.composer.render();
+    dataUrl = clipCanvas.toDataURL('image/png');
+  } finally {
+    rPass?.dispose?.();
+    outPass?.dispose?.();
+    exportComposer?.dispose?.();
+    exportRT?.dispose?.();
+
+    engine.renderer.setPixelRatio(prevPixelRatio);
+    engine.renderer.setSize(prevSize.x, prevSize.y, false);
+    engine.renderer.setClearColor(engine.theme === 'dark' ? 0x0b0e16 : 0xf4f5f8, 1);
+    engine.meshes.core.visible = prevCoreVis;
+    engine.root.rotation.copy(prevRot);
+    engine.root.position.copy(prevPos);
+    engine.root.updateMatrixWorld(true);
+    engine.rootInverse.copy(engine.root.matrixWorld).invert();
+    engine.holoUniforms.uView.value.copy(prevView);
+    engine.composer.render();
+  }
 
   const a = document.createElement('a');
   a.href = dataUrl;
   a.download = filename;
   a.click();
 
-  return { width: outW, height: outH, dataUrl };
+  return { width: outW, height: outH, facingBack, dataUrl };
 }
 
 export function recordCardShowcaseVideo(engine, baseName = 'holofy-card') {
   if (!engine.renderer.domElement.captureStream || typeof MediaRecorder === 'undefined') {
     return Promise.reject(new Error('当前浏览器不支持画布录屏导出'));
   }
+  if (engine._recordAnim) {
+    return Promise.reject(new Error('正在录制中，请等待当前视频导出完成'));
+  }
 
   const durationMs = 8000;
   const prevAuto = engine.auto;
   const prevX = engine.targetX;
   const prevY = engine.targetY;
+
+  const stream = engine.renderer.domElement.captureStream(60);
+  const stopStream = () => stream.getTracks().forEach((t) => t.stop());
+  const restoreState = () => {
+    engine._recordAnim = null;
+    engine.auto = prevAuto;
+    engine.targetX = prevX;
+    engine.targetY = prevY;
+    engine._emitState();
+    stopStream();
+  };
+
+  const mimeCandidates = [
+    { mime: 'video/mp4;codecs=avc1.42E01E', ext: 'mp4' },
+    { mime: 'video/mp4', ext: 'mp4' },
+    { mime: 'video/webm;codecs=vp9', ext: 'webm' },
+    { mime: 'video/webm;codecs=vp8', ext: 'webm' },
+    { mime: 'video/webm', ext: 'webm' }
+  ];
+  const picked = mimeCandidates.find((c) => MediaRecorder.isTypeSupported(c.mime)) || {
+    mime: '',
+    ext: 'webm'
+  };
+
+  let recorder;
+  try {
+    const opts = { videoBitsPerSecond: 6_500_000 };
+    if (picked.mime) opts.mimeType = picked.mime;
+    recorder = new MediaRecorder(stream, opts);
+  } catch (err) {
+    stopStream();
+    return Promise.reject(err instanceof Error ? err : new Error('当前浏览器不支持视频编码'));
+  }
 
   engine.auto = false;
   engine.rotationY = 0;
@@ -117,22 +163,6 @@ export function recordCardShowcaseVideo(engine, baseName = 'holofy-card') {
   engine._recordAnim = { startTime: performance.now(), durationMs, turns: 2 };
   engine._emitState();
 
-  const stream = engine.renderer.domElement.captureStream(60);
-  const mimeCandidates = [
-    { mime: 'video/mp4;codecs=avc1.42E01E', ext: 'mp4' },
-    { mime: 'video/mp4', ext: 'mp4' },
-    { mime: 'video/webm;codecs=vp9', ext: 'webm' },
-    { mime: 'video/webm;codecs=vp8', ext: 'webm' },
-    { mime: 'video/webm', ext: 'webm' }
-  ];
-  const picked = mimeCandidates.find((c) => MediaRecorder.isTypeSupported(c.mime)) || {
-    mime: 'video/webm',
-    ext: 'webm'
-  };
-  const recorder = new MediaRecorder(stream, {
-    mimeType: picked.mime,
-    videoBitsPerSecond: 6_500_000
-  });
   const chunks = [];
 
   return new Promise((resolve, reject) => {
@@ -140,16 +170,13 @@ export function recordCardShowcaseVideo(engine, baseName = 'holofy-card') {
       if (e.data && e.data.size > 0) chunks.push(e.data);
     };
     recorder.onerror = (e) => {
-      engine._recordAnim = null;
+      restoreState();
       reject(e.error || new Error('录制失败'));
     };
     recorder.onstop = () => {
-      engine._recordAnim = null;
-      engine.auto = prevAuto;
-      engine.targetX = prevX;
-      engine.targetY = prevY;
-      engine._emitState();
-      const blob = new Blob(chunks, { type: picked.mime });
+      restoreState();
+      const outMime = picked.mime || recorder.mimeType || 'video/webm';
+      const blob = new Blob(chunks, { type: outMime });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
