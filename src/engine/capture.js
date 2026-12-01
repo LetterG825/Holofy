@@ -34,7 +34,9 @@ export function captureFrontalPNG(engine, filename = 'holofy-card.png') {
   let exportComposer = null;
   let rPass = null;
   let outPass = null;
-  let dataUrl = '';
+  const clipCanvas = document.createElement('canvas');
+  clipCanvas.width = outW;
+  clipCanvas.height = outH;
 
   try {
     engine.scene.background = null;
@@ -65,9 +67,6 @@ export function captureFrontalPNG(engine, filename = 'holofy-card.png') {
     exportComposer.addPass(outPass);
     exportComposer.render();
 
-    const clipCanvas = document.createElement('canvas');
-    clipCanvas.width = outW;
-    clipCanvas.height = outH;
     const ctx = clipCanvas.getContext('2d');
     const r = Math.round((layout.radius / layout.cardW) * outW) - 1;
     ctx.beginPath();
@@ -83,8 +82,6 @@ export function captureFrontalPNG(engine, filename = 'holofy-card.png') {
     ctx.closePath();
     ctx.clip();
     ctx.drawImage(engine.renderer.domElement, 0, 0, outW, outH);
-
-    dataUrl = clipCanvas.toDataURL('image/png');
   } finally {
     rPass?.dispose?.();
     outPass?.dispose?.();
@@ -104,12 +101,20 @@ export function captureFrontalPNG(engine, filename = 'holofy-card.png') {
     engine.composer.render();
   }
 
-  const a = document.createElement('a');
-  a.href = dataUrl;
-  a.download = filename;
-  a.click();
+  // Use Blob URL instead of data: URL to avoid Chromium's 2MB data-URL silent download drop
+  clipCanvas.toBlob((blob) => {
+    if (!blob) return;
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  }, 'image/png');
 
-  return { width: outW, height: outH, facingBack, dataUrl };
+  return { width: outW, height: outH, facingBack };
 }
 
 export function recordCardShowcaseVideo(engine, baseName = 'holofy-card') {

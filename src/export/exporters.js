@@ -2,7 +2,7 @@
  * 100% Offline, Instant-Open Standalone Interactive HTML Card Exporter.
  * - Bundles tree-shaken Three.js + Postprocessing runtime inline (zero CDN / zero network latency).
  * - Preserves full holographic/lenticular GLSL shaders, light/dark toggle, right-click pan,
- *   left-click 360° orbit, wheel zoom, and mobile gyroscope tilt.
+ *   left-click 360° orbit, and wheel zoom.
  */
 import {
   HOLO_VERTEX,
@@ -57,20 +57,6 @@ export async function exportStandaloneHTML({
 }) {
   const { default: runtimeCode } = await import('virtual:holofy-standalone-runtime');
 
-  const supportsWebp = (() => {
-    try {
-      const c = document.createElement('canvas');
-      c.width = 2;
-      c.height = 2;
-      return c.toDataURL('image/webp').startsWith('data:image/webp');
-    } catch {
-      return false;
-    }
-  })();
-  const toLossy = (c, q = 0.86) =>
-    supportsWebp ? c.toDataURL('image/webp', q) : c.toDataURL('image/jpeg', q);
-  const toAlpha = (c, q = 0.90) =>
-    supportsWebp ? c.toDataURL('image/webp', q) : c.toDataURL('image/png');
   const toPng = (c) => c.toDataURL('image/png');
 
   const payload = {
@@ -85,21 +71,21 @@ export async function exportStandaloneHTML({
     assets:
       mode === 'holographic'
         ? {
-            background: toLossy(canvases.background, 0.86),
-            subject: toAlpha(canvases.subject, 0.90),
+            background: toPng(canvases.background),
+            subject: toPng(canvases.subject),
             frame: toPng(canvases.frame),
-            lineart: toLossy(canvases.lineart, 0.82),
+            lineart: toPng(canvases.lineart),
             text: toPng(canvases.text),
-            back: toAlpha(canvases.back, 0.90)
+            back: toPng(canvases.back)
           }
         : {
-            imageA: toLossy(canvases.imageA, 0.88),
-            imageB: toLossy(canvases.imageB, 0.88),
+            imageA: toPng(canvases.imageA),
+            imageB: toPng(canvases.imageB),
             frame: toPng(canvases.frame),
-            lineA: toLossy(canvases.lineA, 0.80),
-            lineB: toLossy(canvases.lineB, 0.80),
+            lineA: toPng(canvases.lineA),
+            lineB: toPng(canvases.lineB),
             text: toPng(canvases.text),
-            back: toAlpha(canvases.back, 0.90)
+            back: toPng(canvases.back)
           }
   };
 
@@ -176,7 +162,6 @@ export async function exportStandaloneHTML({
 <div class="msg" id="msg" role="status" aria-live="polite"></div>
 <div class="dock">
   <button id="b-auto" class="active">暂停旋转</button>
-  <button id="b-gyro">陀螺仪</button>
   <button id="b-reset">重置视角</button>
   <span class="dock-sep" aria-hidden="true"></span>
   <button id="b-record">录屏</button>
@@ -388,13 +373,12 @@ export async function exportStandaloneHTML({
   const bMesh = new THREE.Mesh(fg, new THREE.ShaderMaterial({ uniforms: holoU, vertexShader: SHADERS.HOLO_VERTEX, fragmentShader: SHADERS.HOLO_BACK_FRAGMENT }));
   bMesh.position.z = -fz; bMesh.rotation.y = Math.PI; root.add(bMesh);
 
-  let auto = true, gyro = false, dragMode = null, recordAnim = null;
+  let auto = true, dragMode = null, recordAnim = null;
   let tx = DATA.mode === 'lenticular' ? 0 : 0.04, ty = DATA.mode === 'lenticular' ? 0 : -0.16, rx = tx, ry = ty;
   let tpx = 0, tpy = 0, px = 0, py = 0;
   let zoom = 1, lx = 0, ly = 0, lt = 0, el = 0;
 
   const bAuto = document.getElementById('b-auto');
-  const bGyro = document.getElementById('b-gyro');
   const bTheme = document.getElementById('b-theme');
   const bRecord = document.getElementById('b-record');
   const bPng = document.getElementById('b-png');
@@ -436,7 +420,9 @@ export async function exportStandaloneHTML({
     orthoCam.position.set(0, 0, 20);
     orthoCam.lookAt(0, 0, 0);
 
-    let exportRT = null, exportComp = null, erPass = null, eoPass = null, dataUrl = '';
+    const clipCanvas = document.createElement('canvas');
+    clipCanvas.width = outW; clipCanvas.height = outH;
+    let exportRT = null, exportComp = null, erPass = null, eoPass = null, ok = false;
     try {
       if (bodyMesh) bodyMesh.visible = false;
       root.rotation.set(0, facingBack ? Math.PI : 0, 0);
@@ -461,8 +447,6 @@ export async function exportStandaloneHTML({
       exportComp.addPass(eoPass);
       exportComp.render();
 
-      const clipCanvas = document.createElement('canvas');
-      clipCanvas.width = outW; clipCanvas.height = outH;
       const ctx = clipCanvas.getContext('2d');
       const cr = Math.round((cR / cW) * outW) - 1;
       ctx.beginPath();
@@ -472,7 +456,10 @@ export async function exportStandaloneHTML({
       ctx.lineTo(0, cr); ctx.quadraticCurveTo(0, 0, cr, 0);
       ctx.closePath(); ctx.clip();
       ctx.drawImage(renderer.domElement, 0, 0, outW, outH);
-      dataUrl = clipCanvas.toDataURL('image/png');
+      ok = true;
+    } catch (err) {
+      console.error('[Holofy PNG]', err);
+      toast('导出图片失败：' + (err?.message || '请重试'));
     } finally {
       erPass?.dispose?.();
       eoPass?.dispose?.();
@@ -489,11 +476,19 @@ export async function exportStandaloneHTML({
       holoU.uView.value.copy(prevView);
       composer.render();
     }
-    const a = document.createElement('a');
-    a.href = dataUrl;
-    a.download = FILE_SLUG + '.png';
-    a.click();
-    toast('已导出' + (facingBack ? '背面' : '正面') + '透明 PNG（' + outW + '×' + outH + '）');
+    if (!ok) return;
+    clipCanvas.toBlob((blob) => {
+      if (!blob) { toast('图片生成失败，请重试'); return; }
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = FILE_SLUG + '.png';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      toast('已导出' + (facingBack ? '背面' : '正面') + '透明 PNG（' + outW + '×' + outH + '）');
+    }, 'image/png');
   }
 
   function recordVideo() {
@@ -534,7 +529,6 @@ export async function exportStandaloneHTML({
       stopStream();
     };
     auto = false; syncAutoBtn();
-    gyro = false; bGyro.classList.remove('active');
     ry = 0; ty = 0; rx = 0.04; tx = 0.04; px = 0; py = 0; tpx = 0; tpy = 0;
     recordAnim = { startTime: performance.now(), durationMs, turns: 2 };
     bRecord.classList.add('recording');
@@ -549,7 +543,8 @@ export async function exportStandaloneHTML({
       const blob = new Blob(chunks, { type: outMime });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
-      a.href = url; a.download = FILE_SLUG + '.' + picked.ext; a.click();
+      a.href = url; a.download = FILE_SLUG + '.' + picked.ext;
+      document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 5000);
       restore();
       toast('已导出展示视频（' + picked.ext.toUpperCase() + '）');
@@ -605,18 +600,12 @@ export async function exportStandaloneHTML({
     const k = e.key.toLowerCase();
     if (k === 'r') {
       e.preventDefault();
-      auto = false; gyro = false; bGyro.classList.remove('active'); syncAutoBtn();
+      auto = false; syncAutoBtn();
       zoom = 1; tx = DATA.mode === 'lenticular' ? 0 : 0.04; ty = DATA.mode === 'lenticular' ? 0 : -0.16; tpx = 0; tpy = 0; updateFov();
     } else if (k === ' ') {
       e.preventDefault();
-      auto = !auto; if (auto) { gyro = false; bGyro.classList.remove('active'); } syncAutoBtn();
+      auto = !auto; syncAutoBtn();
     }
-  });
-
-  window.addEventListener('deviceorientation', (e) => {
-    if (!gyro || recordAnim || e.gamma == null || e.beta == null) return;
-    ty = THREE.MathUtils.clamp(THREE.MathUtils.degToRad(e.gamma * 0.9), -0.68, 0.68);
-    tx = THREE.MathUtils.clamp(THREE.MathUtils.degToRad((e.beta - 45) * 0.55), -0.38, 0.38);
   });
 
   bTheme.onclick = () => {
@@ -628,37 +617,14 @@ export async function exportStandaloneHTML({
     bTheme.textContent = curTheme === 'dark' ? '浅色背景' : '深色背景';
   };
 
-  bAuto.onclick = () => { if (recordAnim) return; auto = !auto; if (auto) { gyro = false; bGyro.classList.remove('active'); } syncAutoBtn(); };
+  bAuto.onclick = () => { if (recordAnim) return; auto = !auto; syncAutoBtn(); };
   document.getElementById('b-reset').onclick = () => {
     if (recordAnim) return;
-    auto = false; gyro = false; bGyro.classList.remove('active'); syncAutoBtn();
+    auto = false; syncAutoBtn();
     zoom = 1; tx = DATA.mode === 'lenticular' ? 0 : 0.04; ty = DATA.mode === 'lenticular' ? 0 : -0.16; tpx = 0; tpy = 0; updateFov();
   };
   bRecord.onclick = () => recordVideo();
   bPng.onclick = () => capturePNG();
-  bGyro.onclick = async () => {
-    if (recordAnim) return;
-    if (location.protocol === 'file:' || !window.isSecureContext) {
-      toast('陀螺仪仅支持 HTTPS 网页链接，本地文件请直接拖拽旋转');
-      return;
-    }
-    if (typeof DeviceOrientationEvent === 'undefined') {
-      toast('当前设备或浏览器不支持陀螺仪');
-      return;
-    }
-    if (typeof DeviceOrientationEvent.requestPermission === 'function') {
-      try {
-        const r = await DeviceOrientationEvent.requestPermission();
-        if (r !== 'granted') { toast('未获得陀螺仪权限'); return; }
-      } catch {
-        toast('当前内置浏览器不支持陀螺仪权限请求，请使用 Safari 打开');
-        return;
-      }
-    }
-    gyro = !gyro;
-    if (gyro) { auto = false; syncAutoBtn(); toast('已开启陀螺仪控制'); }
-    bGyro.classList.toggle('active', gyro);
-  };
 
   const loop = (now) => {
     const dt = Math.min((now - lt) / 1000, 0.1) || 0; lt = now; el += dt;

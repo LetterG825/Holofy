@@ -6,6 +6,7 @@ const VIRTUAL_RUNTIME_ID = 'virtual:holofy-standalone-runtime';
 const RESOLVED_VIRTUAL_ID = '\0' + VIRTUAL_RUNTIME_ID;
 
 function holofyOfflineRuntimePlugin() {
+  const runtimeEntry = resolve(process.cwd(), 'src/export/standalone-runtime.js');
   let cachedCode = null;
   return {
     name: 'holofy-offline-standalone-runtime',
@@ -13,11 +14,18 @@ function holofyOfflineRuntimePlugin() {
       if (id === VIRTUAL_RUNTIME_ID) return RESOLVED_VIRTUAL_ID;
       return null;
     },
+    handleHotUpdate({ file, server }) {
+      if (resolve(file) === runtimeEntry) {
+        cachedCode = null;
+        const mod = server.moduleGraph.getModuleById(RESOLVED_VIRTUAL_ID);
+        if (mod) server.moduleGraph.invalidateModule(mod);
+      }
+    },
     async load(id) {
       if (id !== RESOLVED_VIRTUAL_ID) return null;
       if (!cachedCode) {
         const result = await esbuild({
-          entryPoints: [resolve(process.cwd(), 'src/export/standalone-runtime.js')],
+          entryPoints: [runtimeEntry],
           bundle: true,
           minify: true,
           treeShaking: true,
