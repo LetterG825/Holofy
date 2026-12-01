@@ -1,4 +1,14 @@
-# 闪卡工坊 Holofy `v1.3.0`
+# 闪卡工坊 Holofy `v1.3.5`
+
+<p>
+  <a href="https://github.com/LetterG825/Holofy/releases"><img src="https://img.shields.io/github/v/release/LetterG825/Holofy?style=flat-square&color=c99738&label=Release" alt="GitHub Release" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/LetterG825/Holofy?style=flat-square&color=2563eb&label=License" alt="MIT License" /></a>
+  <a href="https://threejs.org/"><img src="https://img.shields.io/badge/Three.js-0.175-000000?style=flat-square&logo=threedotjs&logoColor=white" alt="Three.js" /></a>
+  <a href="https://vite.dev/"><img src="https://img.shields.io/badge/Vite-6-646CFF?style=flat-square&logo=vite&logoColor=white" alt="Vite" /></a>
+  <img src="https://img.shields.io/badge/WebGL2-GLSL%20Shaders-990000?style=flat-square&logo=webgl&logoColor=white" alt="WebGL2" />
+  <img src="https://img.shields.io/badge/Backend-Zero%20Server-16a34a?style=flat-square" alt="Pure Frontend" />
+  <a href="https://github.com/LetterG825/Holofy/stargazers"><img src="https://img.shields.io/github/stars/LetterG825/Holofy?style=flat-square&color=f59e0b&label=Stars" alt="GitHub Stars" /></a>
+</p>
 
 > 纯前端实时 3D 全息分层卡与双图光栅收藏卡制作工坊 · **by @Letter_G**
 
@@ -35,7 +45,7 @@
 
 ### 3. 全球免版税字体、字重控制与统一色卡系统
 - **6 款全球免版税（SIL OFL）多语种默认字体**：覆盖中（简/繁）、英、日、韩文字，默认采用现代清爽的思源黑体，并提供思源宋体、圆润展示体、雅致人文体、东方书法体与几何科技体。
-- **本机字体一键扫描与实时预览**：支持在 Chromium 浏览器中通过 Local Font Access API 读取全部本机已安装字体，下拉列表直接以对应字体预览文字效果；正背面均配备 6 档独立 **字重（Light 300 – Black 900）** 选择器。
+- **本机字体一键扫描与按需动态字重**：支持在 Chromium 浏览器中通过 Local Font Access API 读取全部本机已安装字体，下拉列表直接以对应字体预览文字效果；正背面字重下拉框按所选字体**实际可用字重**动态匹配显示，避免无效字重与伪粗体失真。
 - **独立文本配色与统一两栏对齐色卡**：边框与徽章强调色、切边主辅色、背面底色，以及正面标题、正面副标题、背面顶部文字、背面文字全部采用居中两栏对齐的紧凑色卡（色块 + HEX 色号）与内联取色交互。
 - **8 种版式边框、5 种稀有度样式与 6 种实体切边**：支持纯色金属、双色渐变、全息虹彩、拉丝镀铬、流动霓虹、锻打锤纹及 0.2mm–2.4mm 物理卡片厚度，正背面长文案自适应缩字防溢出。
 

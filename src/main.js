@@ -56,6 +56,7 @@ const state = {
   layout: initialLayout,
   subjectPlacement: initialSubjectPlacement,
   lineartAutoFromSubject: false,
+  hasCustomLineart: false,
   metaBgIsDefault: true,
   customEmblemImg: null,
   sources: { ...builtinSources },

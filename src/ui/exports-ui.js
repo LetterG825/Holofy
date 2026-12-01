@@ -178,7 +178,7 @@ export function bindExportsAndPromptsUI({ $, state, engine, getCustomPaletteStop
   $('btn-export-json').addEventListener('click', () => {
     closeExportMenu();
     const cfg = {
-      version: '1.3.0',
+      version: '1.3.5',
       mode: state.mode,
       orientation: state.orientation,
       aspect: state.aspect,

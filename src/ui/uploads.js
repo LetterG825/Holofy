@@ -143,7 +143,7 @@ export function bindUploadControls({ $, state, engine, builtinSources, ensureLen
           ? `${file.name} · 透明通道正常`
           : `${file.name} · 未检测到透明通道`;
 
-        if ($('chk-auto-extract-line').checked) {
+        if (!state.hasCustomLineart) {
           state.lineartAutoFromSubject = true;
           applyNormalizedSlot('lineart');
           $('meta-lineart').textContent = '已从主体层自动提取';
@@ -153,6 +153,7 @@ export function bindUploadControls({ $, state, engine, builtinSources, ensureLen
         showToast(info.hasAlpha ? '已更新主体层' : '主体层已上传，建议使用透明背景 PNG');
       } else if (slot === 'lineart') {
         state.sources.lineart = img;
+        state.hasCustomLineart = true;
         state.lineartAutoFromSubject = false;
         applyNormalizedSlot('lineart');
         $('meta-lineart').textContent = `${file.name} · ${info.width}×${info.height}`;
@@ -201,6 +202,7 @@ export function bindUploadControls({ $, state, engine, builtinSources, ensureLen
 
   $('btn-auto-lineart').addEventListener('click', (e) => {
     e.stopPropagation();
+    state.hasCustomLineart = false;
     state.lineartAutoFromSubject = true;
     applyNormalizedSlot('lineart');
     $('meta-lineart').textContent = '已从主体层自动提取';
@@ -211,6 +213,7 @@ export function bindUploadControls({ $, state, engine, builtinSources, ensureLen
     state.sources.background = builtinSources.background;
     state.sources.subject = builtinSources.subject;
     state.sources.lineart = builtinSources.lineart;
+    state.hasCustomLineart = false;
     state.lineartAutoFromSubject = false;
     state.metaBgIsDefault = true;
     applyNormalizedSlot('background');
