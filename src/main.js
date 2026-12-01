@@ -34,6 +34,9 @@ function renderFatalStageError(err) {
   stage.innerHTML = `<div class="stage-fatal-error"><strong>3D 渲染引擎初始化失败</strong><p>请确认当前浏览器已启用 WebGL2 与硬件加速，或刷新页面后重试${msg}</p></div>`;
 }
 
+// Upgrade native <select> controls synchronously on first paint so there is zero layout shift during async image loading
+const customSelects = initCustomSelects(document);
+
 async function bootstrap() {
 const holoBuiltins = await loadHoloPresetSources();
 const builtinSources = { ...holoBuiltins, imageA: null, imageB: null };
@@ -69,7 +72,9 @@ const state = {
     frontWeight: 700,
     rarity: 'SSR',
     badgeStyle: 'plain',
+    rarityColor: '#F5B971',
     edition: 'No.001 / 099',
+    editionColor: '#FFFFFF',
     frameStyle: 'classic',
     accentColor: '#F5B971',
     backHeader: 'VICE ARCHIVE',
@@ -248,7 +253,6 @@ document.querySelectorAll('.mode-tab').forEach((btn) => {
   btn.addEventListener('click', () => switchMode(btn.dataset.mode));
 });
 
-const customSelects = initCustomSelects(document);
 initFontPickers({ $, state, customSelects, refreshAllCardOverlays, showToast });
 
 document.querySelectorAll('.sec-tab').forEach((btn) => {
@@ -315,7 +319,9 @@ function setEdgeModeUI(modeIdx) {
   state.meta.edgeMode = modeIdx;
   engine.setEdgeMode(modeIdx);
   $('sel-edge-mode').value = String(modeIdx);
-  $('edge-color1-row').classList.toggle('hidden', modeIdx === 2);
+  const hideColor1 = modeIdx === 2;
+  $('edge-color1-row').classList.toggle('hidden', hideColor1);
+  $('edge-top-row')?.classList.toggle('single-col', hideColor1);
   $('edge-color2-row').classList.toggle('hidden', modeIdx !== 1 && modeIdx !== 4);
 }
 

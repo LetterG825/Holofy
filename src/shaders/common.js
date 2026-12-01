@@ -240,7 +240,8 @@ float cosmosStars(vec2 uv, vec3 V, float scale) {
   vec2 rnd = hash2(id + 5.1);
   vec2 p = f - (rnd - 0.5) * 0.45;
   float activeCell = step(0.80, hash(id + 29.4));
-  float twinkle = pow(0.5 + 0.5 * sin(uTime * 1.7 + rnd.x * 32.0 + V.x * 16.0 + V.y * 12.0), 4.0);
+  // Physically driven strictly by card viewing angle (zero self-blinking when still)
+  float twinkle = pow(0.5 + 0.5 * sin(rnd.x * 32.0 + rnd.y * 19.0 + V.x * 16.0 + V.y * 14.0), 4.5);
   float dist = length(p);
   float core = 1.0 - smoothstep(0.0, 0.11, dist);
   float spikeH = (1.0 - smoothstep(0.0, 0.028, abs(p.y))) * (1.0 - smoothstep(0.0, 0.34, abs(p.x)));
@@ -258,7 +259,7 @@ float pinpointStars(vec2 p, vec3 V) {
   vec2 d = f - (rnd - 0.5) * 0.5;
   float dotM = 1.0 - smoothstep(0.03, 0.14, length(d));
   float sparse = step(0.88, hash(id + 8.8));
-  float twinkle = pow(0.5 + 0.5 * sin(uTime * 1.9 + rnd.x * 40.0 + V.x * 24.0 + V.y * 18.0), 5.0);
+  float twinkle = pow(0.5 + 0.5 * sin(rnd.x * 40.0 + rnd.y * 23.0 + V.x * 24.0 + V.y * 20.0), 6.0);
   return dotM * sparse * twinkle * fade;
 }
 `;

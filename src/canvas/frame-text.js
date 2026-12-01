@@ -181,6 +181,8 @@ export function renderTypographyCanvas(meta, layout = null) {
   const accent = meta.accentColor || '#F5D487';
   const titleColor = meta.titleColor || '#FFFFFF';
   const subtitleColor = meta.subtitleColor || '#F5B971';
+  const rarityColor = meta.rarityColor || '#F5B971';
+  const editionColor = meta.editionColor || '#FFFFFF';
   const frontFont =
     meta.frontFont || '"Noto Sans SC", "Noto Sans JP", "Noto Sans KR", "Inter", "PingFang SC", "Microsoft YaHei", sans-serif';
   const frontWeight = Number(meta.frontWeight) || 700;
@@ -202,14 +204,14 @@ export function renderTypographyCanvas(meta, layout = null) {
       ctx.textBaseline = 'middle';
       ctx.shadowColor = 'rgba(0,0,0,0.8)';
       ctx.shadowBlur = 12 * s;
-      ctx.fillStyle = accent;
+      ctx.fillStyle = rarityColor;
       ctx.fillText(rarity, bx, topY);
     } else if (badgeStyle === 'outline') {
-      ctx.strokeStyle = accent;
+      ctx.strokeStyle = rarityColor;
       ctx.lineWidth = 2.5 * s;
       roundRect(ctx, bx, by, boxW, boxH, 10 * s);
       ctx.stroke();
-      ctx.fillStyle = accent;
+      ctx.fillStyle = rarityColor;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.shadowColor = 'rgba(0,0,0,0.75)';
@@ -222,7 +224,7 @@ export function renderTypographyCanvas(meta, layout = null) {
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.48)';
       ctx.lineWidth = 1.8 * s;
       ctx.stroke();
-      ctx.fillStyle = '#ffffff';
+      ctx.fillStyle = rarityColor;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.shadowColor = 'rgba(0,0,0,0.6)';
@@ -233,7 +235,7 @@ export function renderTypographyCanvas(meta, layout = null) {
       ctx.fillStyle = 'rgba(180, 36, 36, 0.88)';
       roundRect(ctx, bx, topY - sz / 2, sz, sz, 8 * s);
       ctx.fill();
-      ctx.strokeStyle = accent;
+      ctx.strokeStyle = rarityColor;
       ctx.lineWidth = 2.5 * s;
       ctx.stroke();
       ctx.fillStyle = '#fff8ec';
@@ -245,10 +247,10 @@ export function renderTypographyCanvas(meta, layout = null) {
       ctx.fillStyle = 'rgba(10, 12, 18, 0.72)';
       roundRect(ctx, bx, by, boxW, boxH, 10 * s);
       ctx.fill();
-      ctx.strokeStyle = accent;
+      ctx.strokeStyle = rarityColor;
       ctx.lineWidth = 2.2 * s;
       ctx.stroke();
-      ctx.fillStyle = accent;
+      ctx.fillStyle = rarityColor;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(rarity, bx + boxW / 2, topY + s);
@@ -263,7 +265,7 @@ export function renderTypographyCanvas(meta, layout = null) {
     ctx.textBaseline = 'middle';
     ctx.shadowColor = 'rgba(0,0,0,0.82)';
     ctx.shadowBlur = 12 * s;
-    ctx.fillStyle = 'rgba(255,255,255,0.92)';
+    ctx.fillStyle = editionColor;
     ctx.fillText(edition, W - 86 * s, topY, W * 0.45);
     ctx.restore();
   }

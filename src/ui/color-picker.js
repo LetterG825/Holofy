@@ -136,6 +136,14 @@ export function createColorAndGradientUI({ $, state, engine, refreshAllCardOverl
     applyStandardColor('subtitleColor', 'subtitleColor', 'subtitle-color-preview', 'inp-subtitle-color-hex', hex, sync, () =>
       refreshAllCardOverlays()
     );
+  const applyRarityColor = (hex, sync = true) =>
+    applyStandardColor('rarityColor', 'rarityColor', 'rarity-color-preview', 'inp-rarity-color-hex', hex, sync, () =>
+      refreshAllCardOverlays()
+    );
+  const applyEditionColor = (hex, sync = true) =>
+    applyStandardColor('editionColor', 'editionColor', 'edition-color-preview', 'inp-edition-color-hex', hex, sync, () =>
+      refreshAllCardOverlays()
+    );
   const applyBackHeaderColor = (hex, sync = true) =>
     applyStandardColor('backHeaderColor', 'backHeaderColor', 'back-header-color-preview', 'inp-back-header-color-hex', hex, sync, () =>
       refreshAllCardOverlays()
@@ -165,6 +173,8 @@ export function createColorAndGradientUI({ $, state, engine, refreshAllCardOverl
     gradStop: applyGradStopColor,
     titleColor: applyTitleColor,
     subtitleColor: applySubtitleColor,
+    rarityColor: applyRarityColor,
+    editionColor: applyEditionColor,
     backHeaderColor: applyBackHeaderColor,
     backNoteColor: applyBackNoteColor
   };
@@ -182,6 +192,8 @@ export function createColorAndGradientUI({ $, state, engine, refreshAllCardOverl
       edge2: 'edgeColor2',
       titleColor: 'titleColor',
       subtitleColor: 'subtitleColor',
+      rarityColor: 'rarityColor',
+      editionColor: 'editionColor',
       backHeaderColor: 'backHeaderColor',
       backNoteColor: 'backNoteColor'
     };
@@ -190,7 +202,7 @@ export function createColorAndGradientUI({ $, state, engine, refreshAllCardOverl
 
   function renderSwatchesForTarget(target, currentHex) {
     const row = $('swatch-row');
-    const isText = ['titleColor', 'subtitleColor', 'backHeaderColor', 'backNoteColor'].includes(target);
+    const isText = ['titleColor', 'subtitleColor', 'rarityColor', 'editionColor', 'backHeaderColor', 'backNoteColor'].includes(target);
     const list = isText ? COLOR_SWATCHES.text : COLOR_SWATCHES[target] || COLOR_SWATCHES.accent;
     row.innerHTML = list
       .map(
@@ -221,7 +233,7 @@ export function createColorAndGradientUI({ $, state, engine, refreshAllCardOverl
     $('palette-pop-title').textContent = COLOR_TITLES[target] || '选择颜色';
     renderSwatchesForTarget(target, hex);
     syncPaletteVisual(hex);
-    const anchor = trigger.closest('.form-row-2, .color-inline-row') || trigger;
+    const anchor = trigger.closest('.form-row-2, .form-row-color-right') || trigger.closest('.form-group') || trigger;
     anchor.insertAdjacentElement('afterend', palettePopover);
     palettePopover.classList.remove('hidden');
     palettePopover.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -263,7 +275,7 @@ export function createColorAndGradientUI({ $, state, engine, refreshAllCardOverl
     applyColorByTarget(activeColorTarget, hsvToHex(paletteHSV.h, paletteHSV.s, paletteHSV.v), false);
   });
 
-  // Bind all 8 unified rectangular-swatch + trailing-hex bars identically
+  // Bind all unified rectangular-swatch + trailing-hex bars identically
   const barBindings = [
     ['accent', 'accent-preview', 'inp-accent-hex'],
     ['back', 'back-color-preview', 'inp-back-color-hex'],
@@ -271,6 +283,8 @@ export function createColorAndGradientUI({ $, state, engine, refreshAllCardOverl
     ['edge2', 'edge-color2-preview', 'inp-edge-color2-hex'],
     ['titleColor', 'title-color-preview', 'inp-title-color-hex'],
     ['subtitleColor', 'subtitle-color-preview', 'inp-subtitle-color-hex'],
+    ['rarityColor', 'rarity-color-preview', 'inp-rarity-color-hex'],
+    ['editionColor', 'edition-color-preview', 'inp-edition-color-hex'],
     ['backHeaderColor', 'back-header-color-preview', 'inp-back-header-color-hex'],
     ['backNoteColor', 'back-note-color-preview', 'inp-back-note-color-hex']
   ];

@@ -230,7 +230,7 @@ void main() {
 
   vec4 frameTex = texture2D(tFrame, uv);
   float frameBright = smoothstep(0.18, 0.48, dot(frameTex.rgb, vec3(0.299, 0.587, 0.114)));
-  float edgePulse = pow(0.5 + 0.5 * sin((uv.x * 2.4 + uv.y * 1.8 - uTime * 1.4 + V.x * 3.0) * 3.14159), 10.0);
+  float edgePulse = pow(0.5 + 0.5 * sin((uv.x * 2.1 + uv.y * 1.6 + viewYaw * 2.8 - viewPitch * 2.2) * 3.14159), 10.0);
   vec3 stampedFrame = frameTex.rgb * (0.96 + (cardSheen * 0.42 + edgePulse * uEdgeSweep * 0.72) * frameBright) +
                       foilColor * (beamSharp * 0.24 + edgePulse * uEdgeSweep * 0.42) * max(uFoil, 0.28) * frameBright;
 
@@ -319,7 +319,7 @@ void main() {
   } else if (uEdgeMode >= 1.5 && uEdgeMode < 2.5) {
     lipColor = foilColor;
   } else if (uEdgeMode >= 3.5 && uEdgeMode < 4.5) {
-    float nf = 0.5 + 0.5 * sin(uv.y * 6.283 - uTime * 2.6 + uv.x * 3.14);
+    float nf = 0.5 + 0.5 * sin(uv.y * 6.283 + viewYaw * 3.6 - viewPitch * 2.4 + uv.x * 3.14);
     lipColor = mix(uEdgeColor2, uEdgeColor1, nf) * 1.2;
   }
   col = mix(col, col * 0.85 + lipColor * (0.28 + cardSheen * 0.40), cutLip * 0.52);
@@ -348,7 +348,7 @@ void main() {
     float brush = 0.88 + 0.12 * aaSin(uv.y * 180.0 + uv.x * 60.0);
     baseCol = mix(uEdgeColor1 * 0.55, vec3(1.0), pow(sheen, 2.2) * 0.78) * brush;
   } else if (uEdgeMode < 4.5) {
-    float flow = 0.5 + 0.5 * sin((uv.y * 2.2 + uv.x * 1.4 - uTime * 1.1) * 6.283);
+    float flow = 0.5 + 0.5 * sin((uv.y * 2.2 + uv.x * 1.4 + V.x * 2.4 - V.y * 1.8) * 6.283);
     baseCol = mix(uEdgeColor2, uEdgeColor1, flow) * (0.88 + pow(flow, 2.0) * 0.52 + sheen * 0.25);
   } else {
     float facet = smoothstep(0.28, 0.76, noise(vec2(uv.x * 24.0, uv.y * 76.0)));
@@ -385,7 +385,9 @@ void main() {
   float diffPhase = vUv.x * 0.65 - vUv.y * 0.42 + V.x * 1.8 - V.y * 1.0;
   vec3 holo = getFoilColor(diffPhase);
 
-  float border = step(0.468, max(abs(p.x), abs(p.y)));
+  float borderDist = max(abs(p.x), abs(p.y));
+  float borderFW = max(fwidth(borderDist), 0.0008);
+  float border = smoothstep(0.468 - borderFW, 0.468 + borderFW, borderDist);
   col = mix(col, mix(uAccent * 0.85, holo * 0.72, 0.35), border);
   vec2 gNoiseCoord = vUv * 160.0;
   col += (noise(gNoiseCoord) - 0.5) * 0.015 * aaFreqFade(gNoiseCoord);

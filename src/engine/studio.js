@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 
 import { createCardMeshGroup } from './geometry.js';
 import { captureFrontalPNG, recordCardShowcaseVideo } from './capture.js';
@@ -17,6 +18,58 @@ import {
   LENT_FRONT_FRAGMENT,
   createLentEffectFragment
 } from '../shaders/index.js';
+
+function createStudioOutputPass(initialHex = 0x000000) {
+  return new ShaderPass({
+    uniforms: {
+      tDiffuse: { value: null },
+      uBgColor: { value: new THREE.Color(initialHex) }
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D tDiffuse;
+      uniform vec3 uBgColor;
+      varying vec2 vUv;
+      vec3 neutralToneMap(vec3 color) {
+        const float StartCompression = 0.76;
+        const float Desaturation = 0.15;
+        float x = min(color.r, min(color.g, color.b));
+        float offset = x < 0.08 ? x - 6.25 * x * x : 0.04;
+        color -= offset;
+        float peak = max(color.r, max(color.g, color.b));
+        if (peak < StartCompression) return color;
+        float d = 1.0 - StartCompression;
+        float newPeak = 1.0 - d * d / (peak + d - StartCompression);
+        color *= newPeak / peak;
+        float g = 1.0 - 1.0 / (Desaturation * (peak - newPeak) + 1.0);
+        return mix(color, vec3(newPeak), g);
+      }
+      vec3 linearToSrgb(vec3 c) {
+        vec3 lo = c * 12.92;
+        vec3 hi = 1.055 * pow(max(c, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055;
+        return mix(lo, hi, step(vec3(0.0031308), c));
+      }
+      void main() {
+        vec4 texel = texture2D(tDiffuse, vUv);
+        float cov = clamp(texel.a, 0.0, 1.0);
+        bool isCard = cov > 0.001;
+        vec3 sampleLinear = isCard ? min(texel.rgb / cov, vec3(6.0)) : texel.rgb;
+        vec3 mapped = neutralToneMap(max(sampleLinear, vec3(0.0)));
+        vec3 srgb = linearToSrgb(clamp(mapped, 0.0, 1.0));
+        vec3 outColor = isCard
+          ? mix(uBgColor, srgb, cov)
+          : clamp(uBgColor + srgb, 0.0, 1.0);
+        gl_FragColor = vec4(outColor, 1.0);
+      }
+    `
+  });
+}
 
 function makeCanvasTexture(canvas, maxAniso = 8) {
   const tex = new THREE.CanvasTexture(canvas);
@@ -35,13 +88,13 @@ export class HoloCardStudioEngine {
     this.onStateChange = onStateChange || (() => {});
     this.layout = initialLayout || getCardLayout('vertical', '3:4');
     this.mode = 'holographic';
-    this.theme = 'light';
+    this.theme = 'dark';
     this.edgeMode = 0; // 0=solid, 1=gradient, 2=rainbow, 3=chrome
     this.edgeColor1Hex = '#C9A65D';
     this.edgeColor2Hex = '#8C5B18';
     this.accentHex = '#F5D487';
     this.backColorHex = '#0C1220';
-    this.thicknessScale = 1.0;
+    this.thicknessScale = 2.5;
 
     this.auto = false;
     this.dragging = false;
@@ -63,7 +116,7 @@ export class HoloCardStudioEngine {
       alpha: false,
       powerPreference: 'high-performance'
     });
-    this.renderer.setClearColor(0xffffff, 1);
+    this.renderer.setClearColor(0x000000, 1);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.NeutralToneMapping;
@@ -79,16 +132,30 @@ export class HoloCardStudioEngine {
     this.camera.lookAt(0, 0, 0);
 
     this.maxAniso = Math.min(8, this.renderer.capabilities.getMaxAnisotropy() || 4);
-    const msaaSamples = Math.min(4, this.renderer.capabilities.maxSamples || 0);
+    const msaaSamples = Math.min(8, this.renderer.capabilities.maxSamples || 0);
     const msaaTarget = new THREE.WebGLRenderTarget(800, 1000, {
       samples: msaaSamples,
       type: THREE.HalfFloatType
     });
     this.composer = new EffectComposer(this.renderer, msaaTarget);
-    this.composer.addPass(new RenderPass(this.scene, this.camera));
+    const renderPass = new RenderPass(this.scene, this.camera);
+    renderPass.clearColor = new THREE.Color(0x000000);
+    renderPass.clearAlpha = 0;
+    this.composer.addPass(renderPass);
     this.bloomPass = new UnrealBloomPass(new THREE.Vector2(800, 1000), 0.16, 0.30, 1.28);
+    // Preserve destination alpha untouched so background pixels stay cov=0 (exact #FFFFFF / #000000)
+    this.bloomPass.blendMaterial.blending = THREE.CustomBlending;
+    this.bloomPass.blendMaterial.blendEquation = THREE.AddEquation;
+    this.bloomPass.blendMaterial.blendSrc = THREE.SrcAlphaFactor;
+    this.bloomPass.blendMaterial.blendDst = THREE.OneFactor;
+    this.bloomPass.blendMaterial.blendEquationAlpha = THREE.AddEquation;
+    this.bloomPass.blendMaterial.blendSrcAlpha = THREE.ZeroFactor;
+    this.bloomPass.blendMaterial.blendDstAlpha = THREE.OneFactor;
     this.composer.addPass(this.bloomPass);
-    this.composer.addPass(new OutputPass());
+    this.outputPass = createStudioOutputPass(0x000000);
+    this.composer.addPass(this.outputPass);
+    this.smaaPass = new SMAAPass();
+    this.composer.addPass(this.smaaPass);
 
     this.rootInverse = new THREE.Matrix4();
 
@@ -214,6 +281,13 @@ export class HoloCardStudioEngine {
         fragmentShader: createLentEffectFragment('foil'),
         transparent: true,
         depthWrite: false,
+        blending: THREE.CustomBlending,
+        blendEquation: THREE.AddEquation,
+        blendSrc: THREE.OneFactor,
+        blendDst: THREE.OneFactor,
+        blendEquationAlpha: THREE.AddEquation,
+        blendSrcAlpha: THREE.ZeroFactor,
+        blendDstAlpha: THREE.OneFactor,
         side: THREE.FrontSide
       }),
       lentLines: new THREE.ShaderMaterial({
@@ -222,6 +296,13 @@ export class HoloCardStudioEngine {
         fragmentShader: createLentEffectFragment('lines'),
         transparent: true,
         depthWrite: false,
+        blending: THREE.CustomBlending,
+        blendEquation: THREE.AddEquation,
+        blendSrc: THREE.OneFactor,
+        blendDst: THREE.OneFactor,
+        blendEquationAlpha: THREE.AddEquation,
+        blendSrcAlpha: THREE.ZeroFactor,
+        blendDstAlpha: THREE.OneFactor,
         side: THREE.FrontSide
       }),
       lentParticles: new THREE.ShaderMaterial({
@@ -230,6 +311,13 @@ export class HoloCardStudioEngine {
         fragmentShader: createLentEffectFragment('particles'),
         transparent: true,
         depthWrite: false,
+        blending: THREE.CustomBlending,
+        blendEquation: THREE.AddEquation,
+        blendSrc: THREE.OneFactor,
+        blendDst: THREE.OneFactor,
+        blendEquationAlpha: THREE.AddEquation,
+        blendSrcAlpha: THREE.ZeroFactor,
+        blendDstAlpha: THREE.OneFactor,
         side: THREE.FrontSide
       }),
       back: new THREE.ShaderMaterial({
@@ -253,6 +341,7 @@ export class HoloCardStudioEngine {
     this.baseThickness = built.dimensions.cardThickness;
     this.meshes = built.meshes;
     this.scene.add(this.root);
+    this.setCardThickness(this.thicknessScale);
 
     this._bindInteractions();
     this.resizeObserver = new ResizeObserver(() => this.resize());
@@ -413,7 +502,9 @@ export class HoloCardStudioEngine {
 
   setTheme(theme) {
     this.theme = theme === 'dark' ? 'dark' : 'light';
-    this.renderer.setClearColor(this.theme === 'dark' ? 0x000000 : 0xffffff, 1);
+    const bgHex = this.theme === 'dark' ? 0x000000 : 0xffffff;
+    this.renderer.setClearColor(bgHex, 1);
+    if (this.outputPass) this.outputPass.uniforms.uBgColor.value.setHex(bgHex);
   }
 
   updateTexture(slot, canvasOrImage) {

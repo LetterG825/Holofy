@@ -3,9 +3,11 @@
  * for 100% offline, instant-open standalone HTML card exports.
  */
 export {
+  AddEquation,
   BufferAttribute,
   CanvasTexture,
   Color,
+  CustomBlending,
   ExtrudeGeometry,
   FrontSide,
   Group,
@@ -16,6 +18,7 @@ export {
   Mesh,
   NeutralToneMapping,
   NoColorSpace,
+  OneFactor,
   PerspectiveCamera,
   RepeatWrapping,
   SRGBColorSpace,
@@ -23,14 +26,17 @@ export {
   ShaderMaterial,
   Shape,
   ShapeGeometry,
+  SrcAlphaFactor,
   Texture,
   Vector2,
   Vector3,
   WebGLRenderTarget,
-  WebGLRenderer
+  WebGLRenderer,
+  ZeroFactor
 } from 'three';
 
 export { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 export { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 export { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-export { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+export { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+export { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';

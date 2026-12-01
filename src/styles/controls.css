@@ -1,14 +1,18 @@
-/* ==================== UNIFIED CENTER-ALIGNED COLOR TRIGGER, INLINE PANEL & GRADIENT BAR ==================== */
-.color-inline-row {
+/* ==================== UNIFIED RIGHT-ALIGNED COLOR TRIGGER, INLINE PANEL & GRADIENT BAR ==================== */
+.form-row-color-right {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 10px;
-  align-items: center;
+  margin-bottom: 12px;
 }
 
-.color-inline-row > label {
-  margin-bottom: 0 !important;
-  min-width: 0;
+.form-row-color-right:last-child {
+  margin-bottom: 0;
+}
+
+.form-row-color-right > .form-group {
+  grid-column: 2;
+  margin-bottom: 0;
 }
 
 .color-trigger-bar,
@@ -22,6 +26,7 @@
   border-radius: var(--radius-sm);
   border: 1px solid var(--border-strong);
   background: var(--bg-card);
+  box-shadow: var(--shadow-control);
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
@@ -44,6 +49,14 @@
   transition: transform 0.12s ease, opacity 0.12s ease;
 }
 
+.color-trigger-bar.wide .color-swatch-rect {
+  flex: 0 0 50%;
+}
+
+.color-trigger-bar.wide .hex-input {
+  margin-left: auto;
+}
+
 .grad-stop-bar .color-swatch-rect {
   flex: 0 0 68px;
   width: 68px;
@@ -56,13 +69,13 @@
 
 .color-trigger-bar .hex-input,
 .grad-stop-bar .hex-input {
-  flex: 0 0 64px !important;
-  width: 64px !important;
-  min-width: 64px !important;
+  flex: 0 0 72px !important;
+  width: 72px !important;
+  min-width: 72px !important;
   height: auto !important;
   border: none !important;
   background: transparent !important;
-  padding: 1px 0 !important;
+  padding: 1px 2px 1px 0 !important;
   font-family: ui-monospace, Consolas, monospace !important;
   font-size: 11.5px !important;
   font-weight: 600;
@@ -463,6 +476,7 @@
   font-size: var(--fs-control);
   font-weight: 500;
   text-align: left;
+  box-shadow: var(--shadow-control);
   cursor: pointer;
   outline: none;
   transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;

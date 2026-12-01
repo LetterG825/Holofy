@@ -66,13 +66,15 @@ export const COLOR_SWATCHES = {
 };
 
 export const COLOR_TITLES = {
-  accent: '选择强调色',
+  accent: '选择边框强调色',
   back: '选择背面底色',
   edge1: '选择切边主色',
   edge2: '选择切边辅色',
   gradStop: '选择渐变色标',
   titleColor: '选择正面标题颜色',
   subtitleColor: '选择正面副标题颜色',
+  rarityColor: '选择稀有度颜色',
+  editionColor: '选择编号颜色',
   backHeaderColor: '选择背面顶部文字颜色',
   backNoteColor: '选择背面文字颜色'
 };
@@ -85,6 +87,8 @@ export const COLOR_TRIGGERS = {
   gradStop: 'grad-stop-trigger-bar',
   titleColor: 'title-color-trigger-bar',
   subtitleColor: 'subtitle-color-trigger-bar',
+  rarityColor: 'rarity-color-trigger-bar',
+  editionColor: 'edition-color-trigger-bar',
   backHeaderColor: 'back-header-color-trigger-bar',
   backNoteColor: 'back-note-color-trigger-bar'
 };
@@ -117,10 +121,10 @@ export const HOLO_PRESETS = {
 };
 
 export const LENT_PRESETS = {
-  standard: { uFlip: 24, uSoft: 0.22, uPitch: 72, uGloss: 0.55, uFoil: 0.45, uParticles: 0.25, uGlow: 0.00 },
-  smooth:   { uFlip: 28, uSoft: 0.42, uPitch: 56, uGloss: 0.50, uFoil: 0.35, uParticles: 0.12, uGlow: 0.00 },
-  sparkle:  { uFlip: 22, uSoft: 0.22, uPitch: 78, uGloss: 0.72, uFoil: 0.85, uParticles: 0.95, uGlow: 0.28 },
-  sharp:    { uFlip: 15, uSoft: 0.08, uPitch: 88, uGloss: 0.58, uFoil: 0.42, uParticles: 0.20, uGlow: 0.00 },
-  fine:     { uFlip: 24, uSoft: 0.20, uPitch: 124, uGloss: 0.78, uFoil: 0.70, uParticles: 0.45, uGlow: 0.18 },
-  clean:    { uFlip: 24, uSoft: 0.22, uPitch: 72, uGloss: 0.18, uFoil: 0.00, uParticles: 0.00, uGlow: 0.00 }
+  standard: { uFlip: 24, uSoft: 0.24, uPitch: 72, uGloss: 0.55, uFoil: 0.45, uParticles: 0.18, uGlow: 0.00 },
+  smooth:   { uFlip: 30, uSoft: 0.44, uPitch: 48, uGloss: 0.50, uFoil: 0.35, uParticles: 0.00, uGlow: 0.00 },
+  sparkle:  { uFlip: 22, uSoft: 0.24, uPitch: 78, uGloss: 0.72, uFoil: 0.75, uParticles: 0.95, uGlow: 0.45 },
+  sharp:    { uFlip: 15, uSoft: 0.14, uPitch: 88, uGloss: 0.60, uFoil: 0.35, uParticles: 0.00, uGlow: 0.20 },
+  fine:     { uFlip: 24, uSoft: 0.22, uPitch: 128, uGloss: 0.82, uFoil: 0.65, uParticles: 0.45, uGlow: 0.35 },
+  clean:    { uFlip: 24, uSoft: 0.24, uPitch: 72, uGloss: 0.18, uFoil: 0.00, uParticles: 0.00, uGlow: 0.00 }
 };

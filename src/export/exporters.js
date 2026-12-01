@@ -52,8 +52,8 @@ export async function exportStandaloneHTML({
   holoParams,
   lentParams,
   metallicColor,
-  thicknessScale = 1.0,
-  theme = 'light'
+  thicknessScale = 2.5,
+  theme = 'dark'
 }) {
   const { default: runtimeCode } = await import('virtual:holofy-standalone-runtime');
 
@@ -66,7 +66,7 @@ export async function exportStandaloneHTML({
     layout: layout || { cardW: 5.679, cardH: 7.572, radius: 0.295, aspectRatio: 4 / 3 },
     metallicColor,
     thicknessScale,
-    theme: theme === 'dark' ? 'dark' : 'light',
+    theme: theme === 'light' ? 'light' : 'dark',
     holoParams,
     lentParams,
     assets:
@@ -154,7 +154,7 @@ export async function exportStandaloneHTML({
 <script>
 (async function () {
   const THREE = window.__Holofy3D;
-  const { EffectComposer, RenderPass, UnrealBloomPass, OutputPass } = THREE;
+  const { EffectComposer, RenderPass, UnrealBloomPass, ShaderPass, SMAAPass } = THREE;
   const DATA = ${safeInlineJSON(payload)};
   const SHADERS = ${safeInlineJSON(shadersBundle)};
 
@@ -167,7 +167,7 @@ export async function exportStandaloneHTML({
     msgT = setTimeout(() => msgEl.classList.remove('show'), 2800);
   }
 
-  let curTheme = DATA.theme === 'dark' ? 'dark' : 'light';
+  let curTheme = DATA.theme === 'light' ? 'light' : 'dark';
   const stage = document.getElementById('stage');
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
   renderer.setClearColor(curTheme === 'dark' ? 0x000000 : 0xffffff, 1);
@@ -183,12 +183,29 @@ export async function exportStandaloneHTML({
   const camera = new THREE.PerspectiveCamera(26, 1, 0.1, 100);
   camera.position.set(0, 0, 21.5);
 
-  const msaaSamples = Math.min(4, renderer.capabilities.maxSamples || 0);
+  const msaaSamples = Math.min(8, renderer.capabilities.maxSamples || 0);
   const rt = new THREE.WebGLRenderTarget(800, 1000, { samples: msaaSamples, type: THREE.HalfFloatType });
   const composer = new EffectComposer(renderer, rt);
-  composer.addPass(new RenderPass(scene, camera));
-  composer.addPass(new UnrealBloomPass(new THREE.Vector2(800, 1000), 0.16, 0.30, 1.28));
-  composer.addPass(new OutputPass());
+  const rPass = new RenderPass(scene, camera);
+  rPass.clearColor = new THREE.Color(0x000000);
+  rPass.clearAlpha = 0;
+  composer.addPass(rPass);
+  const bPass = new UnrealBloomPass(new THREE.Vector2(800, 1000), 0.16, 0.30, 1.28);
+  bPass.blendMaterial.blending = THREE.CustomBlending;
+  bPass.blendMaterial.blendEquation = THREE.AddEquation;
+  bPass.blendMaterial.blendSrc = THREE.SrcAlphaFactor;
+  bPass.blendMaterial.blendDst = THREE.OneFactor;
+  bPass.blendMaterial.blendEquationAlpha = THREE.AddEquation;
+  bPass.blendMaterial.blendSrcAlpha = THREE.ZeroFactor;
+  bPass.blendMaterial.blendDstAlpha = THREE.OneFactor;
+  composer.addPass(bPass);
+  const outPass = new ShaderPass({
+    uniforms: { tDiffuse: { value: null }, uBgColor: { value: new THREE.Color(curTheme === 'dark' ? 0x000000 : 0xffffff) } },
+    vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+    fragmentShader: 'uniform sampler2D tDiffuse;uniform vec3 uBgColor;varying vec2 vUv;vec3 ntm(vec3 c){float x=min(c.r,min(c.g,c.b));c-=x<0.08?x-6.25*x*x:0.04;float pk=max(c.r,max(c.g,c.b));if(pk<0.76)return c;float np=1.0-0.0576/(pk-0.52);c*=np/pk;float g=1.0-1.0/(0.15*(pk-np)+1.0);return mix(c,vec3(np),g);}vec3 l2s(vec3 c){return mix(c*12.92,1.055*pow(max(c,vec3(0.0)),vec3(1.0/2.4))-0.055,step(vec3(0.0031308),c));}void main(){vec4 tx=texture2D(tDiffuse,vUv);float cov=clamp(tx.a,0.0,1.0);bool isC=cov>0.001;vec3 sl=isC?min(tx.rgb/cov,vec3(6.0)):tx.rgb;vec3 sr=l2s(clamp(ntm(max(sl,vec3(0.0))),0.0,1.0));vec3 oc=isC?mix(uBgColor,sr,cov):clamp(uBgColor+sr,0.0,1.0);gl_FragColor=vec4(oc,1.0);}'
+  });
+  composer.addPass(outPass);
+  composer.addPass(new SMAAPass());
 
   function roundedShape(w, h, r) {
     const hw = w / 2, hh = h / 2, s = new THREE.Shape();
@@ -297,7 +314,10 @@ export async function exportStandaloneHTML({
       uBrightness: { value: DATA.lentParams.uBrightness ?? 1.0 }, uContrast: { value: DATA.lentParams.uContrast ?? 1.0 }, uSaturation: { value: DATA.lentParams.uSaturation ?? 1.0 },
       uTime: { value: 0 }
     };
-    const mk = (fs, tr = false) => new THREE.ShaderMaterial({ uniforms: lentU, vertexShader: SHADERS.LENT_VERTEX, fragmentShader: fs, transparent: tr, depthWrite: !tr });
+    const mk = (fs, tr = false) => new THREE.ShaderMaterial({
+      uniforms: lentU, vertexShader: SHADERS.LENT_VERTEX, fragmentShader: fs, transparent: tr, depthWrite: !tr,
+      ...(tr ? { blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendEquationAlpha: THREE.AddEquation, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor } : {})
+    });
     const m0 = new THREE.Mesh(fg, mk(SHADERS.LENT_FRONT_FRAGMENT)); m0.position.z = fz; root.add(m0);
     const m1 = new THREE.Mesh(fg, mk(SHADERS.LENT_FOIL_FRAGMENT, true)); m1.position.z = fz + 0.002; m1.renderOrder = 1; root.add(m1);
     const m2 = new THREE.Mesh(fg, mk(SHADERS.LENT_LINES_FRAGMENT, true)); m2.position.z = fz + 0.004; m2.renderOrder = 2; root.add(m2);
@@ -308,7 +328,7 @@ export async function exportStandaloneHTML({
   bMesh.position.z = -fz; bMesh.rotation.y = Math.PI; root.add(bMesh);
 
   let auto = true, gyro = false, dragMode = null;
-  let tx = 0.04, ty = -0.16, rx = tx, ry = ty;
+  let tx = DATA.mode === 'lenticular' ? 0 : 0.04, ty = DATA.mode === 'lenticular' ? 0 : -0.16, rx = tx, ry = ty;
   let tpx = 0, tpy = 0, px = 0, py = 0;
   let zoom = 1, lx = 0, ly = 0, lt = 0, el = 0;
 
@@ -382,7 +402,7 @@ export async function exportStandaloneHTML({
     if (k === 'r') {
       e.preventDefault();
       auto = false; gyro = false; bGyro.classList.remove('active'); syncAutoBtn();
-      zoom = 1; tx = 0.04; ty = -0.16; tpx = 0; tpy = 0; updateFov();
+      zoom = 1; tx = DATA.mode === 'lenticular' ? 0 : 0.04; ty = DATA.mode === 'lenticular' ? 0 : -0.16; tpx = 0; tpy = 0; updateFov();
     } else if (k === ' ') {
       e.preventDefault();
       auto = !auto; if (auto) { gyro = false; bGyro.classList.remove('active'); } syncAutoBtn();
@@ -398,14 +418,16 @@ export async function exportStandaloneHTML({
   bTheme.onclick = () => {
     curTheme = curTheme === 'dark' ? 'light' : 'dark';
     document.body.dataset.theme = curTheme;
-    renderer.setClearColor(curTheme === 'dark' ? 0x000000 : 0xffffff, 1);
+    const bgHex = curTheme === 'dark' ? 0x000000 : 0xffffff;
+    renderer.setClearColor(bgHex, 1);
+    outPass.uniforms.uBgColor.value.setHex(bgHex);
     bTheme.textContent = curTheme === 'dark' ? '浅色背景' : '深色背景';
   };
 
   bAuto.onclick = () => { auto = !auto; if (auto) { gyro = false; bGyro.classList.remove('active'); } syncAutoBtn(); };
   document.getElementById('b-reset').onclick = () => {
     auto = false; gyro = false; bGyro.classList.remove('active'); syncAutoBtn();
-    zoom = 1; tx = 0.04; ty = -0.16; tpx = 0; tpy = 0; updateFov();
+    zoom = 1; tx = DATA.mode === 'lenticular' ? 0 : 0.04; ty = DATA.mode === 'lenticular' ? 0 : -0.16; tpx = 0; tpy = 0; updateFov();
   };
   bGyro.onclick = async () => {
     if (location.protocol === 'file:' || !window.isSecureContext) {

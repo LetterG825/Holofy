@@ -66,13 +66,14 @@ vec3 spectrum(float t) {
 float phase(vec3 V, out float lens, out float aa) {
   float pitchFw = fwidth(vUv.x * uPitch);
   aa = smoothstep(0.58, 0.14, pitchFw);
+  // Real-world periodic cylindrical lenticular viewing lobes: smoothly & continuously flips A <-> B <-> A <-> B
   float a = degrees(atan(V.x, max(V.z, 0.001))) + (vUv.x - 0.5) * uSweep;
-  // Real-world periodic cylindrical lenticular viewing lobes: continuously flips A <-> B <-> A <-> B
   float halfPeriod = max(uFlip, 1.0);
   float t = abs(fract(a / (2.0 * halfPeriod) + 0.5) * 2.0 - 1.0);
   lens = (fract(vUv.x * uPitch) - 0.5) * aa;
-  t += lens * uStripe * 0.5;
-  return smoothstep(0.5 - uSoft, 0.5 + uSoft, t);
+  float ridgeMod = lens * uStripe * 0.25;
+  float halfSoft = clamp(uSoft, 0.12, 0.48);
+  return smoothstep(0.5 - halfSoft, 0.5 + halfSoft, clamp(t + ridgeMod, 0.0, 1.0));
 }
 
 vec2 artUV(vec3 V, float lens) {
@@ -93,8 +94,10 @@ void main() {
   vec3 colB = texture2D(tB, uv).rgb;
   vec3 c = mix(colA, colB, m);
 
-  float ridgeSpec = pow(max(0.0, 1.0 - abs(lens + V.x * 0.35) * 3.6), 5.0) * 0.024 * uGloss * aa;
-  c += vec3(ridgeSpec);
+  // Realistic PET lenticular cylindrical lens sheen + subtle overhead catchlight
+  float ridgeSpec = pow(max(0.0, 1.0 - abs(lens + V.x * 0.42) * 3.8), 6.0) * 0.032 * uGloss * aa;
+  float broadSheen = pow(max(0.0, dot(normalize(vec3(lens * 0.22, 0.0, 1.0)), normalize(vec3(-0.32, 0.42, 0.85) + V))), 32.0) * 0.14 * uGloss;
+  c += vec3(ridgeSpec + broadSheen);
 
   float textScrim = uTextScrim * smoothstep(0.24, 0.0, vUv.y) * 0.62;
   c *= (1.0 - textScrim);
@@ -118,12 +121,20 @@ export function createLentEffectFragment(kind) {
   let body = '';
   if (kind === 'foil') {
     body = /* glsl */ `
+      // Crisp, narrow optical holographic catchlight ribbon (pure additive light, never fogs the whole card)
       float yaw = atan(V.x, max(V.z, 0.001));
-      float dPhase = (vUv.x - 0.5) * 0.80 - (vUv.y - 0.5) * 0.48 + yaw * 1.15;
-      float dDiag = abs(fract(dPhase / 1.55 + 0.5) - 0.5) * 1.55;
-      float sweep = exp(-dDiag * dDiag * 14.0);
-      c = spectrum(dPhase * 0.65 + yaw * 0.4 + 0.5) * 1.45;
-      a = sweep * uFoil * 0.18;
+      float pitch = atan(V.y, max(V.z, 0.001));
+      float dPhase = (vUv.x - 0.5) * 0.75 - (vUv.y - 0.5) * 0.46 + yaw * 1.55 - pitch * 1.15;
+      float dDiag = abs(fract(dPhase / 1.75 + 0.5) - 0.5) * 1.75;
+      float coreRibbon = exp(-dDiag * dDiag * 48.0);
+      float prismEdge = exp(-dDiag * dDiag * 16.0) * 0.22;
+      float ridgeCatch = 0.68 + 0.32 * pow(max(0.0, 1.0 - abs(lens + V.x * 0.38) * 3.0), 3.0) * aa;
+      vec3 prismRgb = mix(vec3(1.0), spectrum(dPhase * 0.85 + yaw * 0.60 + 0.35), 0.78);
+      vec3 prismLinear = pow(max(prismRgb, vec3(0.0)), vec3(2.2));
+      float intensity = (coreRibbon * 0.36 + prismEdge * 0.12) * ridgeCatch * uFoil;
+      c = prismLinear * intensity;
+      a = 1.0;
+      if (intensity < 0.0015) discard;
     `;
   } else if (kind === 'lines') {
     body = /* glsl */ `
@@ -131,25 +142,51 @@ export function createLentEffectFragment(kind) {
       float lineB = texture2D(tLineB, uv).r;
       float line = mix(lineA, lineB, m);
       float yaw = atan(V.x, max(V.z, 0.001));
-      float dPhase = (vUv.x - 0.5) * 0.85 + (vUv.y - 0.5) * 0.35 + yaw * 1.15;
-      float dLine = abs(fract(dPhase / 1.55 + 0.5) - 0.5) * 1.55;
-      float sweep = 0.24 + 0.76 * exp(-dLine * dLine * 12.0);
-      a = line * uGlow * 0.12 * sweep;
-      c = mix(vec3(1.15, 1.45, 1.95), vec3(1.95, 1.05, 0.55), m);
+      float pitch = atan(V.y, max(V.z, 0.001));
+      float dPhase = (vUv.x - 0.5) * 0.82 + (vUv.y - 0.5) * 0.36 + yaw * 1.55 - pitch * 1.10;
+      float dLine = abs(fract(dPhase / 1.75 + 0.5) - 0.5) * 1.75;
+      float sweep = 0.18 + 0.82 * exp(-dLine * dLine * 28.0);
+      vec3 tintRgb = mix(vec3(0.55, 0.85, 1.0), vec3(1.0, 0.76, 0.38), m);
+      vec3 tintLinear = pow(tintRgb, vec3(2.2));
+      float intensity = line * uGlow * 0.72 * sweep;
+      c = tintLinear * intensity;
+      a = 1.0;
+      if (intensity < 0.0015) discard;
     `;
   } else {
     body = /* glsl */ `
-      vec2 q = vUv * 92.0;
-      float pFade = smoothstep(0.60, 0.16, max(fwidth(q.x), fwidth(q.y)));
-      vec2 id = floor(q);
-      vec2 f = fract(q) - 0.5;
-      float seed = hash(id);
-      float dotMask = 1.0 - smoothstep(0.04, 0.17, length(f));
-      float crossMask = (1.0 - smoothstep(0.015, 0.05, min(abs(f.x), abs(f.y)))) *
-                        (1.0 - smoothstep(0.13, 0.28, max(abs(f.x), abs(f.y))));
-      float blink = pow(0.5 + 0.5 * sin(uTime * 1.7 + seed * 28.0 + V.x * 26.0), 8.0);
-      a = max(dotMask, crossMask * 0.6) * step(0.955, seed) * blink * uParticles * pFade;
-      c = vec3(3.2, 2.8, 1.9);
+      // Dual-scale angle-driven holographic star glints & diamond dust (ZERO fake uTime blinking when still!)
+      float yaw = atan(V.x, max(V.z, 0.001));
+      float pitch = atan(V.y, max(V.z, 0.001));
+      vec2 q1 = vUv * 46.0;
+      float pFade1 = smoothstep(0.65, 0.16, max(fwidth(q1.x), fwidth(q1.y)));
+      vec2 id1 = floor(q1);
+      vec2 f1 = fract(q1) - 0.5;
+      float s1a = hash(id1);
+      float s1b = hash(id1 + vec2(17.3, 41.9));
+      vec2 d1 = f1 - (vec2(s1a, s1b) - 0.5) * 0.42;
+      float core1 = 1.0 - smoothstep(0.02, 0.11, length(d1));
+      float cross1 = (1.0 - smoothstep(0.008, 0.032, abs(d1.y))) * (1.0 - smoothstep(0.06, 0.28, abs(d1.x)))
+                   + (1.0 - smoothstep(0.008, 0.032, abs(d1.x))) * (1.0 - smoothstep(0.06, 0.28, abs(d1.y)));
+      float align1 = pow(0.5 + 0.5 * sin(s1a * 31.4 + s1b * 19.7 + yaw * 14.0 - pitch * 12.0), 7.5);
+      float star1 = max(core1, cross1 * 0.72) * step(0.925, s1a) * align1 * pFade1;
+
+      vec2 q2 = vUv * 96.0;
+      float pFade2 = smoothstep(0.60, 0.16, max(fwidth(q2.x), fwidth(q2.y)));
+      vec2 id2 = floor(q2);
+      vec2 f2 = fract(q2) - 0.5;
+      float s2a = hash(id2 + vec2(7.1, 3.7));
+      float s2b = hash(id2 + vec2(29.3, 11.1));
+      vec2 d2 = f2 - (vec2(s2a, s2b) - 0.5) * 0.44;
+      float dot2 = 1.0 - smoothstep(0.02, 0.13, length(d2));
+      float align2 = pow(0.5 + 0.5 * sin(s2a * 41.2 + s2b * 23.1 + yaw * 20.0 + pitch * 16.0), 8.0);
+      float dust2 = dot2 * step(0.91, s2a) * align2 * pFade2;
+
+      float intensity = (star1 * 1.15 + dust2 * 0.75) * uParticles;
+      vec3 glintRgb = mix(vec3(1.0, 0.96, 0.86), spectrum(s1a + yaw * 0.95 - pitch * 0.65), 0.42);
+      c = pow(max(glintRgb, vec3(0.0)), vec3(2.2)) * intensity;
+      a = 1.0;
+      if (intensity < 0.002) discard;
     `;
   }
 
@@ -163,9 +200,7 @@ void main() {
   vec3 c = vec3(0.0);
   float a = 0.0;
   ${body}
-  if (a < 0.0005) discard;
   gl_FragColor = vec4(c, a);
-  #include <colorspace_fragment>
 }
 `;
 }
