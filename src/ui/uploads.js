@@ -93,9 +93,13 @@ export function bindUploadControls({ $, state, engine, builtinSources, ensureLen
       const margins = computeSubjectSafeMargins(canvas);
       engine.setSubjectSafeMargins(margins.maxShiftX, margins.maxShiftY);
     } else if (slot === 'lineart') {
-      const canvas = state.lineartAutoFromSubject
-        ? extractLineartCanvas(state.canvases.subject, { invertForLenticular: false, strength: 1.75 })
-        : renderSlotCanvas('lineart', state.sources.lineart, layout, state.subjectPlacement);
+      let canvas;
+      if (state.lineartAutoFromSubject) {
+        canvas = extractLineartCanvas(state.canvases.subject, { invertForLenticular: false, strength: 1.75 });
+        state.sources.lineart = canvas;
+      } else {
+        canvas = renderSlotCanvas('lineart', state.sources.lineart, layout, state.subjectPlacement);
+      }
       state.canvases.lineart = canvas;
       engine.updateTexture('lineart', canvas);
       setThumb('lineart', canvas);
@@ -244,6 +248,9 @@ export function bindUploadControls({ $, state, engine, builtinSources, ensureLen
     applyNormalizedSlot('background');
     applyNormalizedSlot('subject');
     applyNormalizedSlot('lineart');
+    if ($('sl-scale')) $('sl-scale').value = '1.00';
+    if ($('val-scale')) $('val-scale').textContent = '100%';
+    engine.setHoloParam('uScale', 1.0);
     $('meta-background').textContent = `默认示例 · ${state.layout.canvasW}×${state.layout.canvasH}`;
     $('meta-subject').textContent = '默认示例 · 含透明通道';
     $('meta-lineart').textContent = '默认示例 · 白底黑线';

@@ -1,7 +1,7 @@
 /**
  * Front Frame & Typography Canvas Renderers (with re-exports for card-back & image-ops).
  */
-import { CARD_W, CARD_H, drawDiamond, roundRect } from './image-ops.js';
+import { CARD_W, CARD_H, drawDiamond, isColorLight, roundRect } from './image-ops.js';
 
 export { renderBackCanvas } from './card-back.js';
 export {
@@ -52,10 +52,12 @@ export function renderFrameCanvas(meta, layout = null) {
     for (const [cx, cy] of corners) drawDiamond(ctx, cx, cy, 8 * s);
   } else if (style === 'minimal') {
     const m = 44 * s;
-    ctx.strokeStyle = 'rgba(255,255,255,0.42)';
+    ctx.strokeStyle = accent;
+    ctx.globalAlpha = 0.78;
     ctx.lineWidth = 2.5 * s;
     roundRect(ctx, m, m, W - m * 2, H - m * 2, 30 * s);
     ctx.stroke();
+    ctx.globalAlpha = 1.0;
   } else if (style === 'cyber') {
     ctx.strokeStyle = accent;
     ctx.lineWidth = 5 * s;
@@ -235,17 +237,23 @@ export function renderTypographyCanvas(meta, layout = null) {
       ctx.fillText(rarity, bx + boxW / 2, topY + s, maxRarityTextW);
     } else if (badgeStyle === 'seal') {
       const sz = 54 * s;
-      ctx.fillStyle = 'rgba(180, 36, 36, 0.88)';
-      roundRect(ctx, bx, topY - sz / 2, sz, sz, 8 * s);
-      ctx.fill();
-      ctx.strokeStyle = rarityColor;
-      ctx.lineWidth = 2.5 * s;
-      ctx.stroke();
-      ctx.fillStyle = '#fff8ec';
       ctx.font = `800 ${Math.round(24 * s)}px "Songti SC", "SimSun", "Microsoft YaHei", serif`;
+      const sealW = Math.max(sz, Math.min(maxRarityTextW + 26 * s, ctx.measureText(rarity).width + 26 * s));
+      const isLightSeal = isColorLight(rarityColor);
+      ctx.save();
+      ctx.globalAlpha = 0.88;
+      ctx.fillStyle = rarityColor;
+      roundRect(ctx, bx, topY - sz / 2, sealW, sz, 8 * s);
+      ctx.fill();
+      ctx.restore();
+      ctx.strokeStyle = isLightSeal ? 'rgba(22, 27, 38, 0.38)' : 'rgba(255, 248, 236, 0.55)';
+      ctx.lineWidth = 1.6 * s;
+      roundRect(ctx, bx + 4.5 * s, topY - sz / 2 + 4.5 * s, sealW - 9 * s, sz - 9 * s, 5 * s);
+      ctx.stroke();
+      ctx.fillStyle = isLightSeal ? '#161b26' : '#fff8ec';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(rarity.slice(0, 4), bx + sz / 2, topY + s, sz - 10 * s);
+      ctx.fillText(rarity, bx + sealW / 2, topY + s, sealW - 16 * s);
     } else {
       ctx.fillStyle = 'rgba(10, 12, 18, 0.72)';
       roundRect(ctx, bx, by, boxW, boxH, 10 * s);

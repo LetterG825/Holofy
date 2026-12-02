@@ -91,12 +91,14 @@ const state = {
     backFont: DEFAULT_FONT_STACK,
     backWeight: 500,
     backEmblem: 'star8',
+    backFrameStyle: 'classic',
+    backAccentColor: '#F5B971',
     backColor: '#0C1220',
     backPattern: 0,
     edgeMode: 0,
     edgeColor1: '#C9A65D',
     edgeColor2: '#8C5B18',
-    backNote: '暮色棕榈与霓虹余晖交织，随视角流转的立体光影与烫金轮廓。',
+    backNote: '棕榈剪影沉入海湾余晖，唯有未熄的霓虹，替远行者记下今夜的风声。',
     backNoteColor: '#EBF0FA'
   },
   canvases: {
@@ -126,6 +128,8 @@ const engine = new HoloCardStudioEngine($('stage'), state.canvases, (info) => {
 }, state.layout);
 
 engine.setAccentColor(state.meta.accentColor);
+engine.setBackAccentColor(state.meta.backAccentColor);
+engine.setBackOuterBorder(!['none', 'minimal', 'cyber'].includes(state.meta.backFrameStyle));
 
 const initialMargins = computeSubjectSafeMargins(state.canvases.subject);
 engine.setSubjectSafeMargins(initialMargins.maxShiftX, initialMargins.maxShiftY);
@@ -233,6 +237,7 @@ function syncMetaInputs() {
   $('sel-frame').value = state.meta.frameStyle;
   $('inp-back-header').value = state.meta.backHeader;
   $('sel-back-emblem').value = state.meta.backEmblem;
+  $('sel-back-frame').value = state.meta.backFrameStyle;
   $('sel-back-pattern').value = String(state.meta.backPattern);
   $('inp-back-note').value = state.meta.backNote;
 }
@@ -250,6 +255,7 @@ function switchMode(mode) {
   if (isLent) ensureLenticularPresets();
   $('holo-assets-group').classList.toggle('hidden', isLent);
   $('lent-assets-group').classList.toggle('hidden', !isLent);
+  $('holo-subject-tune-group')?.classList.toggle('hidden', isLent);
   $('holo-optics-group').classList.toggle('hidden', isLent);
   $('lent-optics-group').classList.toggle('hidden', !isLent);
   $('bg-brightness-row')?.classList.toggle('hidden', isLent);
@@ -348,6 +354,12 @@ $('sel-back-pattern').addEventListener('change', (e) => {
   engine.setBackPattern(state.meta.backPattern);
 });
 
+$('sel-back-frame').addEventListener('change', (e) => {
+  state.meta.backFrameStyle = e.target.value;
+  engine.setBackOuterBorder(!['none', 'minimal', 'cyber'].includes(state.meta.backFrameStyle));
+  refreshAllCardOverlays();
+});
+
 // ==================== OPTICS, EDGE & GRADING CONTROLS ====================
 function setEdgeModeUI(modeIdx) {
   state.meta.edgeMode = modeIdx;
@@ -391,7 +403,6 @@ const holoSliders = [
   ['sl-edge-sweep', 'val-edge-sweep', 'uEdgeSweep', (v) => `${Math.round(v * 100)}%`],
   ['sl-depth', 'val-depth', 'uDepth', (v) => Number(v).toFixed(2)],
   ['sl-bg-depth', 'val-bg-depth', 'uBgDepth', (v) => Number(v).toFixed(2)],
-  ['sl-scale', 'val-scale', 'uScale', (v) => `${Math.round(v * 100)}%`],
   ['sl-sparkle', 'val-sparkle', 'uSparkle', (v) => `${Math.round(v * 100)}%`],
   ['sl-line-glow', 'val-line-glow', 'uLineGlow', (v) => `${Math.round(v * 100)}%`],
   ['sl-mood-dark', 'val-mood-dark', 'uMoodDark', (v) => `${Math.round(v * 100)}%`]
@@ -481,6 +492,18 @@ function applyLentPreset(presetKey, showFeedback = true) {
   }
 }
 $('sel-lent-preset').addEventListener('change', (e) => applyLentPreset(e.target.value, true));
+
+$('sl-scale').addEventListener('input', (e) => {
+  const v = Number(e.target.value);
+  $('val-scale').textContent = `${Math.round(v * 100)}%`;
+  engine.setHoloParam('uScale', v);
+});
+$('btn-reset-subject-scale')?.addEventListener('click', () => {
+  $('sl-scale').value = '1.00';
+  $('val-scale').textContent = '100%';
+  engine.setHoloParam('uScale', 1.0);
+  showToast('已重置主体大小');
+});
 
 const gradingSliders = [
   ['sl-brightness', 'val-brightness', 'uBrightness'],

@@ -13,6 +13,16 @@ export const COLOR_SWATCHES = {
     ['#5EEAD4', '翡翠青'],
     ['#FBBF24', '琥珀']
   ],
+  backAccent: [
+    ['#F5D487', '鎏金'],
+    ['#F4A7B9', '玫瑰金'],
+    ['#6CE5FF', '青蓝'],
+    ['#E2E8F0', '冷银'],
+    ['#FF5E5B', '朱红'],
+    ['#C084FC', '紫晶'],
+    ['#5EEAD4', '翡翠青'],
+    ['#FBBF24', '琥珀']
+  ],
   back: [
     ['#0C1220', '深空蓝'],
     ['#121215', '曜石黑'],
@@ -67,6 +77,7 @@ export const COLOR_SWATCHES = {
 
 export const COLOR_TITLES = {
   accent: '选择边框强调色',
+  backAccent: '选择背面边框颜色',
   back: '选择背面底色',
   edge1: '选择切边主色',
   edge2: '选择切边辅色',
@@ -81,6 +92,7 @@ export const COLOR_TITLES = {
 
 export const COLOR_TRIGGERS = {
   accent: 'color-trigger-bar',
+  backAccent: 'back-accent-trigger-bar',
   back: 'back-color-trigger-bar',
   edge1: 'edge-color1-trigger-bar',
   edge2: 'edge-color2-trigger-bar',
@@ -95,28 +107,28 @@ export const COLOR_TRIGGERS = {
 
 // 23 Physically-Calibrated Holographic Craft Presets (all parameters incl. breakout & dualLayer synced)
 export const HOLO_PRESETS = {
-  standard:    { breakout: 1, dualLayer: 0, pattern: 0,  palette: 0, glareStyle: 1, uGlare: 0.42, uEdgeSweep: 0.50, uFoil: 0.68, uSparkle: 0.48, uLineGlow: 0.50, uMoodDark: 0.00, uGloss: 0.62, uDepth: 0.42, uBgDepth: -0.26, uScale: 1.00, tex: 0, edgeMode: 0, edge1: '#C9A65D', edge2: '#8C5B18' },
-  sunburst:    { breakout: 1, dualLayer: 1, pattern: 10, palette: 0, glareStyle: 0, uGlare: 0.44, uEdgeSweep: 0.78, uFoil: 0.84, uSparkle: 0.58, uLineGlow: 0.62, uMoodDark: 0.08, uGloss: 0.74, uDepth: 0.52, uBgDepth: -0.34, uScale: 1.00, tex: 0, edgeMode: 1, edge1: '#F5D487', edge2: '#C9A65D' },
-  crimson:     { breakout: 1, dualLayer: 1, pattern: 10, palette: 9, glareStyle: 2, uGlare: 0.48, uEdgeSweep: 0.92, uFoil: 0.82, uSparkle: 0.52, uLineGlow: 0.86, uMoodDark: 0.24, uGloss: 0.70, uDepth: 0.54, uBgDepth: -0.34, uScale: 1.00, tex: 1, edgeMode: 1, edge1: '#E5B874', edge2: '#7F1D1D' },
-  champagne:   { breakout: 0, dualLayer: 0, pattern: 0,  palette: 8, glareStyle: 0, uGlare: 0.52, uEdgeSweep: 0.68, uFoil: 0.64, uSparkle: 0.36, uLineGlow: 0.48, uMoodDark: 0.00, uGloss: 0.76, uDepth: 0.44, uBgDepth: -0.28, uScale: 1.00, tex: 2, edgeMode: 1, edge1: '#F5D5CB', edge2: '#B98474' },
-  gunmetal:    { breakout: 1, dualLayer: 1, pattern: 3,  palette: 9, glareStyle: 2, uGlare: 0.60, uEdgeSweep: 0.95, uFoil: 0.76, uSparkle: 0.42, uLineGlow: 0.88, uMoodDark: 0.32, uGloss: 0.78, uDepth: 0.50, uBgDepth: -0.32, uScale: 1.00, tex: 1, edgeMode: 3, edge1: '#94A3B8', edge2: '#1E293B' },
-  liquidgold:  { breakout: 1, dualLayer: 1, pattern: 11, palette: 1, glareStyle: 0, uGlare: 0.48, uEdgeSweep: 1.05, uFoil: 0.78, uSparkle: 0.64, uLineGlow: 1.05, uMoodDark: 0.06, uGloss: 0.78, uDepth: 0.48, uBgDepth: -0.30, uScale: 1.00, tex: 1, edgeMode: 1, edge1: '#FDE68A', edge2: '#A16207' },
-  oilslick:    { breakout: 1, dualLayer: 1, pattern: 11, palette: 2, glareStyle: 4, uGlare: 0.62, uEdgeSweep: 0.90, uFoil: 0.86, uSparkle: 0.52, uLineGlow: 0.82, uMoodDark: 0.16, uGloss: 0.84, uDepth: 0.52, uBgDepth: -0.34, uScale: 1.00, tex: 0, edgeMode: 2, edge1: '#6CE5FF', edge2: '#C084FC' },
-  glacier:     { breakout: 0, dualLayer: 0, pattern: 2,  palette: 3, glareStyle: 1, uGlare: 0.58, uEdgeSweep: 0.76, uFoil: 0.74, uSparkle: 0.78, uLineGlow: 0.52, uMoodDark: 0.00, uGloss: 0.82, uDepth: 0.46, uBgDepth: -0.30, uScale: 1.00, tex: 2, edgeMode: 3, edge1: '#E0F2FE', edge2: '#7DD3FC' },
-  deep3d:      { breakout: 1, dualLayer: 0, pattern: 0,  palette: 4, glareStyle: 0, uGlare: 0.48, uEdgeSweep: 0.55, uFoil: 0.56, uSparkle: 0.36, uLineGlow: 0.46, uMoodDark: 0.00, uGloss: 0.70, uDepth: 0.86, uBgDepth: -0.58, uScale: 1.04, tex: 0, edgeMode: 3, edge1: '#D0D8E4', edge2: '#64748B' },
-  prism:       { breakout: 1, dualLayer: 1, pattern: 1,  palette: 0, glareStyle: 1, uGlare: 0.48, uEdgeSweep: 0.82, uFoil: 0.84, uSparkle: 0.56, uLineGlow: 0.58, uMoodDark: 0.00, uGloss: 0.76, uDepth: 0.46, uBgDepth: -0.28, uScale: 1.00, tex: 1, edgeMode: 2, edge1: '#C9A65D', edge2: '#6CE5FF' },
-  starfield:   { breakout: 1, dualLayer: 1, pattern: 2,  palette: 3, glareStyle: 3, uGlare: 0.46, uEdgeSweep: 0.72, uFoil: 0.82, uSparkle: 1.05, uLineGlow: 0.44, uMoodDark: 0.06, uGloss: 0.64, uDepth: 0.44, uBgDepth: -0.32, uScale: 1.00, tex: 2, edgeMode: 1, edge1: '#6CE5FF', edge2: '#C084FC' },
-  gilded:      { breakout: 1, dualLayer: 0, pattern: 0,  palette: 1, glareStyle: 0, uGlare: 0.44, uEdgeSweep: 1.08, uFoil: 0.76, uSparkle: 0.34, uLineGlow: 1.15, uMoodDark: 0.14, uGloss: 0.74, uDepth: 0.50, uBgDepth: -0.28, uScale: 1.00, tex: 0, edgeMode: 1, edge1: '#F5D487', edge2: '#9E6B24' },
-  cyber:       { breakout: 1, dualLayer: 1, pattern: 3,  palette: 2, glareStyle: 4, uGlare: 0.64, uEdgeSweep: 1.02, uFoil: 0.86, uSparkle: 0.56, uLineGlow: 1.04, uMoodDark: 0.22, uGloss: 0.80, uDepth: 0.56, uBgDepth: -0.36, uScale: 1.02, tex: 1, edgeMode: 4, edge1: '#00F0FF', edge2: '#FF2A85' },
-  fingerprint: { breakout: 1, dualLayer: 1, pattern: 5,  palette: 0, glareStyle: 1, uGlare: 0.44, uEdgeSweep: 0.82, uFoil: 0.82, uSparkle: 0.46, uLineGlow: 0.70, uMoodDark: 0.04, uGloss: 0.80, uDepth: 0.48, uBgDepth: -0.30, uScale: 1.00, tex: 4, edgeMode: 2, edge1: '#F5D487', edge2: '#6CE5FF' },
-  tide:        { breakout: 0, dualLayer: 0, pattern: 5,  palette: 3, glareStyle: 0, uGlare: 0.48, uEdgeSweep: 0.74, uFoil: 0.78, uSparkle: 0.52, uLineGlow: 0.56, uMoodDark: 0.04, uGloss: 0.76, uDepth: 0.52, uBgDepth: -0.34, uScale: 1.00, tex: 0, edgeMode: 1, edge1: '#5EEAD4', edge2: '#2563EB' },
-  mosaic:      { breakout: 0, dualLayer: 1, pattern: 6,  palette: 0, glareStyle: 2, uGlare: 0.48, uEdgeSweep: 0.80, uFoil: 0.84, uSparkle: 0.52, uLineGlow: 0.58, uMoodDark: 0.00, uGloss: 0.78, uDepth: 0.44, uBgDepth: -0.26, uScale: 1.00, tex: 2, edgeMode: 2, edge1: '#C9A65D', edge2: '#F472B6' },
-  vortex:      { breakout: 1, dualLayer: 1, pattern: 7,  palette: 7, glareStyle: 2, uGlare: 0.58, uEdgeSweep: 0.96, uFoil: 0.84, uSparkle: 0.68, uLineGlow: 0.82, uMoodDark: 0.16, uGloss: 0.74, uDepth: 0.54, uBgDepth: -0.36, uScale: 1.00, tex: 0, edgeMode: 4, edge1: '#C084FC', edge2: '#FF4F9A' },
-  honeycomb:   { breakout: 1, dualLayer: 1, pattern: 8,  palette: 2, glareStyle: 2, uGlare: 0.54, uEdgeSweep: 0.96, uFoil: 0.82, uSparkle: 0.38, uLineGlow: 0.94, uMoodDark: 0.18, uGloss: 0.82, uDepth: 0.54, uBgDepth: -0.36, uScale: 1.02, tex: 5, edgeMode: 3, edge1: '#6CE5FF', edge2: '#1E293B' },
-  magma:       { breakout: 1, dualLayer: 1, pattern: 4,  palette: 5, glareStyle: 3, uGlare: 0.52, uEdgeSweep: 1.08, uFoil: 0.84, uSparkle: 0.60, uLineGlow: 1.12, uMoodDark: 0.28, uGloss: 0.72, uDepth: 0.52, uBgDepth: -0.32, uScale: 1.00, tex: 4, edgeMode: 5, edge1: '#F97316', edge2: '#7C2D12' },
-  jade:        { breakout: 0, dualLayer: 0, pattern: 9,  palette: 6, glareStyle: 0, uGlare: 0.38, uEdgeSweep: 0.76, uFoil: 0.74, uSparkle: 0.36, uLineGlow: 0.72, uMoodDark: 0.06, uGloss: 0.50, uDepth: 0.46, uBgDepth: -0.28, uScale: 1.00, tex: 3, edgeMode: 1, edge1: '#5EEAD4', edge2: '#C9A65D' },
-  ink:         { breakout: 0, dualLayer: 0, pattern: 4,  palette: 1, glareStyle: 5, uGlare: 0.00, uEdgeSweep: 0.24, uFoil: 0.56, uSparkle: 0.08, uLineGlow: 0.32, uMoodDark: 0.00, uGloss: 0.28, uDepth: 0.34, uBgDepth: -0.20, uScale: 1.00, tex: 3, edgeMode: 5, edge1: '#B8934A', edge2: '#6B4F1D' },
-  obsidian:    { breakout: 1, dualLayer: 1, pattern: 4,  palette: 1, glareStyle: 3, uGlare: 0.42, uEdgeSweep: 1.15, uFoil: 0.74, uSparkle: 0.42, uLineGlow: 1.18, uMoodDark: 0.54, uGloss: 0.72, uDepth: 0.54, uBgDepth: -0.34, uScale: 1.00, tex: 2, edgeMode: 5, edge1: '#D4AF37', edge2: '#1B202C' },
+  standard:    { breakout: 1, dualLayer: 0, pattern: 0,  palette: 0, glareStyle: 1, uGlare: 0.42, uEdgeSweep: 0.50, uFoil: 0.68, uSparkle: 0.48, uLineGlow: 0.00, uMoodDark: 0.00, uGloss: 0.62, uDepth: 0.42, uBgDepth: -0.26, uScale: 1.00, tex: 0, edgeMode: 0, edge1: '#C9A65D', edge2: '#8C5B18' },
+  sunburst:    { breakout: 1, dualLayer: 1, pattern: 10, palette: 0, glareStyle: 0, uGlare: 0.44, uEdgeSweep: 0.78, uFoil: 0.84, uSparkle: 0.58, uLineGlow: 0.00, uMoodDark: 0.08, uGloss: 0.74, uDepth: 0.52, uBgDepth: -0.34, uScale: 1.00, tex: 0, edgeMode: 1, edge1: '#F5D487', edge2: '#C9A65D' },
+  crimson:     { breakout: 1, dualLayer: 1, pattern: 10, palette: 9, glareStyle: 2, uGlare: 0.48, uEdgeSweep: 0.92, uFoil: 0.82, uSparkle: 0.52, uLineGlow: 0.00, uMoodDark: 0.24, uGloss: 0.70, uDepth: 0.54, uBgDepth: -0.34, uScale: 1.00, tex: 1, edgeMode: 1, edge1: '#E5B874', edge2: '#7F1D1D' },
+  champagne:   { breakout: 0, dualLayer: 0, pattern: 0,  palette: 8, glareStyle: 0, uGlare: 0.52, uEdgeSweep: 0.68, uFoil: 0.64, uSparkle: 0.36, uLineGlow: 0.00, uMoodDark: 0.00, uGloss: 0.76, uDepth: 0.44, uBgDepth: -0.28, uScale: 1.00, tex: 2, edgeMode: 1, edge1: '#F5D5CB', edge2: '#B98474' },
+  gunmetal:    { breakout: 1, dualLayer: 1, pattern: 3,  palette: 9, glareStyle: 2, uGlare: 0.60, uEdgeSweep: 0.95, uFoil: 0.76, uSparkle: 0.42, uLineGlow: 0.00, uMoodDark: 0.32, uGloss: 0.78, uDepth: 0.50, uBgDepth: -0.32, uScale: 1.00, tex: 1, edgeMode: 3, edge1: '#94A3B8', edge2: '#1E293B' },
+  liquidgold:  { breakout: 1, dualLayer: 1, pattern: 11, palette: 1, glareStyle: 0, uGlare: 0.48, uEdgeSweep: 1.05, uFoil: 0.78, uSparkle: 0.64, uLineGlow: 0.00, uMoodDark: 0.06, uGloss: 0.78, uDepth: 0.48, uBgDepth: -0.30, uScale: 1.00, tex: 1, edgeMode: 1, edge1: '#FDE68A', edge2: '#A16207' },
+  oilslick:    { breakout: 1, dualLayer: 1, pattern: 11, palette: 2, glareStyle: 4, uGlare: 0.62, uEdgeSweep: 0.90, uFoil: 0.86, uSparkle: 0.52, uLineGlow: 0.00, uMoodDark: 0.16, uGloss: 0.84, uDepth: 0.52, uBgDepth: -0.34, uScale: 1.00, tex: 0, edgeMode: 2, edge1: '#6CE5FF', edge2: '#C084FC' },
+  glacier:     { breakout: 0, dualLayer: 0, pattern: 2,  palette: 3, glareStyle: 1, uGlare: 0.58, uEdgeSweep: 0.76, uFoil: 0.74, uSparkle: 0.78, uLineGlow: 0.00, uMoodDark: 0.00, uGloss: 0.82, uDepth: 0.46, uBgDepth: -0.30, uScale: 1.00, tex: 2, edgeMode: 3, edge1: '#E0F2FE', edge2: '#7DD3FC' },
+  deep3d:      { breakout: 1, dualLayer: 0, pattern: 0,  palette: 4, glareStyle: 0, uGlare: 0.48, uEdgeSweep: 0.55, uFoil: 0.56, uSparkle: 0.36, uLineGlow: 0.00, uMoodDark: 0.00, uGloss: 0.70, uDepth: 0.86, uBgDepth: -0.58, uScale: 1.04, tex: 0, edgeMode: 3, edge1: '#D0D8E4', edge2: '#64748B' },
+  prism:       { breakout: 1, dualLayer: 1, pattern: 1,  palette: 0, glareStyle: 1, uGlare: 0.48, uEdgeSweep: 0.82, uFoil: 0.84, uSparkle: 0.56, uLineGlow: 0.00, uMoodDark: 0.00, uGloss: 0.76, uDepth: 0.46, uBgDepth: -0.28, uScale: 1.00, tex: 1, edgeMode: 2, edge1: '#C9A65D', edge2: '#6CE5FF' },
+  starfield:   { breakout: 1, dualLayer: 1, pattern: 2,  palette: 3, glareStyle: 3, uGlare: 0.46, uEdgeSweep: 0.72, uFoil: 0.82, uSparkle: 1.05, uLineGlow: 0.00, uMoodDark: 0.06, uGloss: 0.64, uDepth: 0.44, uBgDepth: -0.32, uScale: 1.00, tex: 2, edgeMode: 1, edge1: '#6CE5FF', edge2: '#C084FC' },
+  gilded:      { breakout: 1, dualLayer: 0, pattern: 0,  palette: 1, glareStyle: 0, uGlare: 0.44, uEdgeSweep: 1.08, uFoil: 0.76, uSparkle: 0.34, uLineGlow: 0.00, uMoodDark: 0.14, uGloss: 0.74, uDepth: 0.50, uBgDepth: -0.28, uScale: 1.00, tex: 0, edgeMode: 1, edge1: '#F5D487', edge2: '#9E6B24' },
+  cyber:       { breakout: 1, dualLayer: 1, pattern: 3,  palette: 2, glareStyle: 4, uGlare: 0.64, uEdgeSweep: 1.02, uFoil: 0.86, uSparkle: 0.56, uLineGlow: 0.00, uMoodDark: 0.22, uGloss: 0.80, uDepth: 0.56, uBgDepth: -0.36, uScale: 1.02, tex: 1, edgeMode: 4, edge1: '#00F0FF', edge2: '#FF2A85' },
+  fingerprint: { breakout: 1, dualLayer: 1, pattern: 5,  palette: 0, glareStyle: 1, uGlare: 0.44, uEdgeSweep: 0.82, uFoil: 0.82, uSparkle: 0.46, uLineGlow: 0.00, uMoodDark: 0.04, uGloss: 0.80, uDepth: 0.48, uBgDepth: -0.30, uScale: 1.00, tex: 4, edgeMode: 2, edge1: '#F5D487', edge2: '#6CE5FF' },
+  tide:        { breakout: 0, dualLayer: 0, pattern: 5,  palette: 3, glareStyle: 0, uGlare: 0.48, uEdgeSweep: 0.74, uFoil: 0.78, uSparkle: 0.52, uLineGlow: 0.00, uMoodDark: 0.04, uGloss: 0.76, uDepth: 0.52, uBgDepth: -0.34, uScale: 1.00, tex: 0, edgeMode: 1, edge1: '#5EEAD4', edge2: '#2563EB' },
+  mosaic:      { breakout: 0, dualLayer: 1, pattern: 6,  palette: 0, glareStyle: 2, uGlare: 0.48, uEdgeSweep: 0.80, uFoil: 0.84, uSparkle: 0.52, uLineGlow: 0.00, uMoodDark: 0.00, uGloss: 0.78, uDepth: 0.44, uBgDepth: -0.26, uScale: 1.00, tex: 2, edgeMode: 2, edge1: '#C9A65D', edge2: '#F472B6' },
+  vortex:      { breakout: 1, dualLayer: 1, pattern: 7,  palette: 7, glareStyle: 2, uGlare: 0.58, uEdgeSweep: 0.96, uFoil: 0.84, uSparkle: 0.68, uLineGlow: 0.00, uMoodDark: 0.16, uGloss: 0.74, uDepth: 0.54, uBgDepth: -0.36, uScale: 1.00, tex: 0, edgeMode: 4, edge1: '#C084FC', edge2: '#FF4F9A' },
+  honeycomb:   { breakout: 1, dualLayer: 1, pattern: 8,  palette: 2, glareStyle: 2, uGlare: 0.54, uEdgeSweep: 0.96, uFoil: 0.82, uSparkle: 0.38, uLineGlow: 0.00, uMoodDark: 0.18, uGloss: 0.82, uDepth: 0.54, uBgDepth: -0.36, uScale: 1.02, tex: 5, edgeMode: 3, edge1: '#6CE5FF', edge2: '#1E293B' },
+  magma:       { breakout: 1, dualLayer: 1, pattern: 4,  palette: 5, glareStyle: 3, uGlare: 0.52, uEdgeSweep: 1.08, uFoil: 0.84, uSparkle: 0.60, uLineGlow: 0.00, uMoodDark: 0.28, uGloss: 0.72, uDepth: 0.52, uBgDepth: -0.32, uScale: 1.00, tex: 4, edgeMode: 5, edge1: '#F97316', edge2: '#7C2D12' },
+  jade:        { breakout: 0, dualLayer: 0, pattern: 9,  palette: 6, glareStyle: 0, uGlare: 0.38, uEdgeSweep: 0.76, uFoil: 0.74, uSparkle: 0.36, uLineGlow: 0.00, uMoodDark: 0.06, uGloss: 0.50, uDepth: 0.46, uBgDepth: -0.28, uScale: 1.00, tex: 3, edgeMode: 1, edge1: '#5EEAD4', edge2: '#C9A65D' },
+  ink:         { breakout: 0, dualLayer: 0, pattern: 4,  palette: 1, glareStyle: 5, uGlare: 0.00, uEdgeSweep: 0.24, uFoil: 0.56, uSparkle: 0.08, uLineGlow: 0.00, uMoodDark: 0.00, uGloss: 0.28, uDepth: 0.34, uBgDepth: -0.20, uScale: 1.00, tex: 3, edgeMode: 5, edge1: '#B8934A', edge2: '#6B4F1D' },
+  obsidian:    { breakout: 1, dualLayer: 1, pattern: 4,  palette: 1, glareStyle: 3, uGlare: 0.42, uEdgeSweep: 1.15, uFoil: 0.74, uSparkle: 0.42, uLineGlow: 0.00, uMoodDark: 0.54, uGloss: 0.72, uDepth: 0.54, uBgDepth: -0.34, uScale: 1.00, tex: 2, edgeMode: 5, edge1: '#D4AF37', edge2: '#1B202C' },
   raw:         { breakout: 0, dualLayer: 0, pattern: 0,  palette: 0, glareStyle: 5, uGlare: 0.00, uEdgeSweep: 0.00, uFoil: 0.00, uSparkle: 0.00, uLineGlow: 0.00, uMoodDark: 0.00, uGloss: 0.22, uDepth: 0.45, uBgDepth: -0.26, uScale: 1.00, tex: 3, edgeMode: 0, edge1: '#2B3140', edge2: '#111827' }
 };
 

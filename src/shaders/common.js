@@ -36,6 +36,8 @@ uniform float uContrast;
 uniform float uSaturation;
 uniform vec2 uMaxShift;
 uniform vec3 uAccent;
+uniform vec3 uBackAccent;
+uniform float uBackOuterBorder;
 uniform vec3 uBackColor;
 uniform float uBackPattern;
 uniform float uEdgeMode;
@@ -140,7 +142,8 @@ vec2 subjectParallax(vec2 p, float scaleVal, float depthVal) {
   vec2 vRaw = vec2(uView.x, -uView.y);
   vec2 vBounded = (exp(vRaw * 2.2) - exp(-vRaw * 2.2)) / (exp(vRaw * 2.2) + exp(-vRaw * 2.2));
   vec2 safeShift = clamp(vBounded * depthVal * 0.095, -uMaxShift, uMaxShift);
-  return (p - 0.5) / max(scaleVal, 0.4) + 0.5 + safeShift;
+  float safeScale = max(uScale, 0.005);
+  return (p - 0.5) / safeScale + 0.5 + safeShift;
 }
 
 vec2 bgParallax(vec2 p, float depthVal) {

@@ -170,12 +170,12 @@ void main() {
 
   float maskIn = softInside(su);
   vec4 sub = texture2D(tSubject, clamp(su, 0.0, 1.0));
-  sub.a = smoothstep(0.03, 0.14, sub.a) * maskIn;
+  sub.a = smoothstep(0.03, 0.14, sub.a) * maskIn * step(0.005, uScale);
 
   // Soft depth shadow cast by floating subject onto recessed background
   vec2 shadowOffset = clamp(vec2(uView.x, -uView.y), vec2(-0.5), vec2(0.5)) * uDepth * 0.042 + vec2(0.008, -0.012);
   vec2 shadowUv = su - shadowOffset;
-  float subShadow = smoothstep(0.05, 0.25, texture2D(tSubject, clamp(shadowUv, 0.0, 1.0)).a) * softInside(shadowUv);
+  float subShadow = smoothstep(0.05, 0.25, texture2D(tSubject, clamp(shadowUv, 0.0, 1.0)).a) * softInside(shadowUv) * step(0.005, uScale);
 
   vec3 bg = texture2D(tBackground, clamp(bu, 0.0, 1.0)).rgb * uBgBrightness;
   bg = mix(bg, bg * vec3(0.46, 0.48, 0.54), uMoodDark);
@@ -242,8 +242,8 @@ void main() {
   }
 
   float lineVal = 1.0 - smoothstep(0.08, 0.34, texture2D(tLine, clamp(su, 0.0, 1.0)).r);
-  vec3 lineTint = mix(uAccent * 1.18, foilColor * 1.08, 0.30);
-  col += lineTint * lineVal * sub.a * (0.22 + beamSharp * 1.10 + cardSheen * 0.55) * uLineGlow * 0.42;
+  vec3 lineTint = mix(vec3(0.96, 0.97, 1.0), foilColor * 1.12, 0.65);
+  col += lineTint * lineVal * sub.a * (0.28 + beamSharp * 1.05 + cardSheen * 0.55) * uLineGlow * 0.65;
 
   // Physically-grounded tactile surface texture modulation (gated by incident specular light)
   float surfLight = 0.18 + cardSheen * 1.25 + beamSharp * 0.55;
@@ -397,7 +397,7 @@ void main() {
   float borderDist = 0.5 - min(edgeMargin.x, edgeMargin.y);
   float borderFW = max(fwidth(borderDist), 0.0008);
   float border = smoothstep(0.468 - borderFW, 0.468 + borderFW, borderDist);
-  col = mix(col, mix(uAccent * 0.85, holo * 0.72, 0.35), border);
+  col = mix(col, mix(uBackAccent * 0.85, holo * 0.72, 0.35), border * uBackOuterBorder);
   vec2 gNoiseCoord = vUv * 160.0;
   col += (noise(gNoiseCoord) - 0.5) * 0.015 * aaFreqFade(gNoiseCoord);
 

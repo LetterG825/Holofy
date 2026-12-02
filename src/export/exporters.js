@@ -323,6 +323,8 @@ export async function exportStandaloneHTML({
   const fz = bodyDepth / 2 + 0.002;
   const rawCol = (hex) => new THREE.Color().setStyle(hex, THREE.NoColorSpace);
   const accentCol = rawCol(DATA.meta.accentColor || '#f5b971');
+  const backAccentCol = new THREE.Color().setStyle(DATA.meta.backAccentColor || '#F5B971', THREE.NoColorSpace);
+  const backOuterBorder = ['none', 'minimal', 'cyber'].includes(DATA.meta.backFrameStyle || 'classic') ? 0.0 : 1.0;
   const backCol = rawCol(DATA.meta.backColor || '#0c1220');
   const edgeCol1 = rawCol(DATA.holoParams?.uEdgeColor1 || DATA.metallicColor || '#c9a65d');
   const edgeCol2 = rawCol(DATA.holoParams?.uEdgeColor2 || '#8c5b18');
@@ -360,7 +362,7 @@ export async function exportStandaloneHTML({
       uBrightness: { value: DATA.holoParams.uBrightness ?? 1.0 }, uBgBrightness: { value: DATA.holoParams.uBgBrightness ?? 1.0 },
       uContrast: { value: DATA.holoParams.uContrast ?? 1.0 }, uSaturation: { value: DATA.holoParams.uSaturation ?? 1.0 },
       uMaxShift: { value: new THREE.Vector2(...(DATA.holoParams.uMaxShift || [0.055, 0.055])) },
-      uAccent: { value: accentCol }, uBackColor: { value: backCol }, uBackPattern: { value: DATA.holoParams.uBackPattern ?? 0 },
+      uAccent: { value: accentCol }, uBackAccent: { value: backAccentCol }, uBackOuterBorder: { value: backOuterBorder }, uBackColor: { value: backCol }, uBackPattern: { value: DATA.holoParams.uBackPattern ?? 0 },
       uEdgeMode: { value: DATA.holoParams.uEdgeMode ?? 0 }, uEdgeColor1: { value: edgeCol1 }, uEdgeColor2: { value: edgeCol2 },
       uAspect: { value: cAsp }, uView: { value: new THREE.Vector3(0, 0, 1) }, tPalette: { value: tPalette },
       tSubject: { value: tSub }, tBackground: { value: tBg }, tFrame: { value: tFrame }, tLine: { value: tLine }, tText: { value: tText }, tBack: { value: tBack }
@@ -371,7 +373,7 @@ export async function exportStandaloneHTML({
     fMesh.position.z = fz; root.add(fMesh);
   } else {
     const [tA, tB, tLA, tLB] = await Promise.all([loadTex(DATA.assets.imageA), loadTex(DATA.assets.imageB), loadTex(DATA.assets.lineA), loadTex(DATA.assets.lineB)]);
-    holoU = { uFoil: { value: DATA.holoParams?.uFoil ?? DATA.lentParams.uFoil ?? 0.68 }, uScale: { value: 1 }, uDepth: { value: 0 }, uBgDepth: { value: 0 }, uSparkle: { value: 0 }, uLineGlow: { value: 0 }, uGloss: { value: DATA.holoParams?.uGloss ?? DATA.lentParams.uGloss ?? 0.62 }, uGlare: { value: 0 }, uGlareStyle: { value: 5 }, uEdgeSweep: { value: 0 }, uBreakout: { value: 0 }, uTextureMode: { value: 0 }, uHoloPattern: { value: 0 }, uDualLayer: { value: 0 }, uPaletteMode: { value: DATA.holoParams?.uPaletteMode ?? 0 }, uMoodDark: { value: 0 }, uTextScrim: { value: 0 }, uBrightness: { value: DATA.lentParams.uBrightness ?? 1.0 }, uBgBrightness: { value: 1.0 }, uContrast: { value: DATA.lentParams.uContrast ?? 1.0 }, uSaturation: { value: DATA.lentParams.uSaturation ?? 1.0 }, uMaxShift: { value: new THREE.Vector2(0.05, 0.05) }, uAccent: { value: accentCol }, uBackColor: { value: backCol }, uBackPattern: { value: DATA.holoParams?.uBackPattern ?? 0 }, uEdgeMode: { value: DATA.holoParams?.uEdgeMode ?? 0 }, uEdgeColor1: { value: edgeCol1 }, uEdgeColor2: { value: edgeCol2 }, uAspect: { value: cAsp }, uView: { value: new THREE.Vector3(0, 0, 1) }, tPalette: { value: tPalette }, tBack: { value: tBack } };
+    holoU = { uFoil: { value: DATA.holoParams?.uFoil ?? DATA.lentParams.uFoil ?? 0.68 }, uScale: { value: 1 }, uDepth: { value: 0 }, uBgDepth: { value: 0 }, uSparkle: { value: 0 }, uLineGlow: { value: 0 }, uGloss: { value: DATA.holoParams?.uGloss ?? DATA.lentParams.uGloss ?? 0.62 }, uGlare: { value: 0 }, uGlareStyle: { value: 5 }, uEdgeSweep: { value: 0 }, uBreakout: { value: 0 }, uTextureMode: { value: 0 }, uHoloPattern: { value: 0 }, uDualLayer: { value: 0 }, uPaletteMode: { value: DATA.holoParams?.uPaletteMode ?? 0 }, uMoodDark: { value: 0 }, uTextScrim: { value: 0 }, uBrightness: { value: DATA.lentParams.uBrightness ?? 1.0 }, uBgBrightness: { value: 1.0 }, uContrast: { value: DATA.lentParams.uContrast ?? 1.0 }, uSaturation: { value: DATA.lentParams.uSaturation ?? 1.0 }, uMaxShift: { value: new THREE.Vector2(0.05, 0.05) }, uAccent: { value: accentCol }, uBackAccent: { value: backAccentCol }, uBackOuterBorder: { value: backOuterBorder }, uBackColor: { value: backCol }, uBackPattern: { value: DATA.holoParams?.uBackPattern ?? 0 }, uEdgeMode: { value: DATA.holoParams?.uEdgeMode ?? 0 }, uEdgeColor1: { value: edgeCol1 }, uEdgeColor2: { value: edgeCol2 }, uAspect: { value: cAsp }, uView: { value: new THREE.Vector3(0, 0, 1) }, tPalette: { value: tPalette }, tBack: { value: tBack } };
     bodyMesh = new THREE.Mesh(bodyG, new THREE.ShaderMaterial({ uniforms: holoU, vertexShader: SHADERS.HOLO_VERTEX, fragmentShader: SHADERS.HOLO_EDGE_FRAGMENT }));
     root.add(bodyMesh);
     lentU = {

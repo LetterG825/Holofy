@@ -121,6 +121,11 @@ export function createColorAndGradientUI({ $, state, engine, refreshAllCardOverl
       engine.setAccentColor(n);
       refreshAllCardOverlays();
     });
+  const applyBackAccentColor = (hex, sync = true) =>
+    applyStandardColor('backAccent', 'backAccentColor', 'back-accent-preview', 'inp-back-accent-hex', hex, sync, (n) => {
+      engine.setBackAccentColor(n);
+      refreshAllCardOverlays();
+    });
   const applyBackColor = (hex, sync = true) =>
     applyStandardColor('back', 'backColor', 'back-color-preview', 'inp-back-color-hex', hex, sync, (n) => {
       if (!state.backNoteColorCustom) {
@@ -185,6 +190,7 @@ export function createColorAndGradientUI({ $, state, engine, refreshAllCardOverl
 
   const targetAppliers = {
     accent: applyAccentColor,
+    backAccent: applyBackAccentColor,
     back: applyBackColor,
     edge1: applyEdgeColor1,
     edge2: applyEdgeColor2,
@@ -205,6 +211,7 @@ export function createColorAndGradientUI({ $, state, engine, refreshAllCardOverl
     if (target === 'gradStop') return getActiveGradStop()?.color || '#FF6B8B';
     const keyMap = {
       accent: 'accentColor',
+      backAccent: 'backAccentColor',
       back: 'backColor',
       edge1: 'edgeColor1',
       edge2: 'edgeColor2',
@@ -296,6 +303,7 @@ export function createColorAndGradientUI({ $, state, engine, refreshAllCardOverl
   // Bind all unified rectangular-swatch + trailing-hex bars identically
   const barBindings = [
     ['accent', 'accent-preview', 'inp-accent-hex'],
+    ['backAccent', 'back-accent-preview', 'inp-back-accent-hex'],
     ['back', 'back-color-preview', 'inp-back-color-hex'],
     ['edge1', 'edge-color1-preview', 'inp-edge-color1-hex'],
     ['edge2', 'edge-color2-preview', 'inp-edge-color2-hex'],

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="description" content="闪卡工坊 Holofy — 纯前端实时 3D 全息分层卡与双图光栅收藏卡制作工坊，支持多画幅智能抠图、光学微调与离线 HTML / 视频 / PNG 本地导出。" />
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23ff7eb3'/%3E%3Cstop offset='50%25' stop-color='%23ffd86f'/%3E%3Cstop offset='100%25' stop-color='%236ce5ff'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='10' y='4' width='44' height='56' rx='8' fill='%23121622' stroke='url(%23g)' stroke-width='4'/%3E%3Cpolygon points='32,16 36,28 48,32 36,36 32,48 28,36 16,32 28,28' fill='url(%23g)'/%3E%3C/svg%3E" />
-    <title>闪卡工坊 Holofy v1.8.0 · by @Letter_G</title>
+    <title>闪卡工坊 Holofy v1.9.0 · by @Letter_G</title>
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body data-theme="dark">
@@ -15,7 +15,7 @@
           <div class="brand-badge">
             <span class="brand-dot" aria-hidden="true"></span>
             <span class="brand-name">闪卡工坊 Holofy</span>
-            <span class="brand-ver">v1.8.0</span>
+            <span class="brand-ver">v1.9.0</span>
             <span class="brand-author">by @Letter_G</span>
           </div>
           <div class="stage-top-actions">
@@ -190,6 +190,17 @@
               </div>
             </div>
 
+            <div id="holo-subject-tune-group" class="panel-section">
+              <div class="section-head">
+                <span class="section-title">主体微调</span>
+                <button type="button" class="mini-btn" id="btn-reset-subject-scale">重置</button>
+              </div>
+              <div class="slider-item">
+                <div class="slider-head"><label for="sl-scale">主体大小</label><output id="val-scale">100%</output></div>
+                <input type="range" id="sl-scale" min="0" max="2.0" step="0.01" value="1.00" />
+              </div>
+            </div>
+
             <div class="panel-section">
               <div class="section-head">
                 <span class="section-title">色彩校正</span>
@@ -221,6 +232,10 @@
                 <div class="section-head"><span class="section-title">快捷组合</span></div>
                 <div class="form-row-2">
                   <div class="form-group">
+                    <label for="sel-breakout">景深层级</label>
+                    <select id="sel-breakout"><option value="1" selected>破框立体</option><option value="0">窗内景深</option></select>
+                  </div>
+                  <div class="form-group">
                     <label for="sel-holo-preset">工艺预设</label>
                     <select id="sel-holo-preset">
                       <option value="standard" selected>经典斜闪</option><option value="sunburst">彩虹放射</option><option value="crimson">绯红烬焰</option>
@@ -232,10 +247,6 @@
                       <option value="magma">烈焰熔金</option><option value="jade">翡翠云纹</option><option value="ink">洒金宣纸</option>
                       <option value="obsidian">黑金秘藏</option><option value="raw">哑光原画</option><option value="custom" disabled>自定义组合</option>
                     </select>
-                  </div>
-                  <div class="form-group">
-                    <label for="sel-breakout">景深层级</label>
-                    <select id="sel-breakout"><option value="1" selected>破框立体</option><option value="0">窗内景深</option></select>
                   </div>
                 </div>
               </div>
@@ -293,8 +304,8 @@
                   <input type="range" id="sl-sparkle" min="0" max="1.4" step="0.01" value="0.48" />
                 </div>
                 <div class="slider-item">
-                  <div class="slider-head"><label for="sl-line-glow">轮廓辉光</label><output id="val-line-glow">50%</output></div>
-                  <input type="range" id="sl-line-glow" min="0" max="1.4" step="0.01" value="0.50" />
+                  <div class="slider-head"><label for="sl-line-glow">线稿透明度</label><output id="val-line-glow">0%</output></div>
+                  <input type="range" id="sl-line-glow" min="0" max="1.0" step="0.01" value="0.00" />
                 </div>
                 <div class="slider-item">
                   <div class="slider-head"><label for="sl-mood-dark">暗调压暗</label><output id="val-mood-dark">0%</output></div>
@@ -343,10 +354,6 @@
                 <div class="slider-item">
                   <div class="slider-head"><label for="sl-bg-depth">背景景深</label><output id="val-bg-depth">-0.26</output></div>
                   <input type="range" id="sl-bg-depth" min="-0.66" max="0" step="0.02" value="-0.26" />
-                </div>
-                <div class="slider-item">
-                  <div class="slider-head"><label for="sl-scale">主体缩放</label><output id="val-scale">100%</output></div>
-                  <input type="range" id="sl-scale" min="0.72" max="1.35" step="0.01" value="1.00" />
                 </div>
               </div>
             </div>
@@ -471,15 +478,15 @@
               </div>
               <div class="form-row-2">
                 <div class="form-group">
+                  <label for="inp-rarity">稀有度文本</label>
+                  <input type="text" id="inp-rarity" value="SSR" placeholder="SSR" />
+                </div>
+                <div class="form-group">
                   <label for="sel-badge-style">稀有度样式</label>
                   <select id="sel-badge-style">
                     <option value="plain">纯文字</option><option value="outline">细线框</option><option value="glass">磨砂徽章</option>
                     <option value="solid">实心徽章</option><option value="seal">印章</option>
                   </select>
-                </div>
-                <div class="form-group">
-                  <label for="inp-rarity">稀有度</label>
-                  <input type="text" id="inp-rarity" value="SSR" placeholder="SSR" />
                 </div>
               </div>
               <div class="form-group">
@@ -550,7 +557,7 @@
               </div>
               <div class="form-group">
                 <label for="inp-back-note">背面文字</label>
-                <textarea id="inp-back-note" rows="2" placeholder="输入背面说明文字">暮色棕榈与霓虹余晖交织，随视角流转的立体光影与烫金轮廓。</textarea>
+                <textarea id="inp-back-note" rows="2" placeholder="输入背面故事铭文">棕榈剪影沉入海湾余晖，唯有未熄的霓虹，替远行者记下今夜的风声。</textarea>
               </div>
               <div class="form-group">
                 <label for="inp-back-note-color-hex">背面文字颜色</label>
@@ -578,6 +585,23 @@
               <div class="form-group hidden" id="back-emblem-upload-row">
                 <input type="file" id="inp-back-emblem-file" accept="image/*" hidden />
                 <button type="button" class="mini-btn" id="btn-upload-back-emblem">上传徽章图片</button>
+              </div>
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="sel-back-frame">背面边框</label>
+                  <select id="sel-back-frame">
+                    <option value="classic" selected>双线金框</option><option value="minimal">极简细框</option><option value="cyber">边角线框</option>
+                    <option value="ornate">新古典雕花</option><option value="japanese">和风切角</option><option value="artdeco">星芒宫廷框</option>
+                    <option value="none">隐藏背面边框</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="inp-back-accent-hex">背面边框颜色</label>
+                  <div class="color-trigger-bar" id="back-accent-trigger-bar">
+                    <button type="button" class="color-swatch-rect" id="back-accent-preview" style="background: #f5b971" title="点击打开色盘"></button>
+                    <input type="text" id="inp-back-accent-hex" class="hex-input" value="#F5B971" maxlength="7" aria-label="背面边框颜色" />
+                  </div>
+                </div>
               </div>
               <div class="form-group">
                 <label for="inp-back-color-hex">背面底色</label>

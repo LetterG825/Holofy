@@ -27,10 +27,10 @@ export function buildHoloTextOnlyPrompt() {
 ### 4. 线稿层提取提示词（lineart，可选，图生图 1:1 对齐）
 - 待第 2 步主体层生成后，以该主体成品图为输入底稿，1:1 像素对齐提取外轮廓与关键结构折线：纯白底（#FFFFFF）纯黑线（#000000），严禁位移、缩放、裁切或改变结构比例，无彩色与灰阶阴影。
 
-### 5. 卡面版式文案与材质参数建议
-${SHARED_LAYOUT_SPEC}
-
+### 5. 卡面材质切边与版式参数建议
 ${SHARED_HOLO_MATERIAL_SPEC}
+
+${SHARED_LAYOUT_SPEC}
 
 卡片主题：【在此填写主题，可补充期望的视觉媒介/风格、主色调或情绪氛围】`;
 }

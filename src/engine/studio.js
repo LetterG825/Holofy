@@ -104,6 +104,7 @@ export class HoloCardStudioEngine {
     this.edgeColor1Hex = '#C9A65D';
     this.edgeColor2Hex = '#8C5B18';
     this.accentHex = '#F5B971';
+    this.backAccentHex = '#F5B971';
     this.backColorHex = '#0C1220';
     this.thicknessScale = 2.5;
 
@@ -203,7 +204,7 @@ export class HoloCardStudioEngine {
       uDepth: { value: 0.42 },
       uBgDepth: { value: -0.26 },
       uSparkle: { value: 0.52 },
-      uLineGlow: { value: 0.52 },
+      uLineGlow: { value: 0.0 },
       uGloss: { value: 0.62 },
       uGlare: { value: 0.45 },
       uGlareStyle: { value: 1.0 },
@@ -221,6 +222,8 @@ export class HoloCardStudioEngine {
       uSaturation: { value: 1.0 },
       uMaxShift: { value: new THREE.Vector2(0.055, 0.055) },
       uAccent: { value: makeRawColor(this.accentHex) },
+      uBackAccent: { value: new THREE.Color().setStyle('#F5B971', THREE.NoColorSpace) },
+      uBackOuterBorder: { value: 1.0 },
       uBackColor: { value: makeRawColor(this.backColorHex) },
       uBackPattern: { value: 0.0 },
       uEdgeMode: { value: 0.0 },
@@ -478,6 +481,15 @@ export class HoloCardStudioEngine {
   setAccentColor(hex) {
     this.accentHex = hex;
     this.holoUniforms.uAccent.value.setStyle(hex, THREE.NoColorSpace);
+  }
+
+  setBackAccentColor(hex) {
+    this.backAccentHex = hex;
+    this.holoUniforms.uBackAccent.value.setStyle(hex, THREE.NoColorSpace);
+  }
+
+  setBackOuterBorder(enabled) {
+    this.holoUniforms.uBackOuterBorder.value = enabled ? 1.0 : 0.0;
   }
 
   setBackColor(hex) {

@@ -27,8 +27,8 @@ export function buildHoloWithSubjectPrompt() {
 ### 4. 线稿层提取提示词（lineart，可选，1:1 图生图对齐）
 - 以去背整理后的主体层图片为输入底稿，1:1 像素对齐提取外轮廓与关键结构折线：纯白底（#FFFFFF）纯黑线（#000000），严禁位移、缩放、裁切或重新构图，无彩色与灰阶阴影，不含文字与相框。
 
-### 5. 卡面版式文案与材质参数建议
-${SHARED_LAYOUT_SPEC}
+### 5. 卡面材质切边与版式参数建议
+${SHARED_HOLO_MATERIAL_SPEC}
 
-${SHARED_HOLO_MATERIAL_SPEC}`;
+${SHARED_LAYOUT_SPEC}`;
 }
