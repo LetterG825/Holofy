@@ -13,7 +13,6 @@ void main() {
 export const HOLO_SHARED = /* glsl */ `
 precision highp float;
 varying vec2 vUv;
-uniform float uTime;
 uniform float uFoil;
 uniform float uScale;
 uniform float uDepth;
@@ -182,9 +181,11 @@ vec3 surfaceTextureData(vec2 uv) {
   } else if (uTextureMode < 4.5) {
     float warp = noise(p * 4.2) * 0.16 + noise(p * 9.5) * 0.045;
     vec2 center = vec2(0.5, 0.5 * uAspect);
-    float d = length(p - center) + warp;
+    vec2 delta = p - center;
+    float rad = length(delta);
+    float d = rad + warp;
     float ridge = aaCos(d * 118.0);
-    vec2 dir = normalize((p - center) + vec2(0.0001));
+    vec2 dir = rad > 1e-4 ? (delta / rad) : vec2(1.0, 0.0);
     return vec3(dir * ridge * 0.065, ridge * 0.80);
   } else {
     vec2 rot = vec2(p.x + p.y, p.x - p.y) * 34.0;
@@ -218,7 +219,7 @@ vec2 crackedIcePrism(vec2 uv, vec3 V) {
   vec2 shardTilt = (rnd - 0.5) * 1.9;
   vec2 shardDiff = (fract((shardTilt - V.xy * 1.45) / 1.9 + 0.5) - 0.5) * 1.9;
   float align = 1.0 - smoothstep(0.0, 0.56, length(shardDiff));
-  return vec2(pow(align, 2.8) * aaFreqFade(q * 0.45), rnd.x + V.x * 0.9 - V.y * 0.6);
+  return vec2(pow(max(align, 0.0), 2.8) * aaFreqFade(q * 0.45), rnd.x + V.x * 0.9 - V.y * 0.6);
 }
 
 vec3 hexGrid(vec2 p) {
@@ -241,7 +242,7 @@ float cosmosStars(vec2 uv, vec3 V, float scale) {
   vec2 p = f - (rnd - 0.5) * 0.45;
   float activeCell = step(0.80, hash(id + 29.4));
   // Physically driven strictly by card viewing angle (zero self-blinking when still)
-  float twinkle = pow(0.5 + 0.5 * sin(rnd.x * 32.0 + rnd.y * 19.0 + V.x * 16.0 + V.y * 14.0), 4.5);
+  float twinkle = pow(max(0.5 + 0.5 * sin(rnd.x * 32.0 + rnd.y * 19.0 + V.x * 16.0 + V.y * 14.0), 0.0), 4.5);
   float dist = length(p);
   float core = 1.0 - smoothstep(0.0, 0.11, dist);
   float spikeH = (1.0 - smoothstep(0.0, 0.028, abs(p.y))) * (1.0 - smoothstep(0.0, 0.34, abs(p.x)));
@@ -259,7 +260,7 @@ float pinpointStars(vec2 p, vec3 V) {
   vec2 d = f - (rnd - 0.5) * 0.5;
   float dotM = 1.0 - smoothstep(0.03, 0.14, length(d));
   float sparse = step(0.88, hash(id + 8.8));
-  float twinkle = pow(0.5 + 0.5 * sin(rnd.x * 40.0 + rnd.y * 23.0 + V.x * 24.0 + V.y * 20.0), 6.0);
+  float twinkle = pow(max(0.5 + 0.5 * sin(rnd.x * 40.0 + rnd.y * 23.0 + V.x * 24.0 + V.y * 20.0), 0.0), 6.0);
   return dotM * sparse * twinkle * fade;
 }
 `;

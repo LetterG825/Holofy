@@ -19,11 +19,22 @@ import {
   createLentEffectFragment
 } from '../shaders/index.js';
 
+const TWO_PI = Math.PI * 2;
+
+function normalizeAngleNear(angle, ref) {
+  const diff = ((((angle - ref) % TWO_PI) + Math.PI * 3) % TWO_PI) - Math.PI;
+  return ref + diff;
+}
+
+function makeRawColor(hex) {
+  return new THREE.Color().setStyle(hex, THREE.NoColorSpace);
+}
+
 function createStudioOutputPass(initialHex = 0x000000) {
   return new ShaderPass({
     uniforms: {
       tDiffuse: { value: null },
-      uBgColor: { value: new THREE.Color(initialHex) }
+      uBgColor: { value: new THREE.Color().setHex(initialHex, THREE.NoColorSpace) }
     },
     vertexShader: /* glsl */ `
       varying vec2 vUv;
@@ -92,7 +103,7 @@ export class HoloCardStudioEngine {
     this.edgeMode = 0; // 0=solid, 1=gradient, 2=rainbow, 3=chrome
     this.edgeColor1Hex = '#C9A65D';
     this.edgeColor2Hex = '#8C5B18';
-    this.accentHex = '#F5D487';
+    this.accentHex = '#F5B971';
     this.backColorHex = '#0C1220';
     this.thicknessScale = 2.5;
 
@@ -138,6 +149,9 @@ export class HoloCardStudioEngine {
       type: THREE.HalfFloatType
     });
     this.composer = new EffectComposer(this.renderer, msaaTarget);
+    // writeBuffer (renderTarget1) only receives 2D fullscreen post-processing quads; skip redundant 8x MSAA & depth
+    this.composer.renderTarget1.samples = 0;
+    this.composer.renderTarget1.depthBuffer = false;
     const renderPass = new RenderPass(this.scene, this.camera);
     renderPass.clearColor = new THREE.Color(0x000000);
     renderPass.clearAlpha = 0;
@@ -184,7 +198,6 @@ export class HoloCardStudioEngine {
     this.paletteTexture.generateMipmaps = false;
 
     this.holoUniforms = {
-      uTime: { value: 0 },
       uFoil: { value: 0.68 },
       uScale: { value: 1.0 },
       uDepth: { value: 0.42 },
@@ -207,12 +220,12 @@ export class HoloCardStudioEngine {
       uContrast: { value: 1.0 },
       uSaturation: { value: 1.0 },
       uMaxShift: { value: new THREE.Vector2(0.055, 0.055) },
-      uAccent: { value: new THREE.Color(this.accentHex) },
-      uBackColor: { value: new THREE.Color(this.backColorHex) },
+      uAccent: { value: makeRawColor(this.accentHex) },
+      uBackColor: { value: makeRawColor(this.backColorHex) },
       uBackPattern: { value: 0.0 },
       uEdgeMode: { value: 0.0 },
-      uEdgeColor1: { value: new THREE.Color(this.edgeColor1Hex) },
-      uEdgeColor2: { value: new THREE.Color(this.edgeColor2Hex) },
+      uEdgeColor1: { value: makeRawColor(this.edgeColor1Hex) },
+      uEdgeColor2: { value: makeRawColor(this.edgeColor2Hex) },
       uAspect: { value: this.layout.aspectRatio },
       uView: { value: new THREE.Vector3(0, 0, 1) },
       tPalette: { value: this.paletteTexture },
@@ -253,8 +266,7 @@ export class HoloCardStudioEngine {
       uTextScrim: { value: 1.0 },
       uBrightness: { value: 1.0 },
       uContrast: { value: 1.0 },
-      uSaturation: { value: 1.0 },
-      uTime: { value: 0 }
+      uSaturation: { value: 1.0 }
     };
 
     this.materials = {
@@ -350,31 +362,52 @@ export class HoloCardStudioEngine {
 
     // Reactive prefers-reduced-motion support (ui-ux-pro-max Three.js rule #49)
     this._reducedMotion = false;
+    this._mq = null;
+    this._onMotionChange = null;
     if (typeof window.matchMedia === 'function') {
-      const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
-      this._reducedMotion = mq.matches;
-      mq.addEventListener?.('change', (e) => {
+      this._mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+      this._reducedMotion = this._mq.matches;
+      this._onMotionChange = (e) => {
         this._reducedMotion = e.matches;
         if (this._reducedMotion && this.auto) this.setAuto(false);
-      });
+      };
+      this._mq.addEventListener?.('change', this._onMotionChange);
     }
 
-    // Pause WebGL render loop when browser tab is hidden (ui-ux-pro-max Three.js rule #34)
+    // Pause WebGL render loop when browser tab is hidden (keep running during active video recording)
     this._loopFn = (now) => this._animate(now);
-    document.addEventListener('visibilitychange', () => {
+    this._onVisibilityChange = () => {
       if (document.hidden) {
-        this.renderer.setAnimationLoop(null);
-      } else {
+        if (!this._recordAnim) this.renderer.setAnimationLoop(null);
+      } else if (!this._disposed) {
         this.lastTime = performance.now();
         this.renderer.setAnimationLoop(this._loopFn);
       }
-    });
+    };
+    document.addEventListener('visibilitychange', this._onVisibilityChange);
+
+    this._onContextLost = (e) => {
+      e.preventDefault();
+      this.renderer.setAnimationLoop(null);
+    };
+    this._onContextRestored = () => {
+      if (this._disposed) return;
+      this.lastTime = performance.now();
+      this.resize();
+      if (!document.hidden || this._recordAnim) this.renderer.setAnimationLoop(this._loopFn);
+    };
+    this.renderer.domElement.addEventListener('webglcontextlost', this._onContextLost);
+    this.renderer.domElement.addEventListener('webglcontextrestored', this._onContextRestored);
 
     this.renderer.setAnimationLoop(this._loopFn);
   }
 
+  _normalizeAngleNear(angle, ref) {
+    return normalizeAngleNear(angle, ref);
+  }
+
   setCardDimensions(layout) {
-    if (!layout) return;
+    if (!layout || this._recordAnim) return;
     this.layout = layout;
     this.holoUniforms.uAspect.value = layout.aspectRatio;
     const isLent = this.mode === 'lenticular';
@@ -430,12 +463,12 @@ export class HoloCardStudioEngine {
 
   setEdgeColor1(hex) {
     this.edgeColor1Hex = hex;
-    this.holoUniforms.uEdgeColor1.value.set(hex);
+    this.holoUniforms.uEdgeColor1.value.setStyle(hex, THREE.NoColorSpace);
   }
 
   setEdgeColor2(hex) {
     this.edgeColor2Hex = hex;
-    this.holoUniforms.uEdgeColor2.value.set(hex);
+    this.holoUniforms.uEdgeColor2.value.setStyle(hex, THREE.NoColorSpace);
   }
 
   setTextureMode(modeIndex) {
@@ -444,12 +477,12 @@ export class HoloCardStudioEngine {
 
   setAccentColor(hex) {
     this.accentHex = hex;
-    this.holoUniforms.uAccent.value.set(hex);
+    this.holoUniforms.uAccent.value.setStyle(hex, THREE.NoColorSpace);
   }
 
   setBackColor(hex) {
     this.backColorHex = hex;
-    this.holoUniforms.uBackColor.value.set(hex);
+    this.holoUniforms.uBackColor.value.setStyle(hex, THREE.NoColorSpace);
   }
 
   setBackPattern(index) {
@@ -490,12 +523,15 @@ export class HoloCardStudioEngine {
     this.meshes.lentLines.visible = isLent;
     this.meshes.lentParticles.visible = isLent;
 
-    if (isLent) {
-      this.targetX = 0;
-      this.targetY = 0;
-    } else {
-      this.targetX = 0.04;
-      this.targetY = -0.18;
+    if (!this._recordAnim) {
+      if (isLent) {
+        this.targetX = 0;
+        this.targetY = 0;
+      } else {
+        this.targetX = 0.04;
+        this.targetY = -0.18;
+      }
+      this.rotationY = normalizeAngleNear(this.rotationY, this.targetY);
     }
     this._emitState();
   }
@@ -504,7 +540,7 @@ export class HoloCardStudioEngine {
     this.theme = theme === 'dark' ? 'dark' : 'light';
     const bgHex = this.theme === 'dark' ? 0x000000 : 0xffffff;
     this.renderer.setClearColor(bgHex, 1);
-    if (this.outputPass) this.outputPass.uniforms.uBgColor.value.setHex(bgHex);
+    if (this.outputPass) this.outputPass.uniforms.uBgColor.value.setHex(bgHex, THREE.NoColorSpace);
   }
 
   updateTexture(slot, canvasOrImage) {
@@ -555,29 +591,35 @@ export class HoloCardStudioEngine {
   }
 
   setAngleDegrees(deg) {
+    if (this._recordAnim) return;
     this.auto = false;
     this.targetY = THREE.MathUtils.degToRad(deg);
+    this.rotationY = normalizeAngleNear(this.rotationY, this.targetY);
     this._emitState();
   }
 
   setZoom(zoomFactor) {
+    if (this._recordAnim) return;
     this.targetZoom = THREE.MathUtils.clamp(Number(zoomFactor) || 1.0, 0.5, 2.0);
     this._updateCameraFov();
     this._emitState();
   }
 
   setAuto(value) {
+    if (this._recordAnim) return;
     this.auto = Boolean(value);
     this._emitState();
   }
 
   resetView() {
+    if (this._recordAnim) return;
     this.auto = false;
     this.targetZoom = 1.0;
     this.targetPanX = 0;
     this.targetPanY = 0;
     this.targetX = this.mode === 'lenticular' ? 0 : 0.04;
     this.targetY = this.mode === 'lenticular' ? 0 : -0.18;
+    this.rotationY = normalizeAngleNear(this.rotationY, this.targetY);
     this._updateCameraFov();
     this._emitState();
   }
@@ -603,17 +645,59 @@ export class HoloCardStudioEngine {
   }
 
   resize() {
+    if (this._recordAnim) return;
     const w = this.stageEl.clientWidth;
     const h = this.stageEl.clientHeight;
     if (!w || !h) return;
 
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    if (this.renderer.getPixelRatio() !== dpr) {
+      this.renderer.setPixelRatio(dpr);
+      this.composer.setPixelRatio(dpr);
+    }
     this.renderer.setSize(w, h);
     this.composer.setSize(w, h);
     this._updateCameraFov();
   }
 
   _bindInteractions() {
-    bindStageInteractions(this);
+    this._unbindInput = bindStageInteractions(this);
+  }
+
+  dispose() {
+    if (this._disposed) return;
+    this._disposed = true;
+    this.renderer.setAnimationLoop(null);
+    this.resizeObserver?.disconnect();
+    this._unbindInput?.();
+    if (this._onVisibilityChange) {
+      document.removeEventListener('visibilitychange', this._onVisibilityChange);
+    }
+    if (this._mq && this._onMotionChange) {
+      this._mq.removeEventListener?.('change', this._onMotionChange);
+    }
+    if (this.renderer?.domElement) {
+      this.renderer.domElement.removeEventListener('webglcontextlost', this._onContextLost);
+      this.renderer.domElement.removeEventListener('webglcontextrestored', this._onContextRestored);
+    }
+
+    if (this.root) this.scene.remove(this.root);
+    const seenGeom = new Set();
+    Object.values(this.meshes || {}).forEach((m) => {
+      if (m?.geometry && !seenGeom.has(m.geometry)) {
+        seenGeom.add(m.geometry);
+        m.geometry.dispose();
+      }
+    });
+    Object.values(this.materials || {}).forEach((mat) => mat?.dispose?.());
+    Object.values(this.textures || {}).forEach((tex) => tex?.dispose?.());
+    this.paletteTexture?.dispose?.();
+    this.bloomPass?.dispose?.();
+    this.outputPass?.dispose?.();
+    this.smaaPass?.dispose?.();
+    this.composer?.dispose?.();
+    this.renderer?.dispose?.();
+    this.renderer?.domElement?.remove?.();
   }
 
   _emitState() {
@@ -630,7 +714,7 @@ export class HoloCardStudioEngine {
   _animate(now) {
     const dt = Math.min((now - this.lastTime) / 1000, 0.1) || 0;
     this.lastTime = now;
-    if (!document.hidden) this.elapsed += dt;
+    if (!document.hidden || this._recordAnim) this.elapsed += dt;
 
     if (this._recordAnim) {
       const p = Math.max(0, Math.min(1, (now - this._recordAnim.startTime) / this._recordAnim.durationMs));
@@ -657,7 +741,7 @@ export class HoloCardStudioEngine {
     }
 
     this.root.rotation.set(this.rotationX, this.rotationY, 0);
-    const bobOffset = this._reducedMotion ? 0 : Math.sin(this.elapsed * 1.4) * 0.04;
+    const bobOffset = this.auto && !this._reducedMotion && !this._recordAnim ? Math.sin(this.elapsed * 1.4) * 0.04 : 0;
     this.root.position.set(this.panX, 0.28 + this.panY + bobOffset, 0);
     this.root.updateMatrixWorld(true);
 
@@ -667,8 +751,6 @@ export class HoloCardStudioEngine {
       .copy(this.camera.position)
       .applyMatrix4(this.rootInverse)
       .normalize();
-    this.holoUniforms.uTime.value = this.elapsed;
-    this.lentUniforms.uTime.value = this.elapsed;
 
     this.composer.render();
   }

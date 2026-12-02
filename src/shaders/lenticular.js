@@ -10,7 +10,7 @@ uniform mat4 uRootInverse;
 void main() {
   vUv = uv;
   vec4 w = modelMatrix * vec4(position, 1.0);
-  vView = (uRootInverse * vec4(cameraPosition, 1.0)).xyz - (uRootInverse * w).xyz;
+  vView = (uRootInverse * vec4(cameraPosition, 1.0)).xyz - position;
   gl_Position = projectionMatrix * viewMatrix * w;
 }
 `;
@@ -42,7 +42,6 @@ uniform float uTextScrim;
 uniform float uBrightness;
 uniform float uContrast;
 uniform float uSaturation;
-uniform float uTime;
 
 float hash(vec2 p) {
   return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -72,7 +71,7 @@ float phase(vec3 V, out float lens, out float aa) {
   float t = abs(fract(a / (2.0 * halfPeriod) + 0.5) * 2.0 - 1.0);
   lens = (fract(vUv.x * uPitch) - 0.5) * aa;
   float ridgeMod = lens * uStripe * 0.25;
-  float halfSoft = clamp(uSoft, 0.12, 0.48);
+  float halfSoft = clamp(uSoft, 0.06, 0.48);
   return smoothstep(0.5 - halfSoft, 0.5 + halfSoft, clamp(t + ridgeMod, 0.0, 1.0));
 }
 
@@ -147,7 +146,7 @@ export function createLentEffectFragment(kind) {
       float dLine = abs(fract(dPhase / 1.75 + 0.5) - 0.5) * 1.75;
       float sweep = 0.18 + 0.82 * exp(-dLine * dLine * 28.0);
       vec3 tintRgb = mix(vec3(0.55, 0.85, 1.0), vec3(1.0, 0.76, 0.38), m);
-      vec3 tintLinear = pow(tintRgb, vec3(2.2));
+      vec3 tintLinear = pow(max(tintRgb, vec3(0.0)), vec3(2.2));
       float intensity = line * uGlow * 0.72 * sweep;
       c = tintLinear * intensity;
       a = 1.0;
@@ -168,7 +167,7 @@ export function createLentEffectFragment(kind) {
       float core1 = 1.0 - smoothstep(0.02, 0.11, length(d1));
       float cross1 = (1.0 - smoothstep(0.008, 0.032, abs(d1.y))) * (1.0 - smoothstep(0.06, 0.28, abs(d1.x)))
                    + (1.0 - smoothstep(0.008, 0.032, abs(d1.x))) * (1.0 - smoothstep(0.06, 0.28, abs(d1.y)));
-      float align1 = pow(0.5 + 0.5 * sin(s1a * 31.4 + s1b * 19.7 + yaw * 14.0 - pitch * 12.0), 7.5);
+      float align1 = pow(max(0.5 + 0.5 * sin(s1a * 31.4 + s1b * 19.7 + yaw * 14.0 - pitch * 12.0), 0.0), 7.5);
       float star1 = max(core1, cross1 * 0.72) * step(0.925, s1a) * align1 * pFade1;
 
       vec2 q2 = vUv * 96.0;
@@ -179,7 +178,7 @@ export function createLentEffectFragment(kind) {
       float s2b = hash(id2 + vec2(29.3, 11.1));
       vec2 d2 = f2 - (vec2(s2a, s2b) - 0.5) * 0.44;
       float dot2 = 1.0 - smoothstep(0.02, 0.13, length(d2));
-      float align2 = pow(0.5 + 0.5 * sin(s2a * 41.2 + s2b * 23.1 + yaw * 20.0 + pitch * 16.0), 8.0);
+      float align2 = pow(max(0.5 + 0.5 * sin(s2a * 41.2 + s2b * 23.1 + yaw * 20.0 + pitch * 16.0), 0.0), 8.0);
       float dust2 = dot2 * step(0.91, s2a) * align2 * pFade2;
 
       float intensity = (star1 * 1.15 + dust2 * 0.75) * uParticles;

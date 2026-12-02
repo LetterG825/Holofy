@@ -3,6 +3,7 @@
  * - Every color control uses the same wide rectangular clickable swatch + trailing HEX input bar.
  * - Clicking any swatch expands `#palette-box` inline right beneath that color bar.
  */
+import { isColorLight } from '../canvas/image-ops.js';
 import { COLOR_SWATCHES, COLOR_TITLES, COLOR_TRIGGERS } from '../config/presets.js';
 
 function hsvToHex(h, s, v) {
@@ -94,13 +95,20 @@ export function createColorAndGradientUI({ $, state, engine, refreshAllCardOverl
   }
 
   function normalizeHex(hex) {
-    const n = hex.trim().startsWith('#') ? hex.trim().toUpperCase() : `#${hex.trim().toUpperCase()}`;
+    const raw = String(hex || '').trim().toUpperCase();
+    const n = raw.startsWith('#') ? raw : `#${raw}`;
+    if (/^#[0-9A-F]{3}$/.test(n)) {
+      return `#${n[1]}${n[1]}${n[2]}${n[2]}${n[3]}${n[3]}`;
+    }
     return /^#[0-9A-F]{6}$/.test(n) ? n : null;
   }
 
   function applyStandardColor(target, metaKey, previewId, hexId, hex, syncPalette, onApply) {
     const n = normalizeHex(hex);
-    if (!n) return;
+    if (!n) {
+      if ($(hexId)) $(hexId).value = state.meta[metaKey];
+      return;
+    }
     state.meta[metaKey] = n;
     if ($(previewId)) $(previewId).style.background = n;
     if ($(hexId)) $(hexId).value = n;
@@ -115,6 +123,12 @@ export function createColorAndGradientUI({ $, state, engine, refreshAllCardOverl
     });
   const applyBackColor = (hex, sync = true) =>
     applyStandardColor('back', 'backColor', 'back-color-preview', 'inp-back-color-hex', hex, sync, (n) => {
+      if (!state.backNoteColorCustom) {
+        const autoNote = isColorLight(n) ? '#161B26' : '#EBF0FA';
+        state.meta.backNoteColor = autoNote;
+        if ($('back-note-color-preview')) $('back-note-color-preview').style.background = autoNote;
+        if ($('inp-back-note-color-hex')) $('inp-back-note-color-hex').value = autoNote;
+      }
       engine.setBackColor(n);
       refreshAllCardOverlays();
     });
@@ -149,15 +163,19 @@ export function createColorAndGradientUI({ $, state, engine, refreshAllCardOverl
       refreshAllCardOverlays()
     );
   const applyBackNoteColor = (hex, sync = true) =>
-    applyStandardColor('backNoteColor', 'backNoteColor', 'back-note-color-preview', 'inp-back-note-color-hex', hex, sync, () =>
-      refreshAllCardOverlays()
-    );
+    applyStandardColor('backNoteColor', 'backNoteColor', 'back-note-color-preview', 'inp-back-note-color-hex', hex, sync, () => {
+      state.backNoteColorCustom = true;
+      refreshAllCardOverlays();
+    });
 
   function applyGradStopColor(hex, syncPalette = true) {
-    const n = normalizeHex(hex);
-    if (!n) return;
     const stop = getActiveGradStop();
     if (!stop) return;
+    const n = normalizeHex(hex);
+    if (!n) {
+      if ($('inp-grad-stop-hex')) $('inp-grad-stop-hex').value = stop.color.toUpperCase();
+      return;
+    }
     stop.color = n;
     if (syncPalette && activeColorTarget === 'gradStop') syncPaletteVisual(n);
     engine.setCustomPaletteStops(customPaletteStops);

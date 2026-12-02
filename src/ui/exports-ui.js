@@ -32,8 +32,16 @@ export function bindExportsAndPromptsUI({ $, state, engine, getCustomPaletteStop
     exportBtn.setAttribute('aria-expanded', String(willOpen));
   });
 
-  document.addEventListener('click', (e) => {
-    if (!exportMenu.contains(e.target) && e.target !== exportBtn) closeExportMenu();
+  document.addEventListener('pointerdown', (e) => {
+    if (!exportMenu.classList.contains('hidden') && !exportMenu.contains(e.target) && !exportBtn.contains(e.target)) {
+      closeExportMenu();
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !exportMenu.classList.contains('hidden')) {
+      closeExportMenu();
+    }
   });
 
   $('btn-export-html').addEventListener('click', async () => {

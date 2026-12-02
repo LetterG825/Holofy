@@ -6,10 +6,13 @@ import * as THREE from 'three';
 export function bindStageInteractions(engine) {
   const el = engine.stageEl;
   let dragMode = null;
+  let activePointerId = null;
 
-  el.addEventListener('contextmenu', (e) => e.preventDefault());
+  const onContextMenu = (e) => e.preventDefault();
+  el.addEventListener('contextmenu', onContextMenu);
 
-  el.addEventListener('pointerdown', (e) => {
+  const onPointerDown = (e) => {
+    if (engine._recordAnim || activePointerId !== null) return;
     if (e.button === 0) {
       dragMode = 'rotate';
       engine.dragging = true;
@@ -22,14 +25,16 @@ export function bindStageInteractions(engine) {
     } else {
       return;
     }
+    activePointerId = e.pointerId;
     engine.lastPointer = { x: e.clientX, y: e.clientY };
     el.setPointerCapture(e.pointerId);
     el.focus({ preventScroll: true });
     engine._emitState();
-  });
+  };
+  el.addEventListener('pointerdown', onPointerDown);
 
-  el.addEventListener('pointermove', (e) => {
-    if (!dragMode) return;
+  const onPointerMove = (e) => {
+    if (!dragMode || e.pointerId !== activePointerId || engine._recordAnim) return;
     const dx = e.clientX - engine.lastPointer.x;
     const dy = e.clientY - engine.lastPointer.y;
     if (dragMode === 'rotate') {
@@ -41,10 +46,13 @@ export function bindStageInteractions(engine) {
       engine.targetPanY = THREE.MathUtils.clamp(engine.targetPanY - dy * panScale, -5, 5);
     }
     engine.lastPointer = { x: e.clientX, y: e.clientY };
-  });
+  };
+  el.addEventListener('pointermove', onPointerMove);
 
-  const endDrag = () => {
+  const endDrag = (e) => {
+    if (activePointerId !== null && e?.pointerId !== undefined && e.pointerId !== activePointerId) return;
     dragMode = null;
+    activePointerId = null;
     engine.dragging = false;
     el.classList.remove('rotating', 'panning');
   };
@@ -52,16 +60,15 @@ export function bindStageInteractions(engine) {
   el.addEventListener('pointercancel', endDrag);
   el.addEventListener('lostpointercapture', endDrag);
 
-  el.addEventListener(
-    'wheel',
-    (e) => {
-      e.preventDefault();
-      engine.setZoom(engine.targetZoom - e.deltaY * 0.0012);
-    },
-    { passive: false }
-  );
+  const onWheel = (e) => {
+    e.preventDefault();
+    if (engine._recordAnim) return;
+    engine.setZoom(engine.targetZoom - e.deltaY * 0.0012);
+  };
+  el.addEventListener('wheel', onWheel, { passive: false });
 
-  window.addEventListener('keydown', (e) => {
+  const onKeyDown = (e) => {
+    if (engine._recordAnim) return;
     if (e.isComposing || e.keyCode === 229) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const active = document.activeElement;
@@ -104,5 +111,17 @@ export function bindStageInteractions(engine) {
       engine.setAuto(!engine.auto);
     }
     engine._emitState();
-  });
+  };
+  window.addEventListener('keydown', onKeyDown);
+
+  return () => {
+    el.removeEventListener('contextmenu', onContextMenu);
+    el.removeEventListener('pointerdown', onPointerDown);
+    el.removeEventListener('pointermove', onPointerMove);
+    el.removeEventListener('pointerup', endDrag);
+    el.removeEventListener('pointercancel', endDrag);
+    el.removeEventListener('lostpointercapture', endDrag);
+    el.removeEventListener('wheel', onWheel);
+    window.removeEventListener('keydown', onKeyDown);
+  };
 }

@@ -184,7 +184,8 @@ export function renderTypographyCanvas(meta, layout = null) {
   const rarityColor = meta.rarityColor || '#F5B971';
   const editionColor = meta.editionColor || '#FFFFFF';
   const frontFont =
-    meta.frontFont || '"Noto Sans SC", "Noto Sans JP", "Noto Sans KR", "Inter", "PingFang SC", "Microsoft YaHei", sans-serif';
+    meta.frontFont ||
+    '-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif';
   const frontWeight = Number(meta.frontWeight) || 700;
   const subWeight = Math.max(300, Math.min(700, frontWeight - 100));
 
@@ -193,10 +194,12 @@ export function renderTypographyCanvas(meta, layout = null) {
 
   if (rarity) {
     ctx.save();
-    ctx.font = `800 ${Math.round(30 * s)}px "Inter", "PingFang SC", "Microsoft YaHei", sans-serif`;
-    const boxW = ctx.measureText(rarity).width + 40 * s;
-    const boxH = 50 * s;
+    ctx.font = `800 ${Math.round(30 * s)}px -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif`;
     const bx = 86 * s;
+    const maxRarityTextW = Math.max(80 * s, edition ? W * 0.42 - bx : W - bx * 2 - 40 * s);
+    const measuredRarityW = Math.min(ctx.measureText(rarity).width, maxRarityTextW);
+    const boxW = measuredRarityW + 40 * s;
+    const boxH = 50 * s;
     const by = topY - boxH / 2;
 
     if (badgeStyle === 'plain') {
@@ -205,7 +208,7 @@ export function renderTypographyCanvas(meta, layout = null) {
       ctx.shadowColor = 'rgba(0,0,0,0.8)';
       ctx.shadowBlur = 12 * s;
       ctx.fillStyle = rarityColor;
-      ctx.fillText(rarity, bx, topY);
+      ctx.fillText(rarity, bx, topY, maxRarityTextW);
     } else if (badgeStyle === 'outline') {
       ctx.strokeStyle = rarityColor;
       ctx.lineWidth = 2.5 * s;
@@ -216,7 +219,7 @@ export function renderTypographyCanvas(meta, layout = null) {
       ctx.textBaseline = 'middle';
       ctx.shadowColor = 'rgba(0,0,0,0.75)';
       ctx.shadowBlur = 8 * s;
-      ctx.fillText(rarity, bx + boxW / 2, topY + s);
+      ctx.fillText(rarity, bx + boxW / 2, topY + s, maxRarityTextW);
     } else if (badgeStyle === 'glass') {
       ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
       roundRect(ctx, bx, by, boxW, boxH, 12 * s);
@@ -229,7 +232,7 @@ export function renderTypographyCanvas(meta, layout = null) {
       ctx.textBaseline = 'middle';
       ctx.shadowColor = 'rgba(0,0,0,0.6)';
       ctx.shadowBlur = 8 * s;
-      ctx.fillText(rarity, bx + boxW / 2, topY + s);
+      ctx.fillText(rarity, bx + boxW / 2, topY + s, maxRarityTextW);
     } else if (badgeStyle === 'seal') {
       const sz = 54 * s;
       ctx.fillStyle = 'rgba(180, 36, 36, 0.88)';
@@ -239,7 +242,7 @@ export function renderTypographyCanvas(meta, layout = null) {
       ctx.lineWidth = 2.5 * s;
       ctx.stroke();
       ctx.fillStyle = '#fff8ec';
-      ctx.font = `800 ${Math.round(24 * s)}px "Noto Serif SC", "Microsoft YaHei", serif`;
+      ctx.font = `800 ${Math.round(24 * s)}px "Songti SC", "SimSun", "Microsoft YaHei", serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(rarity.slice(0, 4), bx + sz / 2, topY + s, sz - 10 * s);
@@ -253,20 +256,20 @@ export function renderTypographyCanvas(meta, layout = null) {
       ctx.fillStyle = rarityColor;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(rarity, bx + boxW / 2, topY + s);
+      ctx.fillText(rarity, bx + boxW / 2, topY + s, maxRarityTextW);
     }
     ctx.restore();
   }
 
   if (edition) {
     ctx.save();
-    ctx.font = `700 ${Math.round(27 * s)}px "JetBrains Mono", "Consolas", monospace`;
+    ctx.font = `700 ${Math.round(27 * s)}px ui-monospace, "Cascadia Mono", "Consolas", monospace`;
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
     ctx.shadowColor = 'rgba(0,0,0,0.82)';
     ctx.shadowBlur = 12 * s;
     ctx.fillStyle = editionColor;
-    ctx.fillText(edition, W - 86 * s, topY, W * 0.45);
+    ctx.fillText(edition, W - 86 * s, topY, W * 0.42);
     ctx.restore();
   }
 

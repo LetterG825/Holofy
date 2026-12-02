@@ -30,12 +30,13 @@ export function renderBackCanvas(meta, customEmblemImg = null, layout = null) {
   const emblem = meta.backEmblem || 'star8';
   const isLightBack = isColorLight(meta.backColor || '#0c1220');
   const primaryText = isLightBack ? '#161b26' : '#ffffff';
-  const secondaryText = isLightBack ? 'rgba(22, 27, 38, 0.78)' : 'rgba(235, 240, 250, 0.86)';
+  const secondaryText = isLightBack ? '#161B26' : '#EBF0FA';
   const subtleLine = isLightBack ? 'rgba(22, 27, 38, 0.22)' : 'rgba(255, 255, 255, 0.24)';
   const backHeaderColor = meta.backHeaderColor || accent;
   const backNoteColor = meta.backNoteColor || secondaryText;
   const backFont =
-    meta.backFont || '"Noto Sans SC", "Noto Sans JP", "Noto Sans KR", "Inter", "PingFang SC", "Microsoft YaHei", sans-serif';
+    meta.backFont ||
+    '-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif';
   const backWeight = Number(meta.backWeight) || 500;
   const backTitleWeight = Math.min(900, backWeight + 200);
 
@@ -53,7 +54,8 @@ export function renderBackCanvas(meta, customEmblemImg = null, layout = null) {
 
   const cx = W / 2;
   const isWide = W > H * 1.1;
-  const es = isWide ? s * 0.76 : s;
+  const isSquare = !isWide && W >= H * 0.95;
+  const es = isWide ? s * 0.76 : isSquare ? s * 0.78 : s;
 
   const maxTextW = Math.max(120, W - 220 * s);
 
@@ -64,7 +66,7 @@ export function renderBackCanvas(meta, customEmblemImg = null, layout = null) {
     ctx.fillText(backHeader, cx, m2 + 72 * s, maxTextW);
   }
 
-  const cy = isWide ? H * 0.35 : H * 0.345;
+  const cy = isWide ? H * 0.35 : isSquare ? H * 0.335 : H * 0.345;
   if (emblem === 'custom' && customEmblemImg) {
     ctx.save();
     ctx.beginPath();
@@ -163,7 +165,7 @@ export function renderBackCanvas(meta, customEmblemImg = null, layout = null) {
     ctx.restore();
   }
 
-  const titleY = isWide ? H * 0.62 : H * 0.54;
+  const titleY = isWide ? H * 0.62 : isSquare ? H * 0.58 : H * 0.54;
   if (title) {
     ctx.fillStyle = primaryText;
     let tSize = Math.round(54 * s);
@@ -184,19 +186,22 @@ export function renderBackCanvas(meta, customEmblemImg = null, layout = null) {
     ctx.stroke();
   }
 
+  const footer = [rarity, edition].filter(Boolean).join('  ·  ');
+  const footerY = H - m2 - 58 * s;
+
   if (desc) {
     ctx.fillStyle = backNoteColor;
     ctx.font = `${backWeight} ${Math.round(30 * s)}px ${backFont}`;
     ctx.textAlign = 'center';
-    wrapText(ctx, desc, cx, titleY + 96 * s, W - 260 * s, 48 * s);
+    const maxDescBottomY = footer ? footerY - 42 * s : H - m2 - 36 * s;
+    wrapText(ctx, desc, cx, titleY + 96 * s, W - 260 * s, 48 * s, maxDescBottomY);
   }
 
-  const footer = [rarity, edition].filter(Boolean).join('  ·  ');
   if (footer) {
     ctx.fillStyle = backNoteColor;
     ctx.font = `${Math.min(900, backWeight + 100)} ${Math.round(25 * s)}px ${backFont}`;
     ctx.textAlign = 'center';
-    ctx.fillText(footer, cx, H - m2 - 58 * s, maxTextW);
+    ctx.fillText(footer, cx, footerY, maxTextW);
   }
 
   return canvas;

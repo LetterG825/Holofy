@@ -1,9 +1,9 @@
 /**
- * Royalty-Free Global Multi-Script Fonts (SIL OFL: CN / EN / JP / KR) + On-Demand Local Font Loader + Font Weight Control.
+ * 100% Offline Cross-Platform System Default Font + On-Demand Local Font Loader (Chrome/Edge 103+) + Dynamic Weight Control.
  */
 
 export const DEFAULT_FONT_STACK =
-  '"Noto Sans SC", "Noto Sans JP", "Noto Sans KR", "Inter", "PingFang SC", "Microsoft YaHei", sans-serif';
+  '-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif';
 
 const WEIGHT_LABELS = {
   100: '极细 Thin',
@@ -17,36 +17,11 @@ const WEIGHT_LABELS = {
   900: '黑体 Black'
 };
 
-const ROYALTY_FREE_FONTS = [
+const BUILTIN_DEFAULT_FONTS = [
   {
-    label: '思源黑体（默认现代）',
+    label: '默认字体',
     stack: DEFAULT_FONT_STACK,
-    weights: [300, 400, 500, 600, 700, 900]
-  },
-  {
-    label: '思源宋体（典雅衬线）',
-    stack: '"Noto Serif SC", "Noto Serif JP", "Noto Serif KR", "Songti SC", Georgia, serif',
-    weights: [400, 500, 600, 700, 900]
-  },
-  {
-    label: '圆润展示体（潮流圆体）',
-    stack: '"ZCOOL QingKe HuangYou", "M PLUS Rounded 1c", "Jua", "Noto Sans SC", sans-serif',
-    weights: [400]
-  },
-  {
-    label: '雅致人文体（文艺雕版）',
-    stack: '"ZCOOL XiaoWei", "Shippori Mincho", "Gowun Batang", "Noto Serif SC", serif',
-    weights: [400]
-  },
-  {
-    label: '东方书法体（行楷笔意）',
-    stack: '"Ma Shan Zheng", "Yuji Syuku", "Gowun Dodum", "Noto Serif SC", cursive, serif',
-    weights: [400]
-  },
-  {
-    label: '几何科技体（赛博无衬）',
-    stack: '"Space Grotesk", "Noto Sans SC", "Noto Sans JP", "Noto Sans KR", sans-serif',
-    weights: [400, 500, 600, 700]
+    weights: [100, 200, 300, 400, 500, 600, 700, 800, 900]
   }
 ];
 
@@ -108,7 +83,13 @@ export function initFontPickers({ $, state, customSelects, refreshAllCardOverlay
   const backSel = $('sel-back-font');
   const frontWeightSel = $('sel-front-weight');
   const backWeightSel = $('sel-back-weight');
-  let fontList = [...ROYALTY_FREE_FONTS];
+  const scanBtn = $('btn-load-local-fonts') || $('btn-scan-front-fonts');
+  const supportsLocalFonts = typeof window.queryLocalFonts === 'function';
+  let fontList = [...BUILTIN_DEFAULT_FONTS];
+
+  if (!supportsLocalFonts) {
+    scanBtn?.classList.add('hidden');
+  }
 
   const findFontByStack = (stack) => fontList.find((f) => f.stack === stack) || fontList[0];
 
@@ -136,11 +117,9 @@ export function initFontPickers({ $, state, customSelects, refreshAllCardOverlay
   function refreshWithFontLoad(fontStack, weight) {
     refreshAllCardOverlays();
     if (!document.fonts?.load || !fontStack) return;
-    const primary = fontStack.split(',')[0]?.trim();
-    if (!primary) return;
     const sampleText = `${state.meta.title || ''}${state.meta.subtitle || ''}${state.meta.backHeader || ''}${state.meta.backNote || ''}闪卡Aa`;
     document.fonts
-      .load(`${weight || 400} 48px ${primary}`, sampleText)
+      .load(`${weight || 400} 48px ${fontStack}`, sampleText)
       .then(() => refreshAllCardOverlays())
       .catch(() => {});
   }
@@ -167,29 +146,26 @@ export function initFontPickers({ $, state, customSelects, refreshAllCardOverlay
     refreshWithFontLoad(state.meta.backFont, state.meta.backWeight);
   });
 
-  // Re-render card typography once remote SIL OFL web fonts finish downloading
   if (document.fonts?.ready) {
     document.fonts.ready.then(() => refreshAllCardOverlays());
   }
-  document.fonts?.addEventListener?.('loadingdone', () => refreshAllCardOverlays());
 
   async function scanLocalFonts() {
-    if (typeof window.queryLocalFonts !== 'function') {
-      showToast('当前浏览器不支持读取本机全部字体，已内置 6 款免费商用多语种字体');
+    if (!supportsLocalFonts) {
+      scanBtn?.classList.add('hidden');
       return;
     }
     try {
       const localFonts = await window.queryLocalFonts();
-      const builtinKeys = new Set(ROYALTY_FREE_FONTS.map((f) => f.label.toLowerCase()));
       const familyMap = new Map();
       for (const item of localFonts) {
         const fam = (item.family || '').trim();
         const key = fam.toLowerCase();
-        if (!fam || builtinKeys.has(key)) continue;
+        if (!fam) continue;
         if (!familyMap.has(key)) {
           familyMap.set(key, {
             label: fam,
-            stack: `"${fam.replace(/"/g, '')}", "Noto Sans SC", "Noto Sans JP", "Noto Sans KR", sans-serif`,
+            stack: `"${fam.replace(/["\\]/g, '')}", ${DEFAULT_FONT_STACK}`,
             weightSet: new Set()
           });
         }
@@ -206,14 +182,13 @@ export function initFontPickers({ $, state, customSelects, refreshAllCardOverlay
         if (aCjk !== bCjk) return aCjk - bCjk;
         return a.label.localeCompare(b.label, 'zh-CN');
       });
-      fontList = [...ROYALTY_FREE_FONTS, ...discovered];
+      fontList = [...BUILTIN_DEFAULT_FONTS, ...discovered];
       populateFontSelect(frontSel, fontList, state.meta.frontFont);
       populateFontSelect(backSel, fontList, state.meta.backFont);
       customSelects.refreshSelect(frontSel);
       customSelects.refreshSelect(backSel);
       syncFrontWeights(state.meta.frontWeight);
       syncBackWeights(state.meta.backWeight);
-      const scanBtn = $('btn-scan-front-fonts');
       if (scanBtn) {
         scanBtn.textContent = `已加载 ${discovered.length} 款`;
         scanBtn.title = `已加载 ${discovered.length} 款本机字体，点击重新扫描`;
@@ -221,12 +196,12 @@ export function initFontPickers({ $, state, customSelects, refreshAllCardOverlay
       showToast(`已加载 ${discovered.length} 款本机字体（正背面通用，已匹配可用字重）`);
     } catch (err) {
       if (err?.name === 'NotAllowedError') {
-        showToast('未授予本机字体访问权限，继续使用内置免版税字体');
+        showToast('未授予本机字体访问权限，继续使用默认字体');
       } else {
-        showToast('本机字体读取失败，已保留内置免版税字体');
+        showToast('本机字体读取失败，已保留默认字体');
       }
     }
   }
 
-  $('btn-scan-front-fonts')?.addEventListener('click', scanLocalFonts);
+  scanBtn?.addEventListener('click', scanLocalFonts);
 }

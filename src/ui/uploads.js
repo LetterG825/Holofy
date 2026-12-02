@@ -11,6 +11,23 @@ import {
   renderImageWithPlacement
 } from '../canvas/frame-text.js';
 
+const MAX_SAFE_SOURCE_EDGE = 4096;
+
+export function capSourceImageResolution(img, maxEdge = MAX_SAFE_SOURCE_EDGE) {
+  const iw = img.naturalWidth || img.width || 0;
+  const ih = img.naturalHeight || img.height || 0;
+  if (!iw || !ih || Math.max(iw, ih) <= maxEdge) return img;
+  const scale = maxEdge / Math.max(iw, ih);
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(iw * scale));
+  c.height = Math.max(1, Math.round(ih * scale));
+  const ctx = c.getContext('2d');
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(img, 0, 0, c.width, c.height);
+  return c;
+}
+
 export function loadFileAsImage(file) {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
@@ -120,15 +137,20 @@ export function bindUploadControls({ $, state, engine, builtinSources, ensureLen
   setThumb('imageA', state.canvases.imageA);
   setThumb('imageB', state.canvases.imageB);
 
+  const slotSeq = { background: 0, subject: 0, lineart: 0, imageA: 0, imageB: 0 };
+
   async function handleSlotFile(slot, file) {
     if (!file || !file.type.startsWith('image/')) {
       showToast('仅支持 PNG、JPG、WebP 格式图片');
       return;
     }
 
+    const seq = ++slotSeq[slot];
     try {
-      const img = await loadFileAsImage(file);
-      const info = inspectImageAlpha(img);
+      const rawImg = await loadFileAsImage(file);
+      if (seq !== slotSeq[slot]) return;
+      const info = inspectImageAlpha(rawImg);
+      const img = capSourceImageResolution(rawImg);
 
       if (slot === 'background') {
         state.sources.background = img;
@@ -210,6 +232,9 @@ export function bindUploadControls({ $, state, engine, builtinSources, ensureLen
   });
 
   $('btn-reset-holo-demo').addEventListener('click', () => {
+    ++slotSeq.background;
+    ++slotSeq.subject;
+    ++slotSeq.lineart;
     state.sources.background = builtinSources.background;
     state.sources.subject = builtinSources.subject;
     state.sources.lineart = builtinSources.lineart;
@@ -226,7 +251,10 @@ export function bindUploadControls({ $, state, engine, builtinSources, ensureLen
   });
 
   $('btn-reset-lent-demo').addEventListener('click', async () => {
+    const seqA = ++slotSeq.imageA;
+    const seqB = ++slotSeq.imageB;
     if (ensureLenticularPresets) await ensureLenticularPresets();
+    if (seqA !== slotSeq.imageA || seqB !== slotSeq.imageB) return;
     state.sources.imageA = builtinSources.imageA;
     state.sources.imageB = builtinSources.imageB;
     applyNormalizedSlot('imageA');

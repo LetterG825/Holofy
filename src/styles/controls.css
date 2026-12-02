@@ -161,6 +161,16 @@
   cursor: pointer;
 }
 
+.hue-slider::-moz-range-thumb {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 2px solid #181c28;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+}
+
 .swatch-row {
   display: flex;
   align-items: center;

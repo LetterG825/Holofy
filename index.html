@@ -5,21 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="description" content="闪卡工坊 Holofy — 纯前端实时 3D 全息分层卡与双图光栅收藏卡制作工坊，支持多画幅智能抠图、光学微调与离线 HTML / 视频 / PNG 本地导出。" />
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23ff7eb3'/%3E%3Cstop offset='50%25' stop-color='%23ffd86f'/%3E%3Cstop offset='100%25' stop-color='%236ce5ff'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='10' y='4' width='44' height='56' rx='8' fill='%23121622' stroke='url(%23g)' stroke-width='4'/%3E%3Cpolygon points='32,16 36,28 48,32 36,36 32,48 28,36 16,32 28,28' fill='url(%23g)'/%3E%3C/svg%3E" />
-    <title>闪卡工坊 Holofy v1.7.0 · by @Letter_G</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&family=Jua&family=M+PLUS+Rounded+1c:wght@400;700&family=Ma+Shan+Zheng&family=Noto+Sans+JP:wght@300;400;500;600;700;900&family=Noto+Sans+KR:wght@300;400;500;600;700;900&family=Noto+Sans+SC:wght@300;400;500;600;700;900&family=Noto+Serif+JP:wght@400;500;600;700;900&family=Noto+Serif+KR:wght@400;500;600;700;900&family=Noto+Serif+SC:wght@400;500;600;700;900&family=Shippori+Mincho:wght@400;600;700&family=Space+Grotesk:wght@400;500;600;700&family=Yuji+Syuku&family=ZCOOL+QingKe+HuangYou&family=ZCOOL+XiaoWei&display=swap"
-      media="print"
-      onload="this.media='all'"
-    />
-    <noscript>
-      <link
-        rel="stylesheet"
-        href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&family=Jua&family=M+PLUS+Rounded+1c:wght@400;700&family=Ma+Shan+Zheng&family=Noto+Sans+JP:wght@300;400;500;600;700;900&family=Noto+Sans+KR:wght@300;400;500;600;700;900&family=Noto+Sans+SC:wght@300;400;500;600;700;900&family=Noto+Serif+JP:wght@400;500;600;700;900&family=Noto+Serif+KR:wght@400;500;600;700;900&family=Noto+Serif+SC:wght@400;500;600;700;900&family=Shippori+Mincho:wght@400;600;700&family=Space+Grotesk:wght@400;500;600;700&family=Yuji+Syuku&family=ZCOOL+QingKe+HuangYou&family=ZCOOL+XiaoWei&display=swap"
-      />
-    </noscript>
+    <title>闪卡工坊 Holofy v1.8.0 · by @Letter_G</title>
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body data-theme="dark">
@@ -29,7 +15,7 @@
           <div class="brand-badge">
             <span class="brand-dot" aria-hidden="true"></span>
             <span class="brand-name">闪卡工坊 Holofy</span>
-            <span class="brand-ver">v1.7.0</span>
+            <span class="brand-ver">v1.8.0</span>
             <span class="brand-author">by @Letter_G</span>
           </div>
           <div class="stage-top-actions">
@@ -300,19 +286,19 @@
 
                 <div class="slider-item">
                   <div class="slider-head"><label for="sl-foil">全息强度</label><output id="val-foil">68%</output></div>
-                  <input type="range" id="sl-foil" min="0" max="1.4" step="0.02" value="0.68" />
+                  <input type="range" id="sl-foil" min="0" max="1.4" step="0.01" value="0.68" />
                 </div>
                 <div class="slider-item">
                   <div class="slider-head"><label for="sl-sparkle">星点密度</label><output id="val-sparkle">48%</output></div>
-                  <input type="range" id="sl-sparkle" min="0" max="1.4" step="0.02" value="0.48" />
+                  <input type="range" id="sl-sparkle" min="0" max="1.4" step="0.01" value="0.48" />
                 </div>
                 <div class="slider-item">
                   <div class="slider-head"><label for="sl-line-glow">轮廓辉光</label><output id="val-line-glow">50%</output></div>
-                  <input type="range" id="sl-line-glow" min="0" max="1.4" step="0.02" value="0.50" />
+                  <input type="range" id="sl-line-glow" min="0" max="1.4" step="0.01" value="0.50" />
                 </div>
                 <div class="slider-item">
                   <div class="slider-head"><label for="sl-mood-dark">暗调压暗</label><output id="val-mood-dark">0%</output></div>
-                  <input type="range" id="sl-mood-dark" min="0" max="0.8" step="0.02" value="0.00" />
+                  <input type="range" id="sl-mood-dark" min="0" max="0.8" step="0.01" value="0.00" />
                 </div>
               </div>
 
@@ -336,15 +322,15 @@
                 </div>
                 <div class="slider-item">
                   <div class="slider-head"><label for="sl-glare">反光强度</label><output id="val-glare">42%</output></div>
-                  <input type="range" id="sl-glare" min="0" max="1.4" step="0.05" value="0.42" />
+                  <input type="range" id="sl-glare" min="0" max="1.4" step="0.01" value="0.42" />
                 </div>
                 <div class="slider-item">
                   <div class="slider-head"><label for="sl-gloss">表面光泽</label><output id="val-gloss">62%</output></div>
-                  <input type="range" id="sl-gloss" min="0" max="1.4" step="0.05" value="0.62" />
+                  <input type="range" id="sl-gloss" min="0" max="1.4" step="0.01" value="0.62" />
                 </div>
                 <div class="slider-item">
                   <div class="slider-head"><label for="sl-edge-sweep">边框流光</label><output id="val-edge-sweep">50%</output></div>
-                  <input type="range" id="sl-edge-sweep" min="0" max="1.5" step="0.05" value="0.50" />
+                  <input type="range" id="sl-edge-sweep" min="0" max="1.5" step="0.01" value="0.50" />
                 </div>
               </div>
 
@@ -352,11 +338,11 @@
                 <div class="section-head"><span class="section-title">立体景深</span></div>
                 <div class="slider-item">
                   <div class="slider-head"><label for="sl-depth">主体景深</label><output id="val-depth">0.42</output></div>
-                  <input type="range" id="sl-depth" min="0" max="0.95" step="0.02" value="0.42" />
+                  <input type="range" id="sl-depth" min="0" max="0.96" step="0.01" value="0.42" />
                 </div>
                 <div class="slider-item">
                   <div class="slider-head"><label for="sl-bg-depth">背景景深</label><output id="val-bg-depth">-0.26</output></div>
-                  <input type="range" id="sl-bg-depth" min="-0.65" max="0" step="0.02" value="-0.26" />
+                  <input type="range" id="sl-bg-depth" min="-0.66" max="0" step="0.02" value="-0.26" />
                 </div>
                 <div class="slider-item">
                   <div class="slider-head"><label for="sl-scale">主体缩放</label><output id="val-scale">100%</output></div>
@@ -382,8 +368,8 @@
                   <input type="range" id="sl-lent-flip" min="10" max="40" step="1" value="24" />
                 </div>
                 <div class="slider-item">
-                  <div class="slider-head"><label for="sl-lent-soft">过渡柔和度</label><output id="val-lent-soft">0.22</output></div>
-                  <input type="range" id="sl-lent-soft" min="0.06" max="0.48" step="0.02" value="0.22" />
+                  <div class="slider-head"><label for="sl-lent-soft">过渡柔和度</label><output id="val-lent-soft">0.24</output></div>
+                  <input type="range" id="sl-lent-soft" min="0.06" max="0.48" step="0.01" value="0.24" />
                 </div>
                 <div class="slider-item">
                   <div class="slider-head"><label for="sl-lent-pitch">光栅密度</label><output id="val-lent-pitch">72</output></div>
@@ -391,19 +377,19 @@
                 </div>
                 <div class="slider-item">
                   <div class="slider-head"><label for="sl-lent-gloss">表面光泽</label><output id="val-lent-gloss">55%</output></div>
-                  <input type="range" id="sl-lent-gloss" min="0" max="1.6" step="0.05" value="0.55" />
+                  <input type="range" id="sl-lent-gloss" min="0" max="1.6" step="0.01" value="0.55" />
                 </div>
                 <div class="slider-item">
                   <div class="slider-head"><label for="sl-lent-foil">全息强度</label><output id="val-lent-foil">45%</output></div>
-                  <input type="range" id="sl-lent-foil" min="0" max="1.5" step="0.05" value="0.45" />
+                  <input type="range" id="sl-lent-foil" min="0" max="1.5" step="0.01" value="0.45" />
                 </div>
                 <div class="slider-item">
-                  <div class="slider-head"><label for="sl-lent-particles">星点密度</label><output id="val-lent-particles">25%</output></div>
-                  <input type="range" id="sl-lent-particles" min="0" max="1.5" step="0.05" value="0.25" />
+                  <div class="slider-head"><label for="sl-lent-particles">星点密度</label><output id="val-lent-particles">18%</output></div>
+                  <input type="range" id="sl-lent-particles" min="0" max="1.5" step="0.01" value="0.18" />
                 </div>
                 <div class="slider-item">
                   <div class="slider-head"><label for="sl-lent-glow">轮廓辉光</label><output id="val-lent-glow">0%</output></div>
-                  <input type="range" id="sl-lent-glow" min="0" max="1.5" step="0.05" value="0.00" />
+                  <input type="range" id="sl-lent-glow" min="0" max="1.5" step="0.01" value="0.00" />
                 </div>
               </div>
             </div>
@@ -445,7 +431,7 @@
             <div class="panel-section first">
               <div class="section-head">
                 <span class="section-title">正面设计</span>
-                <button type="button" class="mini-btn" id="btn-scan-front-fonts">读取本机字体</button>
+                <button type="button" class="mini-btn" id="btn-load-local-fonts">读取本机字体</button>
               </div>
               <div class="form-row-font">
                 <div class="form-group"><label for="sel-front-font">正面字体</label><select id="sel-front-font"></select></div>

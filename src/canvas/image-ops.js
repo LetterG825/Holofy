@@ -55,25 +55,36 @@ export function roundRect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
-export function wrapText(ctx, text, cx, startY, maxWidth, lineHeight) {
+export function wrapText(ctx, text, cx, startY, maxWidth, lineHeight, maxBottomY = Infinity) {
   const paragraphs = text.split('\n');
-  let y = startY;
+  const lines = [];
   for (const para of paragraphs) {
     let line = '';
     for (const ch of para) {
       const test = line + ch;
       if (ctx.measureText(test).width > maxWidth && line.length > 0) {
-        ctx.fillText(line, cx, y);
+        lines.push(line);
         line = ch;
-        y += lineHeight;
       } else {
         line = test;
       }
     }
-    if (line) {
-      ctx.fillText(line, cx, y);
-      y += lineHeight;
+    if (line) lines.push(line);
+  }
+  if (lines.length === 0) return;
+  const maxLines = Number.isFinite(maxBottomY)
+    ? Math.max(1, Math.floor((maxBottomY - startY) / lineHeight) + 1)
+    : lines.length;
+  const count = Math.min(lines.length, maxLines);
+  for (let i = 0; i < count; i++) {
+    let out = lines[i];
+    if (i === count - 1 && lines.length > maxLines) {
+      while (out.length > 0 && ctx.measureText(`${out}…`).width > maxWidth) {
+        out = out.slice(0, -1);
+      }
+      out = `${out}…`;
     }
+    ctx.fillText(out, cx, startY + i * lineHeight, maxWidth);
   }
 }
 
@@ -291,37 +302,50 @@ export function computeSmartSubjectPlacement(subjectImg, targetW, targetH) {
   let dx;
   let dy;
 
+  const resolveHorizontalX = (sc) => {
+    if (b.touchesLeft && !b.touchesRight) return -b.minX * sc;
+    if (b.touchesRight && !b.touchesLeft) return targetW - b.maxX * sc;
+    return targetW * 0.5 - b.bcx * sc;
+  };
+
   if (b.touchesBottom && !b.touchesTop) {
     // Bottom-cropped bust/half-body: stay flush to bottom edge, scale heroically without clipping head
     const maxW = targetW * (cardRatio < 0.65 ? 0.96 : cardRatio > 1.25 ? 0.76 : 0.92);
     const maxH = targetH * (cardRatio > 1.45 ? 1.06 : cardRatio > 1.15 ? 0.96 : 0.90);
-    scale = Math.min(maxW / b.bw, maxH / b.bh);
-    dx = targetW * 0.5 - b.bcx * scale;
-    if (b.touchesLeft && !b.touchesRight) dx = -b.minX * scale;
-    else if (b.touchesRight && !b.touchesLeft) dx = targetW - b.maxX * scale;
+    scale = b.touchesLeft && b.touchesRight ? Math.max(targetW / b.bw, maxH / b.bh) : Math.min(maxW / b.bw, maxH / b.bh);
+    dx = resolveHorizontalX(scale);
     dy = targetH - b.maxY * scale;
     // Guarantee head/top never gets cropped on ultra-wide landscape ratios
     const topPos = b.minY * scale + dy;
     const minTop = targetH * 0.055;
     if (topPos < minTop) dy += minTop - topPos;
   } else if (b.touchesTop && !b.touchesBottom) {
-    scale = Math.min((targetW * 0.90) / b.bw, (targetH * 0.84) / b.bh);
-    dx = targetW * 0.5 - b.bcx * scale;
+    const maxW = targetW * 0.90;
+    const maxH = targetH * 0.84;
+    scale = b.touchesLeft && b.touchesRight ? Math.max(targetW / b.bw, maxH / b.bh) : Math.min(maxW / b.bw, maxH / b.bh);
+    dx = resolveHorizontalX(scale);
     dy = -b.minY * scale;
   } else if (!b.touchesTop && !b.touchesBottom) {
-    // Floating or full-body isolated subject: optically center above bottom title area
+    // Floating, side-flush, or full-body subject: respect left/right flush edges and optically center Y
     const availW = targetW * (cardRatio > 1.25 ? 0.78 : 0.86);
     const availH = targetH * (cardRatio > 1.25 ? 0.78 : 0.74);
-    scale = Math.min(availW / b.bw, availH / b.bh);
-    dx = targetW * 0.5 - b.bcx * scale;
+    if (b.touchesLeft && b.touchesRight) {
+      scale = targetW / b.bw;
+    } else if (b.touchesLeft || b.touchesRight) {
+      scale = Math.min((targetW * 0.90) / b.bw, (targetH * 0.84) / b.bh);
+    } else {
+      scale = Math.min(availW / b.bw, availH / b.bh);
+    }
+    dx = resolveHorizontalX(scale);
     const opticalY = targetH * (cardRatio > 1.25 ? 0.45 : 0.46);
     dy = opticalY - b.bcy * scale;
     if (b.minY * scale + dy < targetH * 0.07) dy = targetH * 0.07 - b.minY * scale;
     if (b.maxY * scale + dy > targetH * 0.88) dy = targetH * 0.88 - b.maxY * scale;
   } else {
-    scale = Math.min((targetW * 0.94) / b.bw, (targetH * 0.94) / b.bh);
-    dx = targetW * 0.5 - b.bcx * scale;
-    dy = targetH * 0.5 - b.bcy * scale;
+    // Top + Bottom dual-flush subject: span full targetH so neither top nor bottom cut edge detaches
+    scale = b.touchesLeft && b.touchesRight ? Math.max(targetW / b.bw, targetH / b.bh) : targetH / b.bh;
+    dx = resolveHorizontalX(scale);
+    dy = -b.minY * scale;
   }
 
   return { dx, dy, dw: b.iw * scale, dh: b.ih * scale, scale };

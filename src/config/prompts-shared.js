@@ -1,6 +1,6 @@
 /**
- * Shared v1.7.0 Studio Layout & Material Spec Blocks for Meta-Prompts.
- * Brand-agnostic, zero emojis, 100% synced with the v1.7.0 UI tabs and controls.
+ * Shared v1.8.0 Studio Layout & Material Spec Blocks for Meta-Prompts.
+ * Brand-agnostic, zero emojis, 100% synced with the v1.8.0 UI tabs and controls.
  */
 
 export const SHARED_LAYOUT_SPEC = `### 版式参数建议（对应工坊「版式」页签）
@@ -29,5 +29,5 @@ export const SHARED_HOLO_MATERIAL_SPEC = `### 材质与切边参数建议（对�
 
 export const SHARED_LENT_MATERIAL_SPEC = `### 材质与切边参数建议（对应工坊「材质」页签）
 - **光栅预设**（6 选 1）：经典双面闪切 / 柔光渐变过渡 / 星芒粒子跃迁 / 锐利快速切换 / 高频微栅闪卡 / 纯净双图原画
-- **光栅微调建议**：推荐 **切换角度**（10°–40°，默认 24°）与 **过渡柔和度**（0.06–0.48，默认 0.22）
+- **光栅微调建议**：推荐 **切换角度**（10°–40°，默认 24°）与 **过渡柔和度**（0.06–0.48，默认 0.24）
 - **实体切边**：从 6 种 **切边样式** 中推荐 1 种（纯色金属 / 双色渐变 / 全息虹彩 / 拉丝镀铬 / 流动霓虹 / 锻打锤纹），附 **切边主色**（\`#RRGGBB\`）及可选 **切边辅色**（\`#RRGGBB\`），并给出 **卡片厚度** 建议（0.2–2.4 mm，默认 1.0 mm）`;

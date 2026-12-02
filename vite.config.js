@@ -50,6 +50,7 @@ export default defineConfig({
     strictPort: false
   },
   build: {
+    chunkSizeWarningLimit: 650,
     rollupOptions: {
       output: {
         manualChunks: {

@@ -42,7 +42,7 @@ vec4 evalHoloLayer(vec2 uv, vec2 bu, vec3 Vopt, float viewYaw, float viewPitch, 
     // 1: 碎镜棱镜
     vec2 prism = crackedIcePrism(pUv, Vopt);
     vec3 shardColor = getFoilColor(prism.y + isB * 0.26);
-    float prismVis = pow(prism.x, 1.32) * (0.10 + 0.90 * lightWindow);
+    float prismVis = pow(max(prism.x, 0.0), 1.32) * (0.10 + 0.90 * lightWindow);
     foilOverlayAmt = uFoil * (0.05 + prismVis * 0.16);
     patternGlow = shardColor * (prismVis * 0.30 + beamSharp * 0.10) * uFoil;
   } else if (uHoloPattern < 2.5) {
@@ -77,7 +77,7 @@ vec4 evalHoloLayer(vec2 uv, vec2 bu, vec3 Vopt, float viewYaw, float viewPitch, 
     vec2 pc = vec2(uv.x - 0.5, (uv.y - 0.5) * uAspect);
     float dist = length(pc);
     float wave = 0.5 + 0.5 * aaSin(dist * 54.0 - (Vopt.x * 6.2 - Vopt.y * 5.8) + noise(pc * 5.5) * 2.0 + isB * 3.14159);
-    float crest = pow(wave, 3.0) * (0.12 + 0.88 * lightWindow);
+    float crest = pow(max(wave, 0.0), 3.0) * (0.12 + 0.88 * lightWindow);
     vec3 waveCol = getFoilColor(dist * 1.5 + Vopt.x * 1.2 - Vopt.y * 1.1 + isB * 0.28);
     foilOverlayAmt = uFoil * (0.05 + crest * 0.13);
     patternGlow = waveCol * (crest * 0.26 + beamSharp * 0.10) * uFoil;
@@ -99,10 +99,10 @@ vec4 evalHoloLayer(vec2 uv, vec2 bu, vec3 Vopt, float viewYaw, float viewPitch, 
     // 7: 旋涡星云
     vec2 pc = vec2(uv.x - 0.5, (uv.y - 0.5) * uAspect);
     float r = length(pc);
-    float ang = atan(pc.y, pc.x);
+    float ang = r > 1e-5 ? atan(pc.y, pc.x) : 0.0;
     float dirSign = mix(1.0, -1.0, isB);
     float swirl = 0.5 + 0.5 * aaSinAngle(ang, 5.0 * dirSign, r * 24.0 - Vopt.x * 6.8 + Vopt.y * 6.2 + isB * 3.14159);
-    float arms = pow(swirl, 3.8) * smoothstep(0.04, 0.28, r);
+    float arms = pow(max(swirl, 0.0), 3.8) * smoothstep(0.04, 0.28, r);
     vec3 swCol = getFoilColor(ang * 0.31831 + r * 1.2 + Vopt.x * 1.1 - Vopt.y * 0.9 + isB * 0.30);
     foilOverlayAmt = uFoil * (0.05 + arms * 0.13);
     patternGlow = swCol * (arms * (0.14 + 0.86 * lightWindow) * 0.34 + beamSharp * 0.10) * uFoil;
@@ -113,7 +113,7 @@ vec4 evalHoloLayer(vec2 uv, vec2 bu, vec3 Vopt, float viewYaw, float viewPitch, 
     vec3 hx = hexGrid(hq);
     float edgeLine = (1.0 - smoothstep(0.02, 0.10, hx.x)) * fade;
     float cellRnd = hash(hx.yz);
-    float cellFlash = pow(0.5 + 0.5 * sin(cellRnd * 14.0 + Vopt.x * 7.2 - Vopt.y * 6.8), 4.2);
+    float cellFlash = pow(max(0.5 + 0.5 * sin(cellRnd * 14.0 + Vopt.x * 7.2 - Vopt.y * 6.8), 0.0), 4.2);
     vec3 hexCol = getFoilColor(cellRnd * 0.75 + Vopt.x * 1.3 - Vopt.y * 1.1 + isB * 0.26);
     float vis = (edgeLine * 0.52 + cellFlash * 0.46) * (0.12 + 0.88 * lightWindow);
     foilOverlayAmt = uFoil * (0.04 + cellFlash * 0.12);
@@ -133,13 +133,13 @@ vec4 evalHoloLayer(vec2 uv, vec2 bu, vec3 Vopt, float viewYaw, float viewPitch, 
     // 10: 放射光束 (Sunburst Radial Diffraction with Interleaved Dual-Group Spoke Switching!)
     vec2 dc = vec2((uv.x - 0.5) * 0.92, (uv.y - 0.58) * 0.92 * uAspect);
     float r = length(dc);
-    float ang = atan(dc.y, dc.x) + isB * 0.112;
+    float ang = (r > 1e-5 ? atan(dc.y, dc.x) : 0.0) + isB * 0.112;
     vec2 dirU = vec2(cos(ang), sin(ang));
     float rayCoarse = noise(dirU * 5.2 + vec2(Vopt.x * 1.35, -Vopt.y * 1.25) + isB * vec2(6.4, 2.7));
     float rayMed = noise(dirU * 14.0 - vec2(Vopt.x * 1.85, Vopt.y * 1.65) + vec2(3.7, 1.9) + isB * vec2(4.1, 8.3));
     float rayFine = 0.5 + 0.5 * aaSinAngle(ang, 28.0, Vopt.x * 5.4 - Vopt.y * 4.8 + isB * 3.14159);
     float spokes = pow(clamp(rayCoarse * 0.40 + rayMed * 0.36 + rayFine * 0.32, 0.0, 1.0), 1.60);
-    float fineStreaks = pow(rayFine, 2.3) * (0.48 + 0.52 * rayMed);
+    float fineStreaks = pow(max(rayFine, 0.0), 2.3) * (0.48 + 0.52 * rayMed);
     float radialEnv = smoothstep(0.02, 0.16, r) * (1.0 - smoothstep(0.68, 1.32, r));
     float coreHalo = exp(-r * 2.8) * 0.32;
     vec3 sunCol = getFoilColor(ang * 0.31831 + Vopt.x * 1.25 - Vopt.y * 1.15 + r * 0.14 + isB * 0.34);
@@ -230,7 +230,7 @@ void main() {
 
   vec4 frameTex = texture2D(tFrame, uv);
   float frameBright = smoothstep(0.18, 0.48, dot(frameTex.rgb, vec3(0.299, 0.587, 0.114)));
-  float edgePulse = pow(0.5 + 0.5 * sin((uv.x * 2.1 + uv.y * 1.6 + viewYaw * 2.8 - viewPitch * 2.2) * 3.14159), 10.0);
+  float edgePulse = pow(max(0.5 + 0.5 * sin((uv.x * 2.1 + uv.y * 1.6 + viewYaw * 2.8 - viewPitch * 2.2) * 3.14159), 0.0), 10.0);
   vec3 stampedFrame = frameTex.rgb * (0.96 + (cardSheen * 0.42 + edgePulse * uEdgeSweep * 0.72) * frameBright) +
                       foilColor * (beamSharp * 0.24 + edgePulse * uEdgeSweep * 0.42) * max(uFoil, 0.28) * frameBright;
 
@@ -300,7 +300,7 @@ void main() {
     glareAdd = vec3(1.0, 0.98, 0.94) * (spikeH + spikeV + core);
   } else if (uGlareStyle < 4.5) {
     // 4: 镀膜偏振
-    float fresnel = pow(1.0 - clamp(V.z, 0.0, 1.0), 1.8);
+    float fresnel = pow(max(1.0 - clamp(V.z, 0.0, 1.0), 0.0), 1.8);
     float arPhase = (uv.x - 0.5) * 0.55 + (uv.y - 0.5) * 0.65 + V.x * 1.1 - V.y * 0.8;
     vec3 arCoat = mix(vec3(0.24, 0.88, 0.72), vec3(0.72, 0.36, 0.96), 0.5 + 0.5 * sin(arPhase * 3.14159));
     float sheenBand = exp(-arPhase * arPhase * 5.5) * 0.14;
@@ -317,10 +317,17 @@ void main() {
   if (uEdgeMode > 0.5 && uEdgeMode < 1.5) {
     lipColor = mix(uEdgeColor2, uEdgeColor1, uv.y);
   } else if (uEdgeMode >= 1.5 && uEdgeMode < 2.5) {
-    lipColor = foilColor;
+    float ePhase = uv.y * 0.85 + uv.x * 0.45 + V.x * 1.6 - V.y * 0.9;
+    lipColor = cyclicCos(ePhase, vec3(0.65, 0.62, 0.70), vec3(0.35, 0.35, 0.30), vec3(1.0), vec3(0.0, 0.33, 0.67));
+  } else if (uEdgeMode >= 2.5 && uEdgeMode < 3.5) {
+    float brush = 0.88 + 0.12 * aaSin(uv.y * 180.0 + uv.x * 60.0);
+    lipColor = mix(uEdgeColor1 * 0.55, vec3(1.0), clamp(cardSheen * 0.85, 0.0, 0.78)) * brush;
   } else if (uEdgeMode >= 3.5 && uEdgeMode < 4.5) {
     float nf = 0.5 + 0.5 * sin(uv.y * 6.283 + viewYaw * 3.6 - viewPitch * 2.4 + uv.x * 3.14);
     lipColor = mix(uEdgeColor2, uEdgeColor1, nf) * 1.2;
+  } else if (uEdgeMode >= 4.5) {
+    float facet = smoothstep(0.28, 0.76, noise(vec2(uv.x * 24.0, uv.y * 76.0)));
+    lipColor = uEdgeColor1 * (0.65 + facet * 0.55);
   }
   col = mix(col, col * 0.85 + lipColor * (0.28 + cardSheen * 0.40), cutLip * 0.52);
 
@@ -333,7 +340,7 @@ export const HOLO_EDGE_FRAGMENT = HOLO_SHARED + /* glsl */ `
 void main() {
   vec2 uv = vUv;
   vec3 V = normalize(vec3(uView.x, -uView.y, max(abs(uView.z), 0.15)));
-  float sheen = pow(0.5 + 0.5 * sin((uv.y * 1.8 + uv.x * 1.2 + V.x * 2.5 - V.y * 1.8) * 3.14159), 4.0);
+  float sheen = pow(max(0.5 + 0.5 * sin((uv.y * 1.8 + uv.x * 1.2 + V.x * 2.5 - V.y * 1.8) * 3.14159), 0.0), 4.0);
   vec3 baseCol;
 
   if (uEdgeMode < 0.5) {
@@ -346,13 +353,13 @@ void main() {
     baseCol = cyclicCos(phase, vec3(0.65, 0.62, 0.70), vec3(0.35, 0.35, 0.30), vec3(1.0), vec3(0.0, 0.33, 0.67)) * (0.82 + sheen * 0.45);
   } else if (uEdgeMode < 3.5) {
     float brush = 0.88 + 0.12 * aaSin(uv.y * 180.0 + uv.x * 60.0);
-    baseCol = mix(uEdgeColor1 * 0.55, vec3(1.0), pow(sheen, 2.2) * 0.78) * brush;
+    baseCol = mix(uEdgeColor1 * 0.55, vec3(1.0), pow(max(sheen, 0.0), 2.2) * 0.78) * brush;
   } else if (uEdgeMode < 4.5) {
     float flow = 0.5 + 0.5 * sin((uv.y * 2.2 + uv.x * 1.4 + V.x * 2.4 - V.y * 1.8) * 6.283);
-    baseCol = mix(uEdgeColor2, uEdgeColor1, flow) * (0.88 + pow(flow, 2.0) * 0.52 + sheen * 0.25);
+    baseCol = mix(uEdgeColor2, uEdgeColor1, flow) * (0.88 + pow(max(flow, 0.0), 2.0) * 0.52 + sheen * 0.25);
   } else {
     float facet = smoothstep(0.28, 0.76, noise(vec2(uv.x * 24.0, uv.y * 76.0)));
-    baseCol = uEdgeColor1 * (0.54 + facet * 0.48 + pow(facet * sheen, 1.5) * 0.55);
+    baseCol = uEdgeColor1 * (0.54 + facet * 0.48 + pow(max(facet * sheen, 0.0), 1.5) * 0.55);
   }
 
   gl_FragColor = vec4(pow(max(baseCol, vec3(0.0)), vec3(2.2)), 1.0);
@@ -385,7 +392,9 @@ void main() {
   float diffPhase = vUv.x * 0.65 - vUv.y * 0.42 + V.x * 1.8 - V.y * 1.0;
   vec3 holo = getFoilColor(diffPhase);
 
-  float borderDist = max(abs(p.x), abs(p.y));
+  vec2 edgeScale = vec2(max(1.0 / max(uAspect, 0.001), 1.0), max(uAspect, 1.0));
+  vec2 edgeMargin = (vec2(0.5) - abs(p)) * edgeScale;
+  float borderDist = 0.5 - min(edgeMargin.x, edgeMargin.y);
   float borderFW = max(fwidth(borderDist), 0.0008);
   float border = smoothstep(0.468 - borderFW, 0.468 + borderFW, borderDist);
   col = mix(col, mix(uAccent * 0.85, holo * 0.72, 0.35), border);

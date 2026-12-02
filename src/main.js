@@ -15,7 +15,7 @@ import { HOLO_PRESETS, LENT_PRESETS } from './config/presets.js';
 import { createColorAndGradientUI } from './ui/color-picker.js';
 import { initCustomSelects } from './ui/custom-select.js';
 import { DEFAULT_FONT_STACK, initFontPickers } from './ui/font-picker.js';
-import { bindUploadControls, loadFileAsImage, renderSlotCanvas } from './ui/uploads.js';
+import { bindUploadControls, capSourceImageResolution, loadFileAsImage, renderSlotCanvas } from './ui/uploads.js';
 import { bindExportsAndPromptsUI } from './ui/exports-ui.js';
 
 const $ = (id) => document.getElementById(id);
@@ -30,8 +30,16 @@ function createBlankPlaceholderCanvas(w = 16, h = 16) {
 function renderFatalStageError(err) {
   const stage = $('stage');
   if (!stage) return;
+  stage.textContent = '';
+  const wrap = document.createElement('div');
+  wrap.className = 'stage-fatal-error';
+  const strong = document.createElement('strong');
+  strong.textContent = '3D 渲染引擎初始化失败';
+  const p = document.createElement('p');
   const msg = err?.message ? `（${err.message}）` : '';
-  stage.innerHTML = `<div class="stage-fatal-error"><strong>3D 渲染引擎初始化失败</strong><p>请确认当前浏览器已启用 WebGL2 与硬件加速，或刷新页面后重试${msg}</p></div>`;
+  p.textContent = `请确认当前浏览器已启用 WebGL2 与硬件加速，或刷新页面后重试${msg}`;
+  wrap.append(strong, p);
+  stage.appendChild(wrap);
 }
 
 // Upgrade native <select> controls synchronously on first paint so there is zero layout shift during async image loading
@@ -61,6 +69,7 @@ const state = {
   lineartAutoFromSubject: false,
   hasCustomLineart: false,
   metaBgIsDefault: true,
+  backNoteColorCustom: false,
   customEmblemImg: null,
   sources: { ...builtinSources },
   meta: {
@@ -115,6 +124,8 @@ const engine = new HoloCardStudioEngine($('stage'), state.canvases, (info) => {
   if (autoLabel) autoLabel.textContent = info.auto ? '暂停旋转' : '自动旋转';
   $('zoom-readout').textContent = `${info.zoomPercent}%`;
 }, state.layout);
+
+engine.setAccentColor(state.meta.accentColor);
 
 const initialMargins = computeSubjectSafeMargins(state.canvases.subject);
 engine.setSubjectSafeMargins(initialMargins.maxShiftX, initialMargins.maxShiftY);
@@ -190,10 +201,20 @@ function applyCanvasLayout() {
 }
 
 $('sel-orientation').addEventListener('change', (e) => {
+  if (engine._recordAnim) {
+    e.target.value = state.orientation;
+    showToast('正在录制展示视频，请稍候...');
+    return;
+  }
   state.orientation = e.target.value;
   applyCanvasLayout();
 });
 $('sel-aspect').addEventListener('change', (e) => {
+  if (engine._recordAnim) {
+    e.target.value = state.aspect;
+    showToast('正在录制展示视频，请稍候...');
+    return;
+  }
   state.aspect = e.target.value;
   applyCanvasLayout();
 });
@@ -217,6 +238,10 @@ function syncMetaInputs() {
 }
 
 function switchMode(mode) {
+  if (engine._recordAnim) {
+    showToast('正在录制展示视频，请稍候...');
+    return;
+  }
   colorUI.closeColorPalette();
   customSelects.closeMenu();
   state.mode = mode;
@@ -236,12 +261,12 @@ function switchMode(mode) {
     btn.setAttribute('aria-selected', String(active));
   });
 
-  if (isLent && state.meta.title === '落日孤影') {
+  if (isLent && state.meta.title === '落日孤影' && state.meta.subtitle === 'VICE SUNSET · DRIFTER') {
     state.meta.title = '落日霓夜';
     state.meta.subtitle = 'SUNSET TO SIREN';
     syncMetaInputs();
     refreshAllCardOverlays();
-  } else if (!isLent && state.meta.title === '落日霓夜') {
+  } else if (!isLent && state.meta.title === '落日霓夜' && state.meta.subtitle === 'SUNSET TO SIREN') {
     state.meta.title = '落日孤影';
     state.meta.subtitle = 'VICE SUNSET · DRIFTER';
     syncMetaInputs();
@@ -295,18 +320,27 @@ $('sel-back-emblem').addEventListener('change', (e) => {
   refreshAllCardOverlays();
 });
 
+let emblemLoadSeq = 0;
 $('btn-upload-back-emblem').addEventListener('click', () => $('inp-back-emblem-file').click());
 $('inp-back-emblem-file').addEventListener('change', async (e) => {
   const file = e.target.files?.[0];
+  e.target.value = '';
   if (!file) return;
+  if (!file.type.startsWith('image/')) {
+    showToast('仅支持 PNG、JPG、WebP 格式图片');
+    return;
+  }
+  const seq = ++emblemLoadSeq;
   try {
-    state.customEmblemImg = await loadFileAsImage(file);
+    const rawImg = await loadFileAsImage(file);
+    if (seq !== emblemLoadSeq) return;
+    state.customEmblemImg = capSourceImageResolution(rawImg);
+    $('btn-upload-back-emblem').textContent = '更换徽章图片';
     refreshAllCardOverlays();
     showToast('已更新背面徽章图片');
   } catch (err) {
     showToast(err.message || '图片加载失败');
   }
-  e.target.value = '';
 });
 
 $('sel-back-pattern').addEventListener('change', (e) => {
@@ -374,6 +408,7 @@ for (const [slId, valId, key, fmt] of holoSliders) {
 function applyHoloPreset(presetKey, showFeedback = true) {
   const p = HOLO_PRESETS[presetKey];
   if (!p) return;
+  colorUI.closeColorPalette();
   isApplyingPreset = true;
   try {
     $('sel-holo-preset').value = presetKey;
@@ -398,8 +433,8 @@ function applyHoloPreset(presetKey, showFeedback = true) {
     $('sel-texture-mode').value = String(p.tex);
     engine.setTextureMode(p.tex);
     setEdgeModeUI(p.edgeMode);
-    colorUI.applyEdgeColor1(p.edge1, false);
-    colorUI.applyEdgeColor2(p.edge2, false);
+    colorUI.applyEdgeColor1(p.edge1, true);
+    colorUI.applyEdgeColor2(p.edge2, true);
     if (showFeedback) {
       showToast(`已应用预设：${$('sel-holo-preset').selectedOptions[0]?.textContent || presetKey}`);
     }
