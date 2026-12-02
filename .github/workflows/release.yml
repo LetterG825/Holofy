@@ -1,0 +1,63 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build & Publish Latest Release
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Verify production build
+        run: |
+          npm ci
+          npm run build
+
+      - name: Publish Latest Release
+        run: |
+          NOTES="${RUNNER_TEMP}/release-notes.md"
+          git fetch origin "refs/tags/${TAG}:refs/tags/${TAG}" --force
+          if [ "$(git cat-file -t "refs/tags/${TAG}" 2>/dev/null)" = "tag" ]; then
+            git for-each-ref "refs/tags/${TAG}" --format='%(contents)' > "${NOTES}"
+          else
+            : > "${NOTES}"
+          fi
+          LINES=$(grep -cve '^\s*$' "${NOTES}" || true)
+          TITLE="闪卡工坊 Holofy ${TAG}"
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            if [ "${LINES}" -gt 1 ]; then
+              gh release edit "${TAG}" --title "${TITLE}" --notes-file "${NOTES}" --latest
+            else
+              gh release edit "${TAG}" --title "${TITLE}" --latest
+            fi
+          elif [ "${LINES}" -gt 1 ]; then
+            gh release create "${TAG}" --title "${TITLE}" --notes-file "${NOTES}" --latest
+          else
+            gh release create "${TAG}" --title "${TITLE}" --generate-notes --latest
+          fi
+
+      - name: Prune legacy Releases and tags
+        run: |
+          for rel in $(gh release list --limit 100 --json tagName --jq '.[].tagName'); do
+            [ "${rel}" != "${TAG}" ] && gh release delete "${rel}" --cleanup-tag --yes || true
+          done
+          for tag in $(git ls-remote --tags --refs origin | awk '{sub(/^refs\/tags\//, "", $2); print $2}'); do
+            [ "${tag}" != "${TAG}" ] && git push origin --delete "${tag}" || true
+          done
