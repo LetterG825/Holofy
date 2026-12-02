@@ -741,7 +741,7 @@ export class HoloCardStudioEngine {
     }
 
     this.root.rotation.set(this.rotationX, this.rotationY, 0);
-    const bobOffset = this.auto && !this._reducedMotion && !this._recordAnim ? Math.sin(this.elapsed * 1.4) * 0.04 : 0;
+    const bobOffset = (this._reducedMotion || this._recordAnim) ? 0 : Math.sin(this.elapsed * 1.4) * 0.04;
     this.root.position.set(this.panX, 0.28 + this.panY + bobOffset, 0);
     this.root.updateMatrixWorld(true);
 

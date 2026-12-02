@@ -16,6 +16,14 @@
 
 ---
 
+## 实机预览
+
+| 全息分层卡（纯黑舞台 · 物理全息与材质工作区） | 双图光栅卡（纯白舞台 · 双图折射与解耦版式） |
+| :---: | :---: |
+| ![全息分层卡预览](docs/preview-holo.png) | ![双图光栅卡预览](docs/preview-lenticular.png) |
+
+---
+
 ## 核心特性
 
 ### 1. 纯净舞台、三重抗锯齿与物理光学驱动
@@ -101,6 +109,7 @@ Holofy/
 ├── 启动闪卡工坊.bat             # Windows 一键检测依赖并启动脚本（CRLF）
 ├── .gitattributes              # 保障 Windows 脚本 CRLF 换行配置
 ├── LICENSE                     # MIT 开源协议
+├── docs/                       # README 最新实机预览截图
 ├── public/
 │   └── presets/                # 默认内置全息三层与双图光栅示例素材
 └── src/

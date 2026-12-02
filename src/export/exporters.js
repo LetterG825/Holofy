@@ -739,7 +739,7 @@ export async function exportStandaloneHTML({
       rx += (tx - rx) * k; ry += (ty - ry) * k;
       px += (tpx - px) * k; py += (tpy - py) * k;
     }
-    const bob = auto && !reducedMotion && !recordAnim ? Math.sin(el * 1.4) * 0.04 : 0;
+    const bob = (reducedMotion || recordAnim) ? 0 : Math.sin(el * 1.4) * 0.04;
     root.rotation.set(rx, ry, 0);
     root.position.set(px, 0.25 + py + bob, 0);
     root.updateMatrixWorld(true);
