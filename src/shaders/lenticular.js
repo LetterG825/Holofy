@@ -1,6 +1,10 @@
 /**
- * Lenticular (Dual-Image A/B Flip) Shaders with Nyquist Ridge Anti-Moiré Filtering.
+ * Single-Pass Lenticular (Dual-Image A/B Flip) Shaders with Full Shared Holographic Optics.
+ *  - Nyquist-bandlimited cylindrical ridge flip & micro-refraction
+ *  - Unified 12 holographic patterns, dual-layer alternation & 10+custom cyclic palettes
+ *  - 6 physical surface relief textures, 6 studio glares, metallic edge sweep & cut-edge lip
  */
+import { HOLO_SHARED } from './common.js';
 
 export const LENT_VERTEX = /* glsl */ `
 varying vec2 vUv;
@@ -15,15 +19,11 @@ void main() {
 }
 `;
 
-const LENT_COMMON = /* glsl */ `
-precision highp float;
-varying vec2 vUv;
+export const LENT_FRONT_FRAGMENT = HOLO_SHARED + /* glsl */ `
 varying vec3 vView;
 
 uniform sampler2D tA;
 uniform sampler2D tB;
-uniform sampler2D tFrame;
-uniform sampler2D tText;
 uniform sampler2D tLineA;
 uniform sampler2D tLineB;
 
@@ -33,40 +33,12 @@ uniform float uSweep;
 uniform float uPitch;
 uniform float uStripe;
 uniform float uRefract;
-uniform float uDepth;
-uniform float uFoil;
-uniform float uParticles;
 uniform float uGlow;
-uniform float uGloss;
-uniform float uTextScrim;
-uniform float uBrightness;
-uniform float uContrast;
-uniform float uSaturation;
 
-float hash(vec2 p) {
-  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
-}
-
-float noise(vec2 p) {
-  vec2 i = floor(p);
-  vec2 f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(
-    mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
-    mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x),
-    f.y
-  );
-}
-
-vec3 spectrum(float t) {
-  return 0.55 + 0.45 * cos(6.283 * (t + vec3(0.0, 0.32, 0.66)));
-}
-
-float phase(vec3 V, out float lens, out float aa) {
+float phase(vec3 Vraw, out float lens, out float aa) {
   float pitchFw = fwidth(vUv.x * uPitch);
   aa = smoothstep(0.58, 0.14, pitchFw);
-  // Real-world periodic cylindrical lenticular viewing lobes: smoothly & continuously flips A <-> B <-> A <-> B
-  float a = degrees(atan(V.x, max(V.z, 0.001))) + (vUv.x - 0.5) * uSweep;
+  float a = degrees(atan(Vraw.x, max(Vraw.z, 0.001))) + (vUv.x - 0.5) * uSweep;
   float halfPeriod = max(uFlip, 1.0);
   float t = abs(fract(a / (2.0 * halfPeriod) + 0.5) * 2.0 - 1.0);
   lens = (fract(vUv.x * uPitch) - 0.5) * aa;
@@ -75,131 +47,73 @@ float phase(vec3 V, out float lens, out float aa) {
   return smoothstep(0.5 - halfSoft, 0.5 + halfSoft, clamp(t + ridgeMod, 0.0, 1.0));
 }
 
-vec2 artUV(vec3 V, float lens) {
-  vec2 shift = clamp(vec2(V.x, -V.y) / max(abs(V.z), 0.45) * uDepth * 0.04, vec2(-0.006), vec2(0.006));
+vec2 artUV(vec3 Vraw, float lens) {
+  vec2 shift = clamp(vec2(Vraw.x, -Vraw.y) / max(abs(Vraw.z), 0.45) * uDepth * 0.04, vec2(-0.006), vec2(0.006));
   return clamp((vUv - 0.5) * 0.988 + 0.5 + shift + vec2(lens * uRefract / max(uPitch, 1.0), 0.0), 0.0, 1.0);
 }
-`;
 
-export const LENT_FRONT_FRAGMENT = LENT_COMMON + /* glsl */ `
 void main() {
-  vec3 V = normalize(vView);
+  vec2 uv = vUv;
+  vec3 Vraw = normalize(vView);
   float lens;
   float aa;
-  float m = phase(V, lens, aa);
-  vec2 uv = artUV(V, lens);
+  float m = phase(Vraw, lens, aa);
+  vec2 sampleUv = artUV(Vraw, lens);
 
-  vec3 colA = texture2D(tA, uv).rgb;
-  vec3 colB = texture2D(tB, uv).rgb;
-  vec3 c = mix(colA, colB, m);
+  vec3 colA = texture2D(tA, sampleUv).rgb;
+  vec3 colB = texture2D(tB, sampleUv).rgb;
+  vec3 artCol = mix(colA, colB, m) * uBrightness;
 
-  // Realistic PET lenticular cylindrical lens sheen + subtle overhead catchlight
-  float ridgeSpec = pow(max(0.0, 1.0 - abs(lens + V.x * 0.42) * 3.8), 6.0) * 0.032 * uGloss * aa;
-  float broadSheen = pow(max(0.0, dot(normalize(vec3(lens * 0.22, 0.0, 1.0)), normalize(vec3(-0.32, 0.42, 0.85) + V))), 32.0) * 0.14 * uGloss;
-  c += vec3(ridgeSpec + broadSheen);
+  vec3 texData = surfaceTextureData(uv);
+  vec3 N = computeSurfaceNormal(texData);
+  vec3 V = normalize(vec3(Vraw.x, -Vraw.y, max(abs(Vraw.z), 0.08)));
+  float viewYaw = atan(V.x, max(V.z, 0.001));
+  float viewPitch = atan(V.y, max(V.z, 0.001));
+  vec3 Vopt = vec3(viewYaw * 1.45, viewPitch * 1.45, V.z);
+  vec3 L1 = normalize(vec3(-0.38, 0.48, 0.86));
+  vec3 L2 = normalize(vec3(0.46, 0.36, 0.82));
+  float cardSheen = max(
+    pow(max(dot(N, normalize(L1 + V)), 0.0), 26.0),
+    pow(max(dot(N, normalize(L2 + V)), 0.0), 26.0) * 0.88
+  );
 
-  float textScrim = uTextScrim * smoothstep(0.24, 0.0, vUv.y) * 0.62;
-  c *= (1.0 - textScrim);
+  float hasCoat = 1.0 - step(4.5, uGlareStyle);
+  float ridgeSpec = pow(max(0.0, 1.0 - abs(lens + Vraw.x * 0.42) * 3.8), 6.0) * 0.042 * aa * clamp(uGlare, 0.0, 1.4) * hasCoat;
+  artCol += vec3(ridgeSpec);
 
-  vec4 fr = texture2D(tFrame, vUv);
-  c = mix(c, fr.rgb, fr.a);
+  float tiltDiag = (uv.x - 0.5) * 0.74 + (uv.y - 0.5) * 0.48;
+  float beamPhase = tiltDiag + viewYaw * 2.38 - viewPitch * 2.38;
+  float distFromBeam = abs(fract(beamPhase / 1.55 + 0.5) - 0.5) * 1.55;
+  float beamSharp = exp(-distFromBeam * distFromBeam * 22.0);
+  float basePhase = uv.x * 0.55 - uv.y * 0.38 + viewYaw * 3.15 - viewPitch * 3.15 + noise(uv * 2.5) * 0.08;
+  vec3 foilTint = getTintedFoilColor(basePhase);
+  vec3 inkFilter = mix(vec3(0.36), artCol * 1.45 + vec3(0.12), 0.58);
 
-  vec4 txt = texture2D(tText, vUv);
-  c = mix(c, txt.rgb, txt.a);
+  vec4 holoLayer = evalHoloFoil(uv, sampleUv, Vopt, viewYaw, viewPitch, cardSheen, inkFilter);
+  float ridgeCatch = 0.84 + 0.28 * pow(max(0.0, 1.0 - abs(lens + Vraw.x * 0.38) * 3.0), 3.0) * aa;
+  vec3 col = mix(artCol, overlay(artCol, foilTint), clamp(holoLayer.a, 0.0, 0.40));
+  col += holoLayer.rgb * inkFilter * ridgeCatch;
 
-  c *= uBrightness;
-  c = (c - 0.5) * uContrast + 0.5;
-  float luma = dot(c, vec3(0.299, 0.587, 0.114));
-  c = mix(vec3(luma), c, uSaturation);
-
-  gl_FragColor = vec4(pow(max(c, vec3(0.0)), vec3(2.2)), 1.0);
-}
-`;
-
-export function createLentEffectFragment(kind) {
-  let body = '';
-  if (kind === 'foil') {
-    body = /* glsl */ `
-      // Crisp, narrow optical holographic catchlight ribbon (pure additive light, never fogs the whole card)
-      float yaw = atan(V.x, max(V.z, 0.001));
-      float pitch = atan(V.y, max(V.z, 0.001));
-      float dPhase = (vUv.x - 0.5) * 0.75 - (vUv.y - 0.5) * 0.46 + yaw * 1.55 - pitch * 1.15;
-      float dDiag = abs(fract(dPhase / 1.75 + 0.5) - 0.5) * 1.75;
-      float coreRibbon = exp(-dDiag * dDiag * 48.0);
-      float prismEdge = exp(-dDiag * dDiag * 16.0) * 0.22;
-      float ridgeCatch = 0.68 + 0.32 * pow(max(0.0, 1.0 - abs(lens + V.x * 0.38) * 3.0), 3.0) * aa;
-      vec3 prismRgb = mix(vec3(1.0), spectrum(dPhase * 0.85 + yaw * 0.60 + 0.35), 0.78);
-      vec3 prismLinear = pow(max(prismRgb, vec3(0.0)), vec3(2.2));
-      float intensity = (coreRibbon * 0.36 + prismEdge * 0.12) * ridgeCatch * uFoil;
-      c = prismLinear * intensity;
-      a = 1.0;
-      if (intensity < 0.0015) discard;
-    `;
-  } else if (kind === 'lines') {
-    body = /* glsl */ `
-      float lineA = texture2D(tLineA, uv).r;
-      float lineB = texture2D(tLineB, uv).r;
-      float line = mix(lineA, lineB, m);
-      float yaw = atan(V.x, max(V.z, 0.001));
-      float pitch = atan(V.y, max(V.z, 0.001));
-      float dPhase = (vUv.x - 0.5) * 0.82 + (vUv.y - 0.5) * 0.36 + yaw * 1.55 - pitch * 1.10;
-      float dLine = abs(fract(dPhase / 1.75 + 0.5) - 0.5) * 1.75;
-      float sweep = 0.18 + 0.82 * exp(-dLine * dLine * 28.0);
-      vec3 tintRgb = mix(vec3(0.55, 0.85, 1.0), vec3(1.0, 0.76, 0.38), m);
-      vec3 tintLinear = pow(max(tintRgb, vec3(0.0)), vec3(2.2));
-      float intensity = line * uGlow * 0.72 * sweep;
-      c = tintLinear * intensity;
-      a = 1.0;
-      if (intensity < 0.0015) discard;
-    `;
-  } else {
-    body = /* glsl */ `
-      // Dual-scale angle-driven holographic star glints & diamond dust (ZERO fake uTime blinking when still!)
-      float yaw = atan(V.x, max(V.z, 0.001));
-      float pitch = atan(V.y, max(V.z, 0.001));
-      vec2 q1 = vUv * 46.0;
-      float pFade1 = smoothstep(0.65, 0.16, max(fwidth(q1.x), fwidth(q1.y)));
-      vec2 id1 = floor(q1);
-      vec2 f1 = fract(q1) - 0.5;
-      float s1a = hash(id1);
-      float s1b = hash(id1 + vec2(17.3, 41.9));
-      vec2 d1 = f1 - (vec2(s1a, s1b) - 0.5) * 0.42;
-      float core1 = 1.0 - smoothstep(0.02, 0.11, length(d1));
-      float cross1 = (1.0 - smoothstep(0.008, 0.032, abs(d1.y))) * (1.0 - smoothstep(0.06, 0.28, abs(d1.x)))
-                   + (1.0 - smoothstep(0.008, 0.032, abs(d1.x))) * (1.0 - smoothstep(0.06, 0.28, abs(d1.y)));
-      float align1 = pow(max(0.5 + 0.5 * sin(s1a * 31.4 + s1b * 19.7 + yaw * 14.0 - pitch * 12.0), 0.0), 7.5);
-      float star1 = max(core1, cross1 * 0.72) * step(0.925, s1a) * align1 * pFade1;
-
-      vec2 q2 = vUv * 96.0;
-      float pFade2 = smoothstep(0.60, 0.16, max(fwidth(q2.x), fwidth(q2.y)));
-      vec2 id2 = floor(q2);
-      vec2 f2 = fract(q2) - 0.5;
-      float s2a = hash(id2 + vec2(7.1, 3.7));
-      float s2b = hash(id2 + vec2(29.3, 11.1));
-      vec2 d2 = f2 - (vec2(s2a, s2b) - 0.5) * 0.44;
-      float dot2 = 1.0 - smoothstep(0.02, 0.13, length(d2));
-      float align2 = pow(max(0.5 + 0.5 * sin(s2a * 41.2 + s2b * 23.1 + yaw * 20.0 + pitch * 16.0), 0.0), 8.0);
-      float dust2 = dot2 * step(0.91, s2a) * align2 * pFade2;
-
-      float intensity = (star1 * 1.15 + dust2 * 0.75) * uParticles;
-      vec3 glintRgb = mix(vec3(1.0, 0.96, 0.86), spectrum(s1a + yaw * 0.95 - pitch * 0.65), 0.42);
-      c = pow(max(glintRgb, vec3(0.0)), vec3(2.2)) * intensity;
-      a = 1.0;
-      if (intensity < 0.002) discard;
-    `;
+  if (uGlow > 0.001) {
+    float lineVal = mix(texture2D(tLineA, sampleUv).r, texture2D(tLineB, sampleUv).r, m);
+    float glowSweep = 0.24 + 0.76 * beamSharp + cardSheen * 0.35;
+    vec3 glowTint = mix(mix(vec3(0.58, 0.86, 1.0), vec3(1.0, 0.78, 0.40), m), foilTint, 0.45);
+    col += glowTint * lineVal * uGlow * 0.75 * glowSweep;
   }
 
-  return LENT_COMMON + /* glsl */ `
-void main() {
-  vec3 V = normalize(vView);
-  float lens;
-  float aa;
-  float m = phase(V, lens, aa);
-  vec2 uv = artUV(V, lens);
-  vec3 c = vec3(0.0);
-  float a = 0.0;
-  ${body}
-  gl_FragColor = vec4(c, a);
+  float textScrim = uTextScrim * smoothstep(0.24, 0.0, uv.y) * 0.62;
+  col *= (1.0 - textScrim);
+
+  vec4 frameTex = texture2D(tFrame, uv);
+  vec3 stampedFrame = evalStampedFrame(frameTex, uv, foilTint, cardSheen, beamSharp, viewYaw, viewPitch);
+  col = mix(col, stampedFrame, frameTex.a);
+
+  col = applySurfaceRelief(col, texData, foilTint, cardSheen, beamSharp);
+  col = evalStampedText(col, uv, foilTint, cardSheen, beamSharp);
+  col = applyTopCoatAndGlare(col, uv, V, viewYaw, viewPitch, foilTint, cardSheen);
+  col = applyCutEdgeLip(col, uv, V, viewYaw, viewPitch, cardSheen);
+  col = applyContrastSat(col);
+
+  gl_FragColor = vec4(pow(max(col, vec3(0.0)), vec3(2.2)), 1.0);
 }
 `;
-}

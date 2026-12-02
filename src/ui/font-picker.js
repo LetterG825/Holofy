@@ -203,5 +203,38 @@ export function initFontPickers({ $, state, customSelects, refreshAllCardOverlay
     }
   }
 
+  function ensureFontOption(stack) {
+    if (!stack || typeof stack !== 'string') return;
+    if (fontList.some((f) => f.stack === stack)) return;
+    const firstPart = stack.split(',')[0].trim().replace(/^["']|["']$/g, '');
+    const label = firstPart && !firstPart.startsWith('-') ? firstPart : '导入字体';
+    fontList.push({
+      label,
+      stack,
+      weights: [100, 200, 300, 400, 500, 600, 700, 800, 900]
+    });
+    populateFontSelect(frontSel, fontList, state.meta.frontFont);
+    populateFontSelect(backSel, fontList, state.meta.backFont);
+    customSelects.refreshSelect(frontSel);
+    customSelects.refreshSelect(backSel);
+  }
+
+  function syncSelections() {
+    ensureFontOption(state.meta.frontFont);
+    ensureFontOption(state.meta.backFont);
+    populateFontSelect(frontSel, fontList, state.meta.frontFont);
+    populateFontSelect(backSel, fontList, state.meta.backFont);
+    state.meta.frontFont = frontSel.value;
+    state.meta.backFont = backSel.value;
+    customSelects.refreshSelect(frontSel);
+    customSelects.refreshSelect(backSel);
+    syncFrontWeights(state.meta.frontWeight);
+    syncBackWeights(state.meta.backWeight);
+    refreshWithFontLoad(state.meta.frontFont, state.meta.frontWeight);
+    refreshWithFontLoad(state.meta.backFont, state.meta.backWeight);
+  }
+
   scanBtn?.addEventListener('click', scanLocalFonts);
+
+  return { ensureFontOption, syncSelections };
 }

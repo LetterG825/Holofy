@@ -60,7 +60,15 @@ export function renderSlotCanvas(slot, sourceImg, layout, subjectPlacement = nul
   return normalizeImageToCardCanvas(sourceImg, { width, height, fit: 'cover', align: 'center' });
 }
 
-export function bindUploadControls({ $, state, engine, builtinSources, ensureLenticularPresets, showToast }) {
+export function bindUploadControls({
+  $,
+  state,
+  engine,
+  builtinSources,
+  ensureLenticularPresets,
+  onSmartSourceReady,
+  showToast
+}) {
   function setThumb(slot, canvas) {
     const box = $(`thumb-${slot}`);
     if (!box || !canvas) return;
@@ -85,7 +93,9 @@ export function bindUploadControls({ $, state, engine, builtinSources, ensureLen
       engine.updateTexture('background', canvas);
       setThumb('background', canvas);
     } else if (slot === 'subject') {
-      state.subjectPlacement = computeSmartSubjectPlacement(state.sources.subject, layout.canvasW, layout.canvasH);
+      state.subjectPlacement = state.subjectPrecomposed
+        ? { dx: 0, dy: 0, dw: layout.canvasW, dh: layout.canvasH, scale: 1 }
+        : computeSmartSubjectPlacement(state.sources.subject, layout.canvasW, layout.canvasH);
       const canvas = renderSlotCanvas('subject', state.sources.subject, layout, state.subjectPlacement);
       state.canvases.subject = canvas;
       engine.updateTexture('subject', canvas);
@@ -161,8 +171,10 @@ export function bindUploadControls({ $, state, engine, builtinSources, ensureLen
         state.metaBgIsDefault = false;
         applyNormalizedSlot('background');
         $('meta-background').textContent = `${file.name} · ${info.width}×${info.height}`;
-        showToast('已更新背景层');
+        onSmartSourceReady?.(img);
+        showToast('已更新背景层并智能适配卡面配色');
       } else if (slot === 'subject') {
+        state.subjectPrecomposed = false;
         state.sources.subject = img;
         applyNormalizedSlot('subject');
         $('meta-subject').textContent = info.hasAlpha
@@ -188,7 +200,8 @@ export function bindUploadControls({ $, state, engine, builtinSources, ensureLen
         state.sources.imageA = img;
         applyNormalizedSlot('imageA');
         $('meta-imageA').textContent = `${file.name} · ${info.width}×${info.height}`;
-        showToast('已更新形态 A');
+        onSmartSourceReady?.(img);
+        showToast('已更新形态 A 并智能适配卡面配色');
       } else if (slot === 'imageB') {
         state.sources.imageB = img;
         applyNormalizedSlot('imageB');
@@ -239,6 +252,7 @@ export function bindUploadControls({ $, state, engine, builtinSources, ensureLen
     ++slotSeq.background;
     ++slotSeq.subject;
     ++slotSeq.lineart;
+    state.subjectPrecomposed = false;
     state.sources.background = builtinSources.background;
     state.sources.subject = builtinSources.subject;
     state.sources.lineart = builtinSources.lineart;

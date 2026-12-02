@@ -1,4 +1,11 @@
 /* ==================== UNIFIED RIGHT-ALIGNED COLOR TRIGGER, INLINE PANEL & GRADIENT BAR ==================== */
+.head-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
 .form-row-color-right {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -172,10 +179,25 @@
   cursor: pointer;
 }
 
-.swatch-row {
+.swatch-group {
   display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.swatch-group-label {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  line-height: 1.2;
+  letter-spacing: 0.02em;
+}
+
+.swatch-row {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
   align-items: center;
-  justify-content: space-between;
+  justify-items: center;
   gap: 6px;
 }
 
@@ -459,6 +481,14 @@
   }
   .stage-hint { display: none; }
   .toast { left: 50%; }
+  .stage-toolbar {
+    gap: 2px;
+    padding: 4px 5px;
+  }
+  .tool-btn {
+    padding: 0 9px;
+    font-size: 11.5px;
+  }
 }
 
 /* ==================== CUSTOM THEMED DROPDOWN MENU ==================== */

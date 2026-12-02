@@ -15,8 +15,7 @@ import {
   HOLO_BACK_FRAGMENT,
   HOLO_EDGE_FRAGMENT,
   LENT_VERTEX,
-  LENT_FRONT_FRAGMENT,
-  createLentEffectFragment
+  LENT_FRONT_FRAGMENT
 } from '../shaders/index.js';
 
 const TWO_PI = Math.PI * 2;
@@ -154,7 +153,7 @@ export class HoloCardStudioEngine {
     this.composer.renderTarget1.samples = 0;
     this.composer.renderTarget1.depthBuffer = false;
     const renderPass = new RenderPass(this.scene, this.camera);
-    renderPass.clearColor = new THREE.Color(0x000000);
+    renderPass.clearColor = new THREE.Color().setHex(0x000000, THREE.NoColorSpace);
     renderPass.clearAlpha = 0;
     this.composer.addPass(renderPass);
     this.bloomPass = new UnrealBloomPass(new THREE.Vector2(800, 1000), 0.16, 0.30, 1.28);
@@ -199,14 +198,14 @@ export class HoloCardStudioEngine {
     this.paletteTexture.generateMipmaps = false;
 
     this.holoUniforms = {
-      uFoil: { value: 0.68 },
+      uPatternAlpha: { value: 0.68 },
+      uPaletteAlpha: { value: 0.85 },
       uScale: { value: 1.0 },
       uDepth: { value: 0.42 },
       uBgDepth: { value: -0.26 },
-      uSparkle: { value: 0.52 },
       uLineGlow: { value: 0.0 },
-      uGloss: { value: 0.62 },
-      uGlare: { value: 0.45 },
+      uTexAlpha: { value: 0.60 },
+      uGlare: { value: 0.42 },
       uGlareStyle: { value: 1.0 },
       uEdgeSweep: { value: 0.50 },
       uBreakout: { value: 1.0 },
@@ -214,7 +213,6 @@ export class HoloCardStudioEngine {
       uHoloPattern: { value: 0.0 },
       uDualLayer: { value: 0.0 },
       uPaletteMode: { value: 0.0 },
-      uMoodDark: { value: 0.0 },
       uTextScrim: { value: 1.0 },
       uBrightness: { value: 1.0 },
       uBgBrightness: { value: 1.0 },
@@ -222,7 +220,7 @@ export class HoloCardStudioEngine {
       uSaturation: { value: 1.0 },
       uMaxShift: { value: new THREE.Vector2(0.055, 0.055) },
       uAccent: { value: makeRawColor(this.accentHex) },
-      uBackAccent: { value: new THREE.Color().setStyle('#F5B971', THREE.NoColorSpace) },
+      uBackAccent: { value: makeRawColor(this.backAccentHex) },
       uBackOuterBorder: { value: 1.0 },
       uBackColor: { value: makeRawColor(this.backColorHex) },
       uBackPattern: { value: 0.0 },
@@ -247,29 +245,45 @@ export class HoloCardStudioEngine {
       { pos: 1.0, color: '#A78BFA' }
     ]);
 
+    const h = this.holoUniforms;
     this.lentUniforms = {
       uRootInverse: { value: this.rootInverse },
       tA: { value: this.textures.imageA },
       tB: { value: this.textures.imageB },
-      tFrame: { value: this.textures.frame },
-      tText: { value: this.textures.text },
       tLineA: { value: this.textures.lineA },
       tLineB: { value: this.textures.lineB },
       uFlip: { value: 24.0 },
-      uSoft: { value: 0.22 },
+      uSoft: { value: 0.24 },
       uSweep: { value: 12.0 },
       uPitch: { value: 72.0 },
       uStripe: { value: 0.08 },
       uRefract: { value: 0.16 },
       uDepth: { value: 0.12 },
-      uFoil: { value: 0.45 },
-      uParticles: { value: 0.25 },
       uGlow: { value: 0.0 },
-      uGloss: { value: 0.55 },
-      uTextScrim: { value: 1.0 },
-      uBrightness: { value: 1.0 },
-      uContrast: { value: 1.0 },
-      uSaturation: { value: 1.0 }
+      // Shared references from holoUniforms for zero-latency cross-mode sync
+      uPatternAlpha: h.uPatternAlpha,
+      uPaletteAlpha: h.uPaletteAlpha,
+      uTexAlpha: h.uTexAlpha,
+      uGlare: h.uGlare,
+      uGlareStyle: h.uGlareStyle,
+      uEdgeSweep: h.uEdgeSweep,
+      uTextureMode: h.uTextureMode,
+      uHoloPattern: h.uHoloPattern,
+      uDualLayer: h.uDualLayer,
+      uPaletteMode: h.uPaletteMode,
+      uTextScrim: h.uTextScrim,
+      uBrightness: h.uBrightness,
+      uContrast: h.uContrast,
+      uSaturation: h.uSaturation,
+      uAccent: h.uAccent,
+      uEdgeMode: h.uEdgeMode,
+      uEdgeColor1: h.uEdgeColor1,
+      uEdgeColor2: h.uEdgeColor2,
+      uAspect: h.uAspect,
+      uView: h.uView,
+      tPalette: h.tPalette,
+      tFrame: h.tFrame,
+      tText: h.tText
     };
 
     this.materials = {
@@ -290,51 +304,6 @@ export class HoloCardStudioEngine {
         fragmentShader: LENT_FRONT_FRAGMENT,
         side: THREE.FrontSide
       }),
-      lentFoil: new THREE.ShaderMaterial({
-        uniforms: this.lentUniforms,
-        vertexShader: LENT_VERTEX,
-        fragmentShader: createLentEffectFragment('foil'),
-        transparent: true,
-        depthWrite: false,
-        blending: THREE.CustomBlending,
-        blendEquation: THREE.AddEquation,
-        blendSrc: THREE.OneFactor,
-        blendDst: THREE.OneFactor,
-        blendEquationAlpha: THREE.AddEquation,
-        blendSrcAlpha: THREE.ZeroFactor,
-        blendDstAlpha: THREE.OneFactor,
-        side: THREE.FrontSide
-      }),
-      lentLines: new THREE.ShaderMaterial({
-        uniforms: this.lentUniforms,
-        vertexShader: LENT_VERTEX,
-        fragmentShader: createLentEffectFragment('lines'),
-        transparent: true,
-        depthWrite: false,
-        blending: THREE.CustomBlending,
-        blendEquation: THREE.AddEquation,
-        blendSrc: THREE.OneFactor,
-        blendDst: THREE.OneFactor,
-        blendEquationAlpha: THREE.AddEquation,
-        blendSrcAlpha: THREE.ZeroFactor,
-        blendDstAlpha: THREE.OneFactor,
-        side: THREE.FrontSide
-      }),
-      lentParticles: new THREE.ShaderMaterial({
-        uniforms: this.lentUniforms,
-        vertexShader: LENT_VERTEX,
-        fragmentShader: createLentEffectFragment('particles'),
-        transparent: true,
-        depthWrite: false,
-        blending: THREE.CustomBlending,
-        blendEquation: THREE.AddEquation,
-        blendSrc: THREE.OneFactor,
-        blendDst: THREE.OneFactor,
-        blendEquationAlpha: THREE.AddEquation,
-        blendSrcAlpha: THREE.ZeroFactor,
-        blendDstAlpha: THREE.OneFactor,
-        side: THREE.FrontSide
-      }),
       back: new THREE.ShaderMaterial({
         uniforms: this.holoUniforms,
         vertexShader: HOLO_VERTEX,
@@ -346,10 +315,7 @@ export class HoloCardStudioEngine {
     const built = createCardMeshGroup({
       metallicBody: this.materials.metallicBody,
       front: this.materials.holoFront,
-      back: this.materials.back,
-      lentFoil: this.materials.lentFoil,
-      lentLines: this.materials.lentLines,
-      lentParticles: this.materials.lentParticles
+      back: this.materials.back
     }, this.layout);
 
     this.root = built.group;
@@ -427,17 +393,11 @@ export class HoloCardStudioEngine {
     const built = createCardMeshGroup({
       metallicBody: this.materials.metallicBody,
       front: isLent ? this.materials.lentFront : this.materials.holoFront,
-      back: this.materials.back,
-      lentFoil: this.materials.lentFoil,
-      lentLines: this.materials.lentLines,
-      lentParticles: this.materials.lentParticles
+      back: this.materials.back
     }, layout);
     this.root = built.group;
     this.baseThickness = built.dimensions.cardThickness;
     this.meshes = built.meshes;
-    this.meshes.lentFoil.visible = isLent;
-    this.meshes.lentLines.visible = isLent;
-    this.meshes.lentParticles.visible = isLent;
     this.scene.add(this.root);
     this.setCardThickness(this.thicknessScale);
     this.resize();
@@ -450,9 +410,6 @@ export class HoloCardStudioEngine {
     this.meshes.core.scale.z = this.thicknessScale;
     this.meshes.front.position.z = faceZ;
     this.meshes.back.position.z = -faceZ;
-    this.meshes.lentFoil.position.z = faceZ + 0.002;
-    this.meshes.lentLines.position.z = faceZ + 0.004;
-    this.meshes.lentParticles.position.z = faceZ + 0.006;
   }
 
   setSubjectSafeMargins(maxShiftX, maxShiftY) {
@@ -527,13 +484,28 @@ export class HoloCardStudioEngine {
     return this.edgeColor1Hex;
   }
 
+  async warmUpShaders() {
+    if (this._disposed) return;
+    const compileScene = async () => {
+      if (typeof this.renderer.compileAsync === 'function') {
+        await this.renderer.compileAsync(this.scene, this.camera);
+      } else {
+        this.renderer.compile(this.scene, this.camera);
+      }
+    };
+    const origMat = this.meshes.front.material;
+    const altMat = origMat === this.materials.holoFront ? this.materials.lentFront : this.materials.holoFront;
+    await compileScene();
+    this.meshes.front.material = altMat;
+    await compileScene();
+    this.meshes.front.material = origMat;
+    this.composer.render();
+  }
+
   setMode(mode) {
     this.mode = mode === 'lenticular' ? 'lenticular' : 'holographic';
     const isLent = this.mode === 'lenticular';
     this.meshes.front.material = isLent ? this.materials.lentFront : this.materials.holoFront;
-    this.meshes.lentFoil.visible = isLent;
-    this.meshes.lentLines.visible = isLent;
-    this.meshes.lentParticles.visible = isLent;
 
     if (!this._recordAnim) {
       if (isLent) {
@@ -571,8 +543,6 @@ export class HoloCardStudioEngine {
     const mapLent = {
       imageA: 'tA',
       imageB: 'tB',
-      frame: 'tFrame',
-      text: 'tText',
       lineA: 'tLineA',
       lineB: 'tLineB'
     };
@@ -583,21 +553,21 @@ export class HoloCardStudioEngine {
   }
 
   setTextScrim(enabled) {
-    const v = enabled ? 1.0 : 0.0;
-    this.holoUniforms.uTextScrim.value = v;
-    this.lentUniforms.uTextScrim.value = v;
+    this.holoUniforms.uTextScrim.value = enabled ? 1.0 : 0.0;
   }
 
   setHoloParam(key, value) {
-    if (this.holoUniforms[key]) this.holoUniforms[key].value = value;
-    if (['uBrightness', 'uContrast', 'uSaturation', 'uTextScrim'].includes(key) && this.lentUniforms[key]) {
+    if (this.holoUniforms[key]) {
+      this.holoUniforms[key].value = value;
+    } else if (this.lentUniforms[key]) {
       this.lentUniforms[key].value = value;
     }
   }
 
   setLentParam(key, value) {
-    if (this.lentUniforms[key]) this.lentUniforms[key].value = value;
-    if (['uBrightness', 'uContrast', 'uSaturation', 'uTextScrim'].includes(key) && this.holoUniforms[key]) {
+    if (this.lentUniforms[key]) {
+      this.lentUniforms[key].value = value;
+    } else if (this.holoUniforms[key]) {
       this.holoUniforms[key].value = value;
     }
   }

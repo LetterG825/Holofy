@@ -216,6 +216,88 @@ body[data-theme='dark'] #theme-toggle .ico-sun {
   cursor: move;
 }
 
+/* First-Screen Segmented Stage Loader */
+.stage-loader {
+  position: absolute;
+  inset: 0;
+  z-index: 18;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: var(--bg-stage);
+  transition: opacity 0.32s ease, background-color 0.2s ease;
+}
+
+.stage-loader.done {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.stage-loader-card {
+  width: min(320px, calc(100% - 32px));
+  padding: 20px 22px 18px;
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--bg-panel) 92%, transparent);
+  backdrop-filter: blur(14px);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-float);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.stage-loader-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.stage-loader-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-main);
+  letter-spacing: 0.02em;
+}
+
+.stage-loader-track {
+  width: 100%;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.stage-loader-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--brand-gold) 78%, #8f6219),
+    var(--brand-gold),
+    color-mix(in srgb, var(--brand-gold) 65%, #fff3c4)
+  );
+  transition: width 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.stage-loader-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: var(--fs-meta);
+  color: var(--text-muted);
+}
+
+#stage-loader-pct {
+  font-family: ui-monospace, Consolas, monospace;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--brand-gold);
+  flex-shrink: 0;
+}
+
 /* Bottom Floating Dock */
 .stage-bottom-dock {
   position: absolute;

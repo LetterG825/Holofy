@@ -1,6 +1,6 @@
 /**
  * Built-in High-Craft Preset Image Loader (returns raw HTMLImageElements so any aspect ratio
- * re-renders cleanly from full-resolution source images with 100% subject/lineart alignment!).
+ * re-renders cleanly from full-resolution source images with 100% subject/lineart alignment).
  */
 
 function loadRawImage(url) {
@@ -18,12 +18,23 @@ function loadRawImage(url) {
   });
 }
 
-export async function loadHoloPresetSources() {
-  const [background, subject, lineart] = await Promise.all([
-    loadRawImage('./presets/holo-background.jpg'),
-    loadRawImage('./presets/holo-subject.png'),
-    loadRawImage('./presets/holo-lineart.jpg')
-  ]);
+export async function loadHoloPresetSources(onProgress) {
+  const urls = [
+    './presets/holo-background.jpg',
+    './presets/holo-subject.png',
+    './presets/holo-lineart.jpg'
+  ];
+  let done = 0;
+  const total = urls.length;
+  const [background, subject, lineart] = await Promise.all(
+    urls.map((url) =>
+      loadRawImage(url).then((img) => {
+        done += 1;
+        if (typeof onProgress === 'function') onProgress(done, total);
+        return img;
+      })
+    )
+  );
 
   return { background, subject, lineart };
 }

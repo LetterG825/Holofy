@@ -10,8 +10,7 @@ import {
   HOLO_BACK_FRAGMENT,
   HOLO_EDGE_FRAGMENT,
   LENT_VERTEX,
-  LENT_FRONT_FRAGMENT,
-  createLentEffectFragment
+  LENT_FRONT_FRAGMENT
 } from '../shaders/index.js';
 
 export function sanitizeFilename(name, fallback = 'holofy-card') {
@@ -60,6 +59,9 @@ function escapeHTML(str) {
 
 export async function exportStandaloneHTML({
   mode,
+  orientation = 'vertical',
+  aspect = '3:4',
+  presetKeys = { holo: 'custom', lent: 'custom' },
   meta,
   canvases,
   layout,
@@ -67,19 +69,26 @@ export async function exportStandaloneHTML({
   lentParams,
   metallicColor,
   thicknessScale = 2.5,
-  theme = 'dark'
+  theme = 'dark',
+  customEmblem = null
 }) {
   const { default: runtimeCode } = await import('virtual:holofy-standalone-runtime');
 
   const toPng = (c) => c.toDataURL('image/png');
+  const resolvedLayout = layout || { canvasW: 1152, canvasH: 1536, cardW: 5.679, cardH: 7.572, radius: 0.295, aspectRatio: 4 / 3 };
 
   const payload = {
+    schemaVersion: 2,
     mode,
+    orientation: orientation || resolvedLayout.orientation || 'vertical',
+    aspect: aspect || resolvedLayout.aspect || '3:4',
+    presetKeys: presetKeys || { holo: 'custom', lent: 'custom' },
     meta,
-    layout: layout || { canvasW: 1152, canvasH: 1536, cardW: 5.679, cardH: 7.572, radius: 0.295, aspectRatio: 4 / 3 },
+    layout: resolvedLayout,
     metallicColor,
     thicknessScale,
     theme: theme === 'light' ? 'light' : 'dark',
+    customEmblem: customEmblem || null,
     holoParams,
     lentParams,
     assets:
@@ -109,10 +118,7 @@ export async function exportStandaloneHTML({
     HOLO_BACK_FRAGMENT,
     HOLO_EDGE_FRAGMENT,
     LENT_VERTEX,
-    LENT_FRONT_FRAGMENT,
-    LENT_FOIL_FRAGMENT: createLentEffectFragment('foil'),
-    LENT_LINES_FRAGMENT: createLentEffectFragment('lines'),
-    LENT_PARTICLES_FRAGMENT: createLentEffectFragment('particles')
+    LENT_FRONT_FRAGMENT
   };
 
   const rawTitle = String(meta.title || '').trim() || '闪卡工坊 Holofy';
@@ -144,18 +150,30 @@ export async function exportStandaloneHTML({
   .loader-meta{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
   .hud-top{position:fixed;top:calc(14px + env(safe-area-inset-top, 0px));left:16px;right:16px;display:flex;justify-content:space-between;align-items:center;pointer-events:none;z-index:10;gap:8px}
   .hud-right{display:flex;align-items:center;gap:8px;pointer-events:auto}
-  .pill{pointer-events:auto;display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 13px;border-radius:999px;background:var(--surface);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid var(--border);box-shadow:0 8px 24px rgba(0,0,0,0.12);font-size:12px;font-weight:700;max-width:60vw;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  .pill{pointer-events:auto;display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 14px;border-radius:999px;background:var(--surface);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid var(--border);box-shadow:0 8px 24px rgba(0,0,0,0.12);font-size:12px;font-weight:700;max-width:60vw;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
   .sub{font-weight:500;opacity:0.65;font-size:11px}
-  .theme-btn{height:34px;padding:0 13px;border-radius:999px;background:var(--surface);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid var(--border);color:var(--fg);font-size:12px;font-weight:600;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,0.12);white-space:nowrap}
+  .zoom-pill{display:inline-flex;align-items:center;gap:2px;height:36px;padding:0 5px;border-radius:999px;background:var(--surface);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid var(--border);box-shadow:0 8px 24px rgba(0,0,0,0.12)}
+  .zoom-step{width:26px;height:26px;border:none;border-radius:50%;background:transparent;color:var(--fg);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:background-color 0.14s ease,opacity 0.12s ease}
+  .zoom-step:hover{background:var(--hover)}
+  .zoom-readout{min-width:44px;display:inline-flex;align-items:center;justify-content:center;text-align:center;font-family:ui-monospace,Consolas,monospace;font-size:11.5px;font-weight:700;line-height:1;color:var(--fg);user-select:none}
+  @media (max-width:900px){.zoom-pill{display:none}}
+  .btn-ico{flex-shrink:0;display:inline-block}
+  .theme-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:36px;padding:0 14px;border-radius:999px;background:var(--surface);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid var(--border);color:var(--fg);font-size:12px;font-weight:600;line-height:1;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,0.12);white-space:nowrap;transition:background-color 0.15s ease,opacity 0.12s ease}
   .theme-btn:hover{background:var(--hover)}
-  .dock{position:fixed;bottom:calc(18px + env(safe-area-inset-bottom, 0px));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:3px;padding:5px;border-radius:999px;background:var(--surface);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--border);box-shadow:0 10px 28px rgba(0,0,0,0.16);z-index:20;max-width:calc(100vw - 16px);overflow-x:auto;scrollbar-width:none}
+  #b-theme .ico-sun{display:none}
+  body[data-theme='dark'] #b-theme .ico-moon{display:none}
+  body[data-theme='dark'] #b-theme .ico-sun{display:inline-block}
+  .dock{position:fixed;bottom:calc(18px + env(safe-area-inset-bottom, 0px));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:4px;padding:5px 6px;border-radius:999px;background:var(--surface);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--border);box-shadow:0 10px 28px rgba(0,0,0,0.16);z-index:20;max-width:calc(100vw - 16px);overflow-x:auto;scrollbar-width:none}
   .dock::-webkit-scrollbar{display:none}
-  .dock button{border:none;background:transparent;color:inherit;height:32px;padding:0 12px;border-radius:999px;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap;flex-shrink:0;-webkit-tap-highlight-color:transparent;transition:background-color 0.14s ease,color 0.14s ease}
+  .dock button{display:inline-flex;align-items:center;justify-content:center;gap:5px;border:none;background:transparent;color:inherit;height:32px;padding:0 12px;border-radius:999px;font-size:12px;font-weight:600;line-height:1;cursor:pointer;white-space:nowrap;flex-shrink:0;-webkit-tap-highlight-color:transparent;transition:background-color 0.14s ease,color 0.14s ease,opacity 0.12s ease}
   .dock button:hover:not(:disabled){background:var(--hover)}
   .dock button.active{background:var(--act-bg);color:var(--act-fg)}
   .dock button.recording{background:#dc2626;color:#ffffff}
   .dock button:disabled{opacity:0.5;cursor:not-allowed}
-  .dock-sep{width:1px;height:16px;background:var(--border);margin:0 3px;flex-shrink:0}
+  #b-auto .ico-pause{display:none}
+  #b-auto.active .ico-play{display:none}
+  #b-auto.active .ico-pause{display:inline-block}
+  .dock-sep{width:1px;height:18px;background:var(--border);margin:0 2px;flex-shrink:0}
   .msg{position:fixed;bottom:calc(74px + env(safe-area-inset-bottom, 0px));left:50%;transform:translateX(-50%);padding:8px 14px;border-radius:999px;background:rgba(20,20,20,0.92);color:#fff;font-size:12px;font-weight:600;z-index:30;max-width:88vw;text-align:center;opacity:0;pointer-events:none;transition:opacity 0.2s}
   .msg.show{opacity:1}
 </style>
@@ -170,17 +188,43 @@ export async function exportStandaloneHTML({
   <div class="pill"><span>${safeTitle}</span>${safeSub ? `<span class="sub">${safeSub}</span>` : ''}</div>
   <div class="hud-right">
     ${safeEdition ? `<div class="pill"><span class="sub">${safeEdition}</span></div>` : ''}
-    <button type="button" class="theme-btn" id="b-theme">${initialTheme === 'dark' ? '浅色背景' : '深色背景'}</button>
+    <div class="zoom-pill" aria-label="缩放控制">
+      <button type="button" class="zoom-step" id="b-zout" title="缩小" aria-label="缩小画布">
+        <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3.5 8H12.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </button>
+      <span class="zoom-readout" id="z-readout">100%</span>
+      <button type="button" class="zoom-step" id="b-zin" title="放大" aria-label="放大画布">
+        <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 3.5V12.5M3.5 8H12.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <button type="button" class="theme-btn" id="b-theme" aria-label="切换深浅色主题">
+      <svg class="btn-ico ico-moon" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M13.2 9.8A5.6 5.6 0 0 1 6.2 2.8a5.8 5.8 0 1 0 7 7Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+      <svg class="btn-ico ico-sun" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="3" stroke="currentColor" stroke-width="1.6"/><path d="M8 1.8V3.2M8 12.8V14.2M1.8 8H3.2M12.8 8H14.2M3.6 3.6L4.6 4.6M11.4 11.4L12.4 12.4M12.4 3.6L11.4 4.6M4.6 11.4L3.6 12.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      <span class="btn-label">${initialTheme === 'dark' ? '浅色背景' : '深色背景'}</span>
+    </button>
   </div>
 </div>
 <div id="stage"></div>
 <div class="msg" id="msg" role="status" aria-live="polite"></div>
 <div class="dock">
-  <button id="b-auto" class="active">暂停旋转</button>
-  <button id="b-reset">重置视角</button>
+  <button type="button" id="b-auto" class="active" aria-pressed="true">
+    <svg class="btn-ico ico-play" width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M5 3.6L12.6 8L5 12.4V3.6Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+    <svg class="btn-ico ico-pause" width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M5.5 3.8V12.2M10.5 3.8V12.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+    <span class="btn-label">暂停旋转</span>
+  </button>
+  <button type="button" id="b-reset">
+    <svg class="btn-ico" width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3.2 8A4.8 4.8 0 1 1 4.6 11.4M3.2 11.8V8.2H6.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <span class="btn-label">重置视角</span>
+  </button>
   <span class="dock-sep" aria-hidden="true"></span>
-  <button id="b-record">录屏</button>
-  <button id="b-png">导出图片</button>
+  <button type="button" id="b-record">
+    <svg class="btn-ico" width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="2" y="4.2" width="8.5" height="7.6" rx="1.6" stroke="currentColor" stroke-width="1.6"/><path d="M10.5 6.8L14 4.8V11.2L10.5 9.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <span class="btn-label">录屏</span>
+  </button>
+  <button type="button" id="b-png">
+    <svg class="btn-ico" width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 2.8V10.2M5 7.4L8 10.4L11 7.4M3 12.6H13" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <span class="btn-label">导出图片</span>
+  </button>
 </div>
 <script>${safeInlineScript(runtimeCode)}</script>
 <script>
@@ -244,7 +288,7 @@ export async function exportStandaloneHTML({
   composer.renderTarget1.samples = 0;
   composer.renderTarget1.depthBuffer = false;
   const rPass = new RenderPass(scene, camera);
-  rPass.clearColor = new THREE.Color(0x000000);
+  rPass.clearColor = new THREE.Color().setHex(0x000000, THREE.NoColorSpace);
   rPass.clearAlpha = 0;
   composer.addPass(rPass);
   const bPass = new UnrealBloomPass(new THREE.Vector2(400, 500), 0.16, 0.30, 1.28);
@@ -257,7 +301,10 @@ export async function exportStandaloneHTML({
   bPass.blendMaterial.blendDstAlpha = THREE.OneFactor;
   composer.addPass(bPass);
   const outPass = new ShaderPass({
-    uniforms: { tDiffuse: { value: null }, uBgColor: { value: new THREE.Color(curTheme === 'dark' ? 0x000000 : 0xffffff) } },
+    uniforms: {
+      tDiffuse: { value: null },
+      uBgColor: { value: new THREE.Color().setHex(curTheme === 'dark' ? 0x000000 : 0xffffff, THREE.NoColorSpace) }
+    },
     vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
     fragmentShader: 'uniform sampler2D tDiffuse;uniform vec3 uBgColor;varying vec2 vUv;vec3 ntm(vec3 c){float x=min(c.r,min(c.g,c.b));c-=x<0.08?x-6.25*x*x:0.04;float pk=max(c.r,max(c.g,c.b));if(pk<0.76)return c;float np=1.0-0.0576/(pk-0.52);c*=np/pk;float g=1.0-1.0/(0.15*(pk-np)+1.0);return mix(c,vec3(np),g);}vec3 l2s(vec3 c){return mix(c*12.92,1.055*pow(max(c,vec3(0.0)),vec3(1.0/2.4))-0.055,step(vec3(0.0031308),c));}void main(){vec4 tx=texture2D(tDiffuse,vUv);float cov=clamp(tx.a,0.0,1.0);bool isC=cov>0.001;vec3 sl=isC?min(tx.rgb/cov,vec3(6.0)):tx.rgb;vec3 sr=l2s(clamp(ntm(max(sl,vec3(0.0))),0.0,1.0));vec3 oc=isC?mix(uBgColor,sr,cov):clamp(uBgColor+sr,0.0,1.0);gl_FragColor=vec4(oc,1.0);}'
   });
@@ -344,57 +391,83 @@ export async function exportStandaloneHTML({
   const tPalette = buildPaletteTex(DATA.holoParams?.customPaletteStops);
 
   const [tFrame, tText, tBack] = await Promise.all([loadTex(DATA.assets.frame), loadTex(DATA.assets.text), loadTex(DATA.assets.back)]);
-  let holoU = null, lentU = null, bodyMesh = null;
+  const hp = DATA.holoParams || {};
+  const lp = DATA.lentParams || {};
+  const holoU = {
+    uPatternAlpha: { value: hp.uPatternAlpha ?? hp.uFoil ?? 0.68 },
+    uPaletteAlpha: { value: hp.uPaletteAlpha ?? 0.85 },
+    uScale: { value: hp.uScale ?? 1.0 },
+    uDepth: { value: hp.uDepth ?? 0.42 },
+    uBgDepth: { value: hp.uBgDepth ?? -0.26 },
+    uLineGlow: { value: hp.uLineGlow ?? 0.0 },
+    uTexAlpha: { value: hp.uTexAlpha ?? hp.uGloss ?? 0.60 },
+    uGlare: { value: hp.uGlare ?? 0.42 },
+    uGlareStyle: { value: hp.uGlareStyle ?? 1.0 },
+    uEdgeSweep: { value: hp.uEdgeSweep ?? 0.50 },
+    uBreakout: { value: hp.uBreakout ?? 1.0 },
+    uTextureMode: { value: hp.uTextureMode ?? 0.0 },
+    uHoloPattern: { value: hp.uHoloPattern ?? 0.0 },
+    uDualLayer: { value: hp.uDualLayer ?? 0.0 },
+    uPaletteMode: { value: hp.uPaletteMode ?? 0.0 },
+    uTextScrim: { value: hp.uTextScrim ?? 1.0 },
+    uBrightness: { value: hp.uBrightness ?? 1.0 },
+    uBgBrightness: { value: hp.uBgBrightness ?? 1.0 },
+    uContrast: { value: hp.uContrast ?? 1.0 },
+    uSaturation: { value: hp.uSaturation ?? 1.0 },
+    uMaxShift: { value: new THREE.Vector2(...(hp.uMaxShift || [0.055, 0.055])) },
+    uAccent: { value: accentCol },
+    uBackAccent: { value: backAccentCol },
+    uBackOuterBorder: { value: backOuterBorder },
+    uBackColor: { value: backCol },
+    uBackPattern: { value: hp.uBackPattern ?? DATA.meta?.backPattern ?? 0 },
+    uEdgeMode: { value: hp.uEdgeMode ?? DATA.meta?.edgeMode ?? 0 },
+    uEdgeColor1: { value: edgeCol1 },
+    uEdgeColor2: { value: edgeCol2 },
+    uAspect: { value: cAsp },
+    uView: { value: new THREE.Vector3(0, 0, 1) },
+    tPalette: { value: tPalette },
+    tSubject: { value: null },
+    tBackground: { value: null },
+    tFrame: { value: tFrame },
+    tLine: { value: null },
+    tText: { value: tText },
+    tBack: { value: tBack }
+  };
+  const bodyMesh = new THREE.Mesh(bodyG, new THREE.ShaderMaterial({ uniforms: holoU, vertexShader: SHADERS.HOLO_VERTEX, fragmentShader: SHADERS.HOLO_EDGE_FRAGMENT }));
+  root.add(bodyMesh);
 
   if (DATA.mode === 'holographic') {
     const [tBg, tSub, tLine] = await Promise.all([loadTex(DATA.assets.background), loadTex(DATA.assets.subject), loadTex(DATA.assets.lineart)]);
-    holoU = {
-      uFoil: { value: DATA.holoParams.uFoil }, uScale: { value: DATA.holoParams.uScale },
-      uDepth: { value: DATA.holoParams.uDepth }, uBgDepth: { value: DATA.holoParams.uBgDepth },
-      uSparkle: { value: DATA.holoParams.uSparkle }, uLineGlow: { value: DATA.holoParams.uLineGlow },
-      uGloss: { value: DATA.holoParams.uGloss }, uGlare: { value: DATA.holoParams.uGlare ?? 0.45 },
-      uGlareStyle: { value: DATA.holoParams.uGlareStyle ?? 1 },
-      uEdgeSweep: { value: DATA.holoParams.uEdgeSweep ?? 0.50 }, uBreakout: { value: DATA.holoParams.uBreakout ?? 1.0 },
-      uTextureMode: { value: DATA.holoParams.uTextureMode ?? 0 },
-      uHoloPattern: { value: DATA.holoParams.uHoloPattern ?? 0 }, uDualLayer: { value: DATA.holoParams.uDualLayer ?? 0 },
-      uPaletteMode: { value: DATA.holoParams.uPaletteMode ?? 0 },
-      uMoodDark: { value: DATA.holoParams.uMoodDark ?? 0 }, uTextScrim: { value: DATA.holoParams.uTextScrim ?? 1.0 },
-      uBrightness: { value: DATA.holoParams.uBrightness ?? 1.0 }, uBgBrightness: { value: DATA.holoParams.uBgBrightness ?? 1.0 },
-      uContrast: { value: DATA.holoParams.uContrast ?? 1.0 }, uSaturation: { value: DATA.holoParams.uSaturation ?? 1.0 },
-      uMaxShift: { value: new THREE.Vector2(...(DATA.holoParams.uMaxShift || [0.055, 0.055])) },
-      uAccent: { value: accentCol }, uBackAccent: { value: backAccentCol }, uBackOuterBorder: { value: backOuterBorder }, uBackColor: { value: backCol }, uBackPattern: { value: DATA.holoParams.uBackPattern ?? 0 },
-      uEdgeMode: { value: DATA.holoParams.uEdgeMode ?? 0 }, uEdgeColor1: { value: edgeCol1 }, uEdgeColor2: { value: edgeCol2 },
-      uAspect: { value: cAsp }, uView: { value: new THREE.Vector3(0, 0, 1) }, tPalette: { value: tPalette },
-      tSubject: { value: tSub }, tBackground: { value: tBg }, tFrame: { value: tFrame }, tLine: { value: tLine }, tText: { value: tText }, tBack: { value: tBack }
-    };
-    bodyMesh = new THREE.Mesh(bodyG, new THREE.ShaderMaterial({ uniforms: holoU, vertexShader: SHADERS.HOLO_VERTEX, fragmentShader: SHADERS.HOLO_EDGE_FRAGMENT }));
-    root.add(bodyMesh);
-    const fMesh = new THREE.Mesh(fg, new THREE.ShaderMaterial({ uniforms: holoU, vertexShader: SHADERS.HOLO_VERTEX, fragmentShader: SHADERS.HOLO_FRONT_FRAGMENT }));
-    fMesh.position.z = fz; root.add(fMesh);
+    holoU.tBackground.value = tBg;
+    holoU.tSubject.value = tSub;
+    holoU.tLine.value = tLine;
+    const fMesh = new THREE.Mesh(fg, new THREE.ShaderMaterial({ uniforms: holoU, vertexShader: SHADERS.HOLO_VERTEX, fragmentShader: SHADERS.HOLO_FRONT_FRAGMENT, side: THREE.FrontSide }));
+    fMesh.position.z = fz;
+    root.add(fMesh);
   } else {
     const [tA, tB, tLA, tLB] = await Promise.all([loadTex(DATA.assets.imageA), loadTex(DATA.assets.imageB), loadTex(DATA.assets.lineA), loadTex(DATA.assets.lineB)]);
-    holoU = { uFoil: { value: DATA.holoParams?.uFoil ?? DATA.lentParams.uFoil ?? 0.68 }, uScale: { value: 1 }, uDepth: { value: 0 }, uBgDepth: { value: 0 }, uSparkle: { value: 0 }, uLineGlow: { value: 0 }, uGloss: { value: DATA.holoParams?.uGloss ?? DATA.lentParams.uGloss ?? 0.62 }, uGlare: { value: 0 }, uGlareStyle: { value: 5 }, uEdgeSweep: { value: 0 }, uBreakout: { value: 0 }, uTextureMode: { value: 0 }, uHoloPattern: { value: 0 }, uDualLayer: { value: 0 }, uPaletteMode: { value: DATA.holoParams?.uPaletteMode ?? 0 }, uMoodDark: { value: 0 }, uTextScrim: { value: 0 }, uBrightness: { value: DATA.lentParams.uBrightness ?? 1.0 }, uBgBrightness: { value: 1.0 }, uContrast: { value: DATA.lentParams.uContrast ?? 1.0 }, uSaturation: { value: DATA.lentParams.uSaturation ?? 1.0 }, uMaxShift: { value: new THREE.Vector2(0.05, 0.05) }, uAccent: { value: accentCol }, uBackAccent: { value: backAccentCol }, uBackOuterBorder: { value: backOuterBorder }, uBackColor: { value: backCol }, uBackPattern: { value: DATA.holoParams?.uBackPattern ?? 0 }, uEdgeMode: { value: DATA.holoParams?.uEdgeMode ?? 0 }, uEdgeColor1: { value: edgeCol1 }, uEdgeColor2: { value: edgeCol2 }, uAspect: { value: cAsp }, uView: { value: new THREE.Vector3(0, 0, 1) }, tPalette: { value: tPalette }, tBack: { value: tBack } };
-    bodyMesh = new THREE.Mesh(bodyG, new THREE.ShaderMaterial({ uniforms: holoU, vertexShader: SHADERS.HOLO_VERTEX, fragmentShader: SHADERS.HOLO_EDGE_FRAGMENT }));
-    root.add(bodyMesh);
-    lentU = {
-      uRootInverse: { value: inv }, tA: { value: tA }, tB: { value: tB }, tFrame: { value: tFrame }, tText: { value: tText }, tLineA: { value: tLA }, tLineB: { value: tLB },
-      uFlip: { value: DATA.lentParams.uFlip }, uSoft: { value: DATA.lentParams.uSoft }, uSweep: { value: 12 }, uPitch: { value: DATA.lentParams.uPitch },
-      uStripe: { value: 0.08 }, uRefract: { value: 0.16 }, uDepth: { value: 0.12 }, uFoil: { value: DATA.lentParams.uFoil },
-      uParticles: { value: DATA.lentParams.uParticles }, uGlow: { value: DATA.lentParams.uGlow }, uGloss: { value: DATA.lentParams.uGloss },
-      uTextScrim: { value: DATA.lentParams.uTextScrim ?? 1.0 },
-      uBrightness: { value: DATA.lentParams.uBrightness ?? 1.0 }, uContrast: { value: DATA.lentParams.uContrast ?? 1.0 }, uSaturation: { value: DATA.lentParams.uSaturation ?? 1.0 }
+    const lentU = {
+      ...holoU,
+      uRootInverse: { value: inv },
+      tA: { value: tA },
+      tB: { value: tB },
+      tLineA: { value: tLA },
+      tLineB: { value: tLB },
+      uFlip: { value: lp.uFlip ?? 24 },
+      uSoft: { value: lp.uSoft ?? 0.24 },
+      uSweep: { value: 12 },
+      uPitch: { value: lp.uPitch ?? 72 },
+      uStripe: { value: 0.08 },
+      uRefract: { value: 0.16 },
+      uDepth: { value: 0.12 },
+      uGlow: { value: lp.uGlow ?? 0 }
     };
-    const mk = (fs, tr = false) => new THREE.ShaderMaterial({
-      uniforms: lentU, vertexShader: SHADERS.LENT_VERTEX, fragmentShader: fs, transparent: tr, depthWrite: !tr,
-      ...(tr ? { blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendEquationAlpha: THREE.AddEquation, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor } : {})
-    });
-    const m0 = new THREE.Mesh(fg, mk(SHADERS.LENT_FRONT_FRAGMENT)); m0.position.z = fz; root.add(m0);
-    const m1 = new THREE.Mesh(fg, mk(SHADERS.LENT_FOIL_FRAGMENT, true)); m1.position.z = fz + 0.002; m1.renderOrder = 1; root.add(m1);
-    const m2 = new THREE.Mesh(fg, mk(SHADERS.LENT_LINES_FRAGMENT, true)); m2.position.z = fz + 0.004; m2.renderOrder = 2; root.add(m2);
-    const m3 = new THREE.Mesh(fg, mk(SHADERS.LENT_PARTICLES_FRAGMENT, true)); m3.position.z = fz + 0.006; m3.renderOrder = 3; root.add(m3);
+    const fMesh = new THREE.Mesh(fg, new THREE.ShaderMaterial({ uniforms: lentU, vertexShader: SHADERS.LENT_VERTEX, fragmentShader: SHADERS.LENT_FRONT_FRAGMENT, side: THREE.FrontSide }));
+    fMesh.position.z = fz;
+    root.add(fMesh);
   }
 
-  const bMesh = new THREE.Mesh(fg, new THREE.ShaderMaterial({ uniforms: holoU, vertexShader: SHADERS.HOLO_VERTEX, fragmentShader: SHADERS.HOLO_BACK_FRAGMENT }));
+  const bMesh = new THREE.Mesh(fg, new THREE.ShaderMaterial({ uniforms: holoU, vertexShader: SHADERS.HOLO_VERTEX, fragmentShader: SHADERS.HOLO_BACK_FRAGMENT, side: THREE.FrontSide }));
   bMesh.position.z = -fz; bMesh.rotation.y = Math.PI; root.add(bMesh);
 
   let auto = true, dragMode = null, activePid = null, recordAnim = null, reducedMotion = false;
@@ -410,7 +483,16 @@ export async function exportStandaloneHTML({
   const bTheme = document.getElementById('b-theme');
   const bRecord = document.getElementById('b-record');
   const bPng = document.getElementById('b-png');
-  function syncAutoBtn() { bAuto.classList.toggle('active', auto); bAuto.textContent = auto ? '暂停旋转' : '自动旋转'; }
+  const zReadout = document.getElementById('z-readout');
+  const setLabel = (el, txt) => {
+    const sp = el && el.querySelector('.btn-label');
+    if (sp) sp.textContent = txt;
+  };
+  function syncAutoBtn() {
+    bAuto.classList.toggle('active', auto);
+    bAuto.setAttribute('aria-pressed', String(auto));
+    setLabel(bAuto, auto ? '暂停旋转' : '自动旋转');
+  }
   if (typeof matchMedia === 'function') {
     const mq = matchMedia('(prefers-reduced-motion: reduce)');
     reducedMotion = mq.matches;
@@ -429,6 +511,11 @@ export async function exportStandaloneHTML({
     const hh = Math.max((cH * 0.72) / zoom, (cW * 0.72) / (zoom * camera.aspect));
     camera.fov = 2 * Math.atan(hh / 21.5) * 180 / Math.PI;
     camera.updateProjectionMatrix();
+  }
+  function setZoom(z) {
+    zoom = THREE.MathUtils.clamp(z, 0.5, 2.0);
+    if (zReadout) zReadout.textContent = Math.round(zoom * 100) + '%';
+    updateFov();
   }
   function resize() {
     if (recordAnim) return;
@@ -475,7 +562,7 @@ export async function exportStandaloneHTML({
       exportRT = new THREE.WebGLRenderTarget(outW, outH, { samples: msaaSamples, type: THREE.HalfFloatType });
       readRT = new THREE.WebGLRenderTarget(outW, outH);
       erPass = new RenderPass(scene, orthoCam);
-      erPass.clearColor = new THREE.Color(0x000000);
+      erPass.clearColor = new THREE.Color().setHex(0x000000, THREE.NoColorSpace);
       erPass.clearAlpha = 0;
       erPass.renderToScreen = false;
       erPass.render(renderer, readRT, exportRT);
@@ -568,7 +655,7 @@ export async function exportStandaloneHTML({
       syncAutoBtn();
       bRecord.classList.remove('recording');
       bRecord.disabled = false;
-      bRecord.textContent = '录屏';
+      setLabel(bRecord, '录屏');
       stopStream();
       resize();
     };
@@ -601,7 +688,7 @@ export async function exportStandaloneHTML({
       recordAnim = { startTime: performance.now(), durationMs, turns: 2 };
       bRecord.classList.add('recording');
       bRecord.disabled = true;
-      bRecord.textContent = '录制中...';
+      setLabel(bRecord, '录制中...');
       const chunks = [];
       recorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) chunks.push(e.data); };
       recorder.onerror = () => {
@@ -680,18 +767,16 @@ export async function exportStandaloneHTML({
   stage.addEventListener('wheel', (e) => {
     e.preventDefault();
     if (recordAnim) return;
-    zoom = THREE.MathUtils.clamp(zoom - e.deltaY * 0.0012, 0.5, 2.0);
-    updateFov();
+    setZoom(zoom - e.deltaY * 0.0012);
   }, { passive: false });
 
   const resetPose = () => {
     auto = false; syncAutoBtn();
-    zoom = 1;
     tx = DATA.mode === 'lenticular' ? 0 : 0.04;
     ty = DATA.mode === 'lenticular' ? 0 : -0.16;
     ry = wrapNear(ry, ty);
     tpx = 0; tpy = 0;
-    updateFov();
+    setZoom(1);
   };
 
   window.addEventListener('keydown', (e) => {
@@ -707,6 +792,12 @@ export async function exportStandaloneHTML({
     } else if (k === ' ') {
       e.preventDefault();
       auto = !auto; syncAutoBtn();
+    } else if (k === '=' || k === '+') {
+      e.preventDefault();
+      setZoom(zoom + 0.15);
+    } else if (k === '-') {
+      e.preventDefault();
+      setZoom(zoom - 0.15);
     }
   });
 
@@ -716,12 +807,14 @@ export async function exportStandaloneHTML({
     document.body.dataset.theme = curTheme;
     const bgHex = curTheme === 'dark' ? 0x000000 : 0xffffff;
     renderer.setClearColor(bgHex, 1);
-    outPass.uniforms.uBgColor.value.setHex(bgHex);
-    bTheme.textContent = curTheme === 'dark' ? '浅色背景' : '深色背景';
+    outPass.uniforms.uBgColor.value.setHex(bgHex, THREE.NoColorSpace);
+    setLabel(bTheme, curTheme === 'dark' ? '浅色背景' : '深色背景');
   };
 
   bAuto.onclick = () => { if (recordAnim) return; auto = !auto; syncAutoBtn(); };
   document.getElementById('b-reset').onclick = () => { if (!recordAnim) resetPose(); };
+  document.getElementById('b-zin').onclick = () => { if (!recordAnim) setZoom(zoom + 0.15); };
+  document.getElementById('b-zout').onclick = () => { if (!recordAnim) setZoom(zoom - 0.15); };
   bRecord.onclick = () => recordVideo();
   bPng.onclick = () => capturePNG();
 
@@ -754,7 +847,8 @@ export async function exportStandaloneHTML({
 
   setProgress(90, '正在编译光影着色器...');
   await nextFrame();
-  renderer.compile(scene, camera);
+  if (renderer.compileAsync) await renderer.compileAsync(scene, camera);
+  else renderer.compile(scene, camera);
   lt = performance.now();
   loop(lt);
   setProgress(100, '加载完成');

@@ -59,6 +59,49 @@ export function createColorAndGradientUI({ $, state, engine, refreshAllCardOverl
   let activeColorTarget = null;
   let paletteHSV = hexToHsv(state.meta.accentColor);
   const palettePopover = $('palette-box');
+  const USED_COLORS_KEY = 'holofy_used_colors_v2';
+  const MAX_USED_COLORS = 8;
+
+  function normalizeHex(hex) {
+    const raw = String(hex || '').trim().toUpperCase();
+    const n = raw.startsWith('#') ? raw : `#${raw}`;
+    if (/^#[0-9A-F]{3}$/.test(n)) {
+      return `#${n[1]}${n[1]}${n[2]}${n[2]}${n[3]}${n[3]}`;
+    }
+    return /^#[0-9A-F]{6}$/.test(n) ? n : null;
+  }
+
+  let usedColors = [];
+  function saveUsedColors() {
+    try {
+      localStorage.setItem(USED_COLORS_KEY, JSON.stringify(usedColors));
+    } catch {}
+  }
+
+  (function initUsedColors() {
+    let stored = [];
+    try {
+      const parsed = JSON.parse(localStorage.getItem(USED_COLORS_KEY) || '[]');
+      if (Array.isArray(parsed)) stored = parsed.map(normalizeHex).filter(Boolean);
+    } catch {}
+    const initialCardColors = [
+      state.meta.accentColor,
+      state.meta.subtitleColor,
+      state.meta.edgeColor1,
+      state.meta.backColor,
+      state.meta.titleColor,
+      state.meta.edgeColor2,
+      state.meta.backNoteColor,
+      state.meta.rarityColor
+    ].map(normalizeHex).filter(Boolean);
+    const merged = [];
+    for (const c of [...stored, ...initialCardColors]) {
+      if (!merged.includes(c)) merged.push(c);
+      if (merged.length >= MAX_USED_COLORS) break;
+    }
+    usedColors = merged;
+    saveUsedColors();
+  })();
 
   const getActiveGradStop = () =>
     customPaletteStops.find((s) => s.id === activeGradStopId) || customPaletteStops[0];
@@ -89,18 +132,9 @@ export function createColorAndGradientUI({ $, state, engine, refreshAllCardOverl
     drawSVCanvas(paletteHSV.h);
     $('sv-cursor').style.left = `${paletteHSV.s * 100}%`;
     $('sv-cursor').style.top = `${(1 - paletteHSV.v) * 100}%`;
-    document.querySelectorAll('#swatch-row .swatch-dot').forEach((dot) => {
+    document.querySelectorAll('#palette-box .swatch-dot').forEach((dot) => {
       dot.classList.toggle('active', dot.dataset.hex.toUpperCase() === hex.toUpperCase());
     });
-  }
-
-  function normalizeHex(hex) {
-    const raw = String(hex || '').trim().toUpperCase();
-    const n = raw.startsWith('#') ? raw : `#${raw}`;
-    if (/^#[0-9A-F]{3}$/.test(n)) {
-      return `#${n[1]}${n[1]}${n[2]}${n[2]}${n[3]}${n[3]}`;
-    }
-    return /^#[0-9A-F]{6}$/.test(n) ? n : null;
   }
 
   function applyStandardColor(target, metaKey, previewId, hexId, hex, syncPalette, onApply) {
@@ -225,7 +259,37 @@ export function createColorAndGradientUI({ $, state, engine, refreshAllCardOverl
     return state.meta[keyMap[target] || 'accentColor'];
   }
 
+  function renderUsedSwatches(target, currentHex) {
+    const group = $('used-swatch-group');
+    const row = $('used-swatch-row');
+    if (!group || !row) return;
+    group.classList.toggle('hidden', usedColors.length === 0);
+    row.innerHTML = usedColors
+      .map(
+        (hex) =>
+          `<button type="button" class="swatch-dot${hex.toUpperCase() === currentHex.toUpperCase() ? ' active' : ''}" data-hex="${hex}" style="background:${hex}" title="已用 ${hex}"></button>`
+      )
+      .join('');
+    row.querySelectorAll('.swatch-dot').forEach((dot) => {
+      dot.addEventListener('click', () => {
+        applyColorByTarget(target, dot.dataset.hex, true);
+        recordUsedColor(dot.dataset.hex);
+      });
+    });
+  }
+
+  function recordUsedColor(hex) {
+    const n = normalizeHex(hex);
+    if (!n) return;
+    usedColors = [n, ...usedColors.filter((c) => c !== n)].slice(0, MAX_USED_COLORS);
+    saveUsedColors();
+    if (activeColorTarget && !palettePopover.classList.contains('hidden')) {
+      renderUsedSwatches(activeColorTarget, getColorByTarget(activeColorTarget));
+    }
+  }
+
   function renderSwatchesForTarget(target, currentHex) {
+    renderUsedSwatches(target, currentHex);
     const row = $('swatch-row');
     const isText = ['titleColor', 'subtitleColor', 'rarityColor', 'editionColor', 'backHeaderColor', 'backNoteColor'].includes(target);
     const list = isText ? COLOR_SWATCHES.text : COLOR_SWATCHES[target] || COLOR_SWATCHES.accent;
@@ -236,7 +300,10 @@ export function createColorAndGradientUI({ $, state, engine, refreshAllCardOverl
       )
       .join('');
     row.querySelectorAll('.swatch-dot').forEach((dot) => {
-      dot.addEventListener('click', () => applyColorByTarget(target, dot.dataset.hex, true));
+      dot.addEventListener('click', () => {
+        applyColorByTarget(target, dot.dataset.hex, true);
+        recordUsedColor(dot.dataset.hex);
+      });
     });
   }
 
@@ -290,14 +357,22 @@ export function createColorAndGradientUI({ $, state, engine, refreshAllCardOverl
     pickSV(e);
   });
   svWrap.addEventListener('pointermove', (e) => { if (svDragging) pickSV(e); });
-  svWrap.addEventListener('pointerup', () => (svDragging = false));
-  svWrap.addEventListener('pointercancel', () => (svDragging = false));
+  svWrap.addEventListener('pointerup', () => {
+    if (svDragging) {
+      svDragging = false;
+      if (activeColorTarget) recordUsedColor(getColorByTarget(activeColorTarget));
+    }
+  });
+  svWrap.addEventListener('pointercancel', () => { svDragging = false; });
 
   $('hue-slider').addEventListener('input', (e) => {
     if (!activeColorTarget) return;
     paletteHSV.h = Number(e.target.value);
     drawSVCanvas(paletteHSV.h);
     applyColorByTarget(activeColorTarget, hsvToHex(paletteHSV.h, paletteHSV.s, paletteHSV.v), false);
+  });
+  $('hue-slider').addEventListener('change', () => {
+    if (activeColorTarget) recordUsedColor(getColorByTarget(activeColorTarget));
   });
 
   // Bind all unified rectangular-swatch + trailing-hex bars identically
@@ -318,7 +393,11 @@ export function createColorAndGradientUI({ $, state, engine, refreshAllCardOverl
 
   for (const [target, previewId, hexId] of barBindings) {
     $(previewId)?.addEventListener('click', (e) => { e.stopPropagation(); openColorPalette(target); });
-    $(hexId)?.addEventListener('change', (e) => applyColorByTarget(target, e.target.value, true));
+    $(hexId)?.addEventListener('change', (e) => {
+      const n = normalizeHex(e.target.value);
+      applyColorByTarget(target, e.target.value, true);
+      if (n) recordUsedColor(n);
+    });
   }
 
   document.addEventListener('pointerdown', (e) => {
@@ -451,7 +530,11 @@ export function createColorAndGradientUI({ $, state, engine, refreshAllCardOverl
   });
 
   $('grad-stop-preview')?.addEventListener('click', (e) => { e.stopPropagation(); openColorPalette('gradStop'); });
-  $('inp-grad-stop-hex')?.addEventListener('change', (e) => applyGradStopColor(e.target.value, true));
+  $('inp-grad-stop-hex')?.addEventListener('change', (e) => {
+    const n = normalizeHex(e.target.value);
+    applyGradStopColor(e.target.value, true);
+    if (n) recordUsedColor(n);
+  });
   $('btn-grad-del-stop')?.addEventListener('click', () => {
     if (customPaletteStops.length <= 2) return;
     const idx = customPaletteStops.findIndex((s) => s.id === activeGradStopId);
@@ -462,11 +545,86 @@ export function createColorAndGradientUI({ $, state, engine, refreshAllCardOverl
     markHoloPresetCustom();
   });
 
+  function setCustomPaletteStops(stops) {
+    if (!Array.isArray(stops) || stops.length < 2) return;
+    const cleaned = stops
+      .map((s) => ({
+        id: nextStopId++,
+        pos: Math.max(0, Math.min(1, Number(s?.pos) || 0)),
+        color: normalizeHex(s?.color) || '#FF6B8B'
+      }))
+      .sort((a, b) => a.pos - b.pos)
+      .slice(0, 8);
+    if (cleaned.length < 2) return;
+    customPaletteStops.length = 0;
+    customPaletteStops.push(...cleaned);
+    activeGradStopId = customPaletteStops[0].id;
+    engine.setCustomPaletteStops(customPaletteStops);
+    renderCustomGradientUI();
+  }
+
+  function applyBatchColors(colorDict, record = true) {
+    if (!colorDict || typeof colorDict !== 'object') return;
+    const pick = (a, b) => normalizeHex(colorDict[a] ?? colorDict[b]);
+    const fieldSpecs = [
+      ['accentColor', pick('accentColor', 'accent'), 'accent-preview', 'inp-accent-hex', (n) => engine.setAccentColor(n)],
+      ['backAccentColor', pick('backAccentColor', 'backAccent'), 'back-accent-preview', 'inp-back-accent-hex', (n) => engine.setBackAccentColor(n)],
+      ['backColor', pick('backColor', 'back'), 'back-color-preview', 'inp-back-color-hex', (n) => engine.setBackColor(n)],
+      ['edgeColor1', pick('edgeColor1', 'edge1'), 'edge-color1-preview', 'inp-edge-color1-hex', (n) => engine.setEdgeColor1(n)],
+      ['edgeColor2', pick('edgeColor2', 'edge2'), 'edge-color2-preview', 'inp-edge-color2-hex', (n) => engine.setEdgeColor2(n)],
+      ['titleColor', pick('titleColor'), 'title-color-preview', 'inp-title-color-hex', null],
+      ['subtitleColor', pick('subtitleColor'), 'subtitle-color-preview', 'inp-subtitle-color-hex', null],
+      ['rarityColor', pick('rarityColor'), 'rarity-color-preview', 'inp-rarity-color-hex', null],
+      ['editionColor', pick('editionColor'), 'edition-color-preview', 'inp-edition-color-hex', null],
+      ['backHeaderColor', pick('backHeaderColor'), 'back-header-color-preview', 'inp-back-header-color-hex', null],
+      ['backNoteColor', pick('backNoteColor'), 'back-note-color-preview', 'inp-back-note-color-hex', null]
+    ];
+
+    for (const [metaKey, hex, previewId, hexId, sideEffect] of fieldSpecs) {
+      if (!hex) continue;
+      state.meta[metaKey] = hex;
+      if ($(previewId)) $(previewId).style.background = hex;
+      if ($(hexId)) $(hexId).value = hex;
+      sideEffect?.(hex);
+    }
+
+    if (pick('backNoteColor')) {
+      state.backNoteColorCustom = false;
+    } else if (pick('backColor', 'back') && !state.backNoteColorCustom) {
+      const autoNote = isColorLight(state.meta.backColor) ? '#161B26' : '#EBF0FA';
+      state.meta.backNoteColor = autoNote;
+      if ($('back-note-color-preview')) $('back-note-color-preview').style.background = autoNote;
+      if ($('inp-back-note-color-hex')) $('inp-back-note-color-hex').value = autoNote;
+    }
+
+    refreshAllCardOverlays();
+
+    if (record) {
+      const toRecord = [
+        pick('backColor', 'back'),
+        pick('edgeColor2', 'edge2'),
+        pick('edgeColor1', 'edge1'),
+        pick('subtitleColor'),
+        pick('accentColor', 'accent')
+      ].filter(Boolean);
+      for (const hex of toRecord) recordUsedColor(hex);
+    }
+
+    if (activeColorTarget && !palettePopover.classList.contains('hidden')) {
+      const cur = getColorByTarget(activeColorTarget);
+      renderUsedSwatches(activeColorTarget, cur);
+      syncPaletteVisual(cur);
+    }
+  }
+
   renderCustomGradientUI();
 
   return {
     applyEdgeColor1,
     applyEdgeColor2,
+    applyBatchColors,
+    setCustomPaletteStops,
+    recordUsedColor,
     closeColorPalette,
     syncCustomPaletteEditorVisibility(paletteVal) {
       const isCustom = Number(paletteVal) === 10;

@@ -1,13 +1,15 @@
 /**
- * Export Dropdown (Offline HTML, MP4/WebM Showcase Video, PNG) & Meta-Prompt UI Bindings.
+ * Export Dropdown (Offline HTML, MP4/WebM Showcase Video, PNG), HTML Reverse Import & Meta-Prompt UI Bindings.
  */
 import { exportStandaloneHTML, sanitizeFilename } from '../export/exporters.js';
+import { parseAndDecodeStandaloneHTML } from '../export/importer.js';
 import { buildMetaPrompt } from '../config/prompts.js';
 
-export function bindExportsAndPromptsUI({ $, state, engine, getCustomPaletteStops, showToast }) {
+export function bindExportsAndPromptsUI({ $, state, engine, getCustomPaletteStops, applyImportedCard, showToast }) {
   const exportMenu = $('export-menu');
   const exportBtn = $('btn-export-toggle');
   let isExportingHtml = false;
+  let isImportingHtml = false;
   let isRecording = false;
 
   const setBtnLabel = (btn, text) => {
@@ -52,20 +54,27 @@ export function bindExportsAndPromptsUI({ $, state, engine, getCustomPaletteStop
     try {
       await exportStandaloneHTML({
         mode: state.mode,
+        orientation: state.orientation,
+        aspect: state.aspect,
+        presetKeys: {
+          holo: $('sel-holo-preset')?.value || 'custom',
+          lent: $('sel-lent-preset')?.value || 'custom'
+        },
         meta: state.meta,
         canvases: state.canvases,
         layout: state.layout,
         metallicColor: engine.getMetallicHex(),
         thicknessScale: engine.thicknessScale,
         theme: engine.theme,
+        customEmblem: state.customEmblemDataUrl || null,
         holoParams: {
-          uFoil: engine.holoUniforms.uFoil.value,
+          uPatternAlpha: engine.holoUniforms.uPatternAlpha.value,
+          uPaletteAlpha: engine.holoUniforms.uPaletteAlpha.value,
           uScale: engine.holoUniforms.uScale.value,
           uDepth: engine.holoUniforms.uDepth.value,
           uBgDepth: engine.holoUniforms.uBgDepth.value,
-          uSparkle: engine.holoUniforms.uSparkle.value,
           uLineGlow: engine.holoUniforms.uLineGlow.value,
-          uGloss: engine.holoUniforms.uGloss.value,
+          uTexAlpha: engine.holoUniforms.uTexAlpha.value,
           uGlare: engine.holoUniforms.uGlare.value,
           uGlareStyle: engine.holoUniforms.uGlareStyle.value,
           uEdgeSweep: engine.holoUniforms.uEdgeSweep.value,
@@ -74,7 +83,6 @@ export function bindExportsAndPromptsUI({ $, state, engine, getCustomPaletteStop
           uHoloPattern: engine.holoUniforms.uHoloPattern.value,
           uDualLayer: engine.holoUniforms.uDualLayer.value,
           uPaletteMode: engine.holoUniforms.uPaletteMode.value,
-          uMoodDark: engine.holoUniforms.uMoodDark.value,
           uTextScrim: engine.holoUniforms.uTextScrim.value,
           uBrightness: engine.holoUniforms.uBrightness.value,
           uBgBrightness: engine.holoUniforms.uBgBrightness.value,
@@ -91,14 +99,7 @@ export function bindExportsAndPromptsUI({ $, state, engine, getCustomPaletteStop
           uFlip: engine.lentUniforms.uFlip.value,
           uSoft: engine.lentUniforms.uSoft.value,
           uPitch: engine.lentUniforms.uPitch.value,
-          uFoil: engine.lentUniforms.uFoil.value,
-          uParticles: engine.lentUniforms.uParticles.value,
-          uGlow: engine.lentUniforms.uGlow.value,
-          uGloss: engine.lentUniforms.uGloss.value,
-          uTextScrim: engine.lentUniforms.uTextScrim.value,
-          uBrightness: engine.lentUniforms.uBrightness.value,
-          uContrast: engine.lentUniforms.uContrast.value,
-          uSaturation: engine.lentUniforms.uSaturation.value
+          uGlow: engine.lentUniforms.uGlow.value
         }
       });
       showToast('已导出离线交互 HTML');
@@ -138,6 +139,79 @@ export function bindExportsAndPromptsUI({ $, state, engine, getCustomPaletteStop
       exportBtn.classList.remove('recording');
       setBtnLabel(exportBtn, '导出');
     }
+  });
+
+  // Standalone HTML reverse import (toolbar button + stage drag-and-drop)
+  const importBtn = $('btn-import-html');
+  const importInput = $('inp-import-html');
+  const stageEl = $('stage');
+  const isHtmlFile = (f) => Boolean(f && (/\.html?$/i.test(f.name || '') || f.type === 'text/html'));
+
+  async function runHtmlImport(file) {
+    if (!file || isImportingHtml) return;
+    if (isRecording || engine._recordAnim) {
+      showToast('正在录制展示视频，请稍候...');
+      return;
+    }
+    if (!isHtmlFile(file)) {
+      showToast('请选择闪卡工坊导出的 .html 文件');
+      return;
+    }
+    isImportingHtml = true;
+    closeExportMenu();
+    showToast('正在解析并还原闪卡作品...');
+    try {
+      const imported = await parseAndDecodeStandaloneHTML(file);
+      if (typeof applyImportedCard === 'function') {
+        await applyImportedCard(imported, file.name);
+      }
+      renderMetaPrompt();
+    } catch (err) {
+      console.error('[Holofy Import]', err);
+      showToast(err?.message || 'HTML 作品解析失败');
+    } finally {
+      isImportingHtml = false;
+    }
+  }
+
+  importBtn?.addEventListener('click', () => {
+    closeExportMenu();
+    if (isRecording || engine._recordAnim) {
+      showToast('正在录制展示视频，请稍候...');
+      return;
+    }
+    if (isImportingHtml || !importInput) return;
+    importInput.value = '';
+    importInput.click();
+  });
+
+  importInput?.addEventListener('change', (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (file) runHtmlImport(file);
+  });
+
+  stageEl?.addEventListener('dragover', (e) => {
+    const types = e.dataTransfer?.types;
+    if (!types || ![...types].includes('Files')) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'copy';
+  });
+
+  stageEl?.addEventListener('drop', (e) => {
+    const files = e.dataTransfer?.files;
+    if (!files || files.length === 0) return;
+    e.preventDefault();
+    if (isRecording || engine._recordAnim) {
+      showToast('正在录制展示视频，请稍候...');
+      return;
+    }
+    const htmlFile = [...files].find((f) => isHtmlFile(f));
+    if (!htmlFile) {
+      showToast('画布拖拽仅支持导入闪卡 .html 文件（替换图层请拖至右侧素材栏）');
+      return;
+    }
+    runHtmlImport(htmlFile);
   });
 
   // Meta-prompt panel (sync steps dynamically with input mode & card mode)
