@@ -6,10 +6,10 @@ import {
   CARD_H,
   drawCoverOrContain,
   drawDiamond,
-  isColorLight,
   roundRect,
   wrapText
 } from './image-ops.js';
+import { isFillColorLight, resolveCanvasColor } from './color-fill.js';
 
 function strokeChamferRect(ctx, m, W, H, ch) {
   ctx.beginPath();
@@ -41,9 +41,10 @@ function drawStar4(ctx, cx, cy, rOut, rIn) {
 
 function drawBackFrame(ctx, backFrame, backAccent, subtleLine, W, H, s, m1, m2) {
   if (backFrame === 'none') return;
+  const accentFill = resolveCanvasColor(ctx, backAccent, m1, m1, W - m1, H - m1);
   ctx.save();
   if (backFrame === 'classic') {
-    ctx.strokeStyle = backAccent;
+    ctx.strokeStyle = accentFill;
     ctx.lineWidth = 3 * s;
     roundRect(ctx, m1, m1, W - m1 * 2, H - m1 * 2, 30 * s);
     ctx.stroke();
@@ -51,20 +52,20 @@ function drawBackFrame(ctx, backFrame, backAccent, subtleLine, W, H, s, m1, m2) 
     ctx.lineWidth = 1.5 * s;
     roundRect(ctx, m2, m2, W - m2 * 2, H - m2 * 2, 22 * s);
     ctx.stroke();
-    ctx.fillStyle = backAccent;
+    ctx.fillStyle = accentFill;
     for (const [qx, qy] of [[m2, m2], [W - m2, m2], [m2, H - m2], [W - m2, H - m2]]) {
       drawDiamond(ctx, qx, qy, 7.5 * s);
     }
   } else if (backFrame === 'minimal') {
     const m = 54 * s;
-    ctx.strokeStyle = backAccent;
+    ctx.strokeStyle = accentFill;
     ctx.globalAlpha = 0.78;
     ctx.lineWidth = 2.5 * s;
     roundRect(ctx, m, m, W - m * 2, H - m * 2, 28 * s);
     ctx.stroke();
   } else if (backFrame === 'cyber') {
     const m = 54 * s, len = 76 * s;
-    ctx.strokeStyle = backAccent;
+    ctx.strokeStyle = accentFill;
     ctx.lineWidth = 4.5 * s;
     for (const [x1, y1, x2, y2, x3, y3] of [
       [m, m + len, m, m, m + len, m],
@@ -81,7 +82,7 @@ function drawBackFrame(ctx, backFrame, backAccent, subtleLine, W, H, s, m1, m2) 
     ctx.moveTo(m + 96 * s, H - m); ctx.lineTo(W - m - 96 * s, H - m);
     ctx.stroke();
   } else if (backFrame === 'ornate') {
-    ctx.strokeStyle = backAccent;
+    ctx.strokeStyle = accentFill;
     ctx.lineWidth = 3.5 * s;
     roundRect(ctx, m1, m1, W - m1 * 2, H - m1 * 2, 32 * s);
     ctx.stroke();
@@ -95,12 +96,12 @@ function drawBackFrame(ctx, backFrame, backAccent, subtleLine, W, H, s, m1, m2) 
     ]) {
       ctx.beginPath(); ctx.arc(ax, ay, 40 * s, a0, a1); ctx.stroke();
     }
-    ctx.fillStyle = backAccent;
+    ctx.fillStyle = accentFill;
     for (const [dx, dy, dr] of [[W / 2, m1, 10 * s], [W / 2, H - m1, 10 * s], [m1, H / 2, 8.5 * s], [W - m1, H / 2, 8.5 * s]]) {
       drawDiamond(ctx, dx, dy, dr);
     }
   } else if (backFrame === 'japanese') {
-    ctx.strokeStyle = backAccent;
+    ctx.strokeStyle = accentFill;
     ctx.lineWidth = 3.5 * s;
     strokeChamferRect(ctx, m1, W, H, 38 * s);
     ctx.strokeStyle = subtleLine;
@@ -108,14 +109,14 @@ function drawBackFrame(ctx, backFrame, backAccent, subtleLine, W, H, s, m1, m2) 
     roundRect(ctx, m2, m2, W - m2 * 2, H - m2 * 2, 12 * s);
     ctx.stroke();
   } else if (backFrame === 'artdeco') {
-    ctx.strokeStyle = backAccent;
+    ctx.strokeStyle = accentFill;
     ctx.lineWidth = 3.2 * s;
     strokeChamferRect(ctx, m1, W, H, 42 * s);
     ctx.globalAlpha = 0.68;
     ctx.lineWidth = 1.8 * s;
     strokeChamferRect(ctx, m2, W, H, 30 * s);
     ctx.globalAlpha = 1.0;
-    ctx.fillStyle = backAccent;
+    ctx.fillStyle = accentFill;
     const inset = m2 + 6 * s;
     for (const [sx, sy] of [[inset, inset], [W - inset, inset], [inset, H - inset], [W - inset, H - inset]]) {
       drawStar4(ctx, sx, sy, 14 * s, 3.8 * s);
@@ -144,7 +145,7 @@ export function renderBackCanvas(meta, customEmblemImg = null, layout = null) {
   const rarity = (meta.rarity || '').trim();
   const desc = (meta.backNote || '').trim();
   const emblem = meta.backEmblem || 'star8';
-  const isLightBack = isColorLight(meta.backColor || '#0c1220');
+  const isLightBack = isFillColorLight(meta.backColor || '#0c1220');
   const primaryText = isLightBack ? '#161b26' : '#ffffff';
   const secondaryText = isLightBack ? '#161B26' : '#EBF0FA';
   const subtleLine = isLightBack ? 'rgba(22, 27, 38, 0.22)' : 'rgba(255, 255, 255, 0.24)';
@@ -168,13 +169,16 @@ export function renderBackCanvas(meta, customEmblemImg = null, layout = null) {
   const maxTextW = Math.max(120, W - 220 * s);
 
   if (backHeader) {
-    ctx.fillStyle = backHeaderColor;
+    const hY = m2 + 72 * s;
     ctx.font = `${Math.min(900, backWeight + 100)} ${Math.round(26 * s)}px ${backFont}`;
     ctx.textAlign = 'center';
-    ctx.fillText(backHeader, cx, m2 + 72 * s, maxTextW);
+    const hw = Math.min(ctx.measureText(backHeader).width, maxTextW);
+    ctx.fillStyle = resolveCanvasColor(ctx, backHeaderColor, cx - hw / 2, hY - 22 * s, cx + hw / 2, hY + 6 * s);
+    ctx.fillText(backHeader, cx, hY, maxTextW);
   }
 
   const cy = isWide ? H * 0.35 : isSquare ? H * 0.335 : H * 0.345;
+  const emblemFill = resolveCanvasColor(ctx, backAccent, cx - 152 * es, cy - 152 * es, cx + 152 * es, cy + 152 * es);
   if (emblem === 'custom' && customEmblemImg) {
     ctx.save();
     ctx.beginPath();
@@ -182,15 +186,15 @@ export function renderBackCanvas(meta, customEmblemImg = null, layout = null) {
     ctx.clip();
     drawCoverOrContain(ctx, customEmblemImg, 296 * es, 296 * es, 'cover', cx - 148 * es, cy - 148 * es);
     ctx.restore();
-    ctx.strokeStyle = backAccent;
+    ctx.strokeStyle = emblemFill;
     ctx.lineWidth = 3 * es;
     ctx.beginPath();
     ctx.arc(cx, cy, 152 * es, 0, Math.PI * 2);
     ctx.stroke();
   } else if (emblem !== 'none') {
     ctx.save();
-    ctx.strokeStyle = backAccent;
-    ctx.fillStyle = backAccent;
+    ctx.strokeStyle = emblemFill;
+    ctx.fillStyle = emblemFill;
 
     if (emblem === 'star8') {
       ctx.lineWidth = 3 * es;
@@ -286,7 +290,7 @@ export function renderBackCanvas(meta, customEmblemImg = null, layout = null) {
     ctx.textAlign = 'center';
     ctx.fillText(title, cx, titleY, maxTextW);
 
-    ctx.strokeStyle = backAccent;
+    ctx.strokeStyle = resolveCanvasColor(ctx, backAccent, cx - 170 * s, titleY + 34 * s, cx + 170 * s, titleY + 42 * s);
     ctx.lineWidth = 2 * s;
     ctx.beginPath();
     ctx.moveTo(cx - 170 * s, titleY + 38 * s);
@@ -298,17 +302,19 @@ export function renderBackCanvas(meta, customEmblemImg = null, layout = null) {
   const footerY = H - m2 - 58 * s;
 
   if (desc) {
-    ctx.fillStyle = backNoteColor;
+    const descW = W - 260 * s;
+    const maxDescBottomY = footer ? footerY - 42 * s : H - m2 - 36 * s;
+    ctx.fillStyle = resolveCanvasColor(ctx, backNoteColor, cx - descW / 2, titleY + 66 * s, cx + descW / 2, maxDescBottomY);
     ctx.font = `${backWeight} ${Math.round(30 * s)}px ${backFont}`;
     ctx.textAlign = 'center';
-    const maxDescBottomY = footer ? footerY - 42 * s : H - m2 - 36 * s;
-    wrapText(ctx, desc, cx, titleY + 96 * s, W - 260 * s, 48 * s, maxDescBottomY);
+    wrapText(ctx, desc, cx, titleY + 96 * s, descW, 48 * s, maxDescBottomY);
   }
 
   if (footer) {
-    ctx.fillStyle = backNoteColor;
     ctx.font = `${Math.min(900, backWeight + 100)} ${Math.round(25 * s)}px ${backFont}`;
     ctx.textAlign = 'center';
+    const fw = Math.min(ctx.measureText(footer).width, maxTextW);
+    ctx.fillStyle = resolveCanvasColor(ctx, backNoteColor, cx - fw / 2, footerY - 22 * s, cx + fw / 2, footerY + 6 * s);
     ctx.fillText(footer, cx, footerY, maxTextW);
   }
 

@@ -1,5 +1,5 @@
 /**
- * 闪卡工坊 Holofy v2.0 — Application Entry Point.
+ * 闪卡工坊 Holofy v2.1.0 — Application Entry Point.
  */
 import { loadHoloPresetSources, loadLenticularPresetSources } from './canvas/demo-art.js';
 import { extractSmartCardPalette } from './canvas/smart-palette.js';
@@ -15,6 +15,7 @@ import { HoloCardStudioEngine } from './engine/studio.js';
 import { HOLO_PRESETS, LENT_PRESETS } from './config/presets.js';
 import { createColorAndGradientUI } from './ui/color-picker.js';
 import { initCustomSelects } from './ui/custom-select.js';
+import { initPresetOrbPickers } from './ui/preset-orbs.js';
 import { DEFAULT_FONT_STACK, initFontPickers } from './ui/font-picker.js';
 import { bindUploadControls, capSourceImageResolution, loadFileAsImage, renderSlotCanvas } from './ui/uploads.js';
 import { bindExportsAndPromptsUI } from './ui/exports-ui.js';
@@ -93,8 +94,9 @@ function renderFatalStageError(err) {
   stage.appendChild(wrap);
 }
 
-// Upgrade native <select> controls synchronously on first paint so there is zero layout shift during async image loading
+// Upgrade native <select> controls & material-orb preset pickers synchronously on first paint
 const customSelects = initCustomSelects(document);
+initPresetOrbPickers({ $ });
 
 async function bootstrap() {
   updateStageLoader(16, '正在读取高清示例图层 (0/3)...');
@@ -159,6 +161,7 @@ async function bootstrap() {
       backAccentColor: '#F5B971',
       backColor: '#0C1220',
       backPattern: 0,
+      backPatternScope: 'frame',
       edgeMode: 0,
       edgeColor1: '#C9A65D',
       edgeColor2: '#8C5B18',
@@ -194,9 +197,14 @@ async function bootstrap() {
     $('zoom-readout').textContent = `${info.zoomPercent}%`;
   }, state.layout);
 
+  const getBackFrameMaskMode = (style, scope = state.meta.backPatternScope) => {
+    if (scope === 'full') return 0.0;
+    return ['minimal', 'cyber', 'none'].includes(style) ? 0.5 : 1.0;
+  };
+
   engine.setAccentColor(state.meta.accentColor);
   engine.setBackAccentColor(state.meta.backAccentColor);
-  engine.setBackOuterBorder(!['none', 'minimal', 'cyber'].includes(state.meta.backFrameStyle));
+  engine.setBackOuterBorder(getBackFrameMaskMode(state.meta.backFrameStyle, state.meta.backPatternScope));
 
   const initialMargins = computeSubjectSafeMargins(state.canvases.subject);
   engine.setSubjectSafeMargins(initialMargins.maxShiftX, initialMargins.maxShiftY);
@@ -341,6 +349,7 @@ async function bootstrap() {
     $('sel-back-emblem').value = state.meta.backEmblem;
     $('sel-back-frame').value = state.meta.backFrameStyle;
     $('sel-back-pattern').value = String(state.meta.backPattern);
+    if ($('sel-back-pattern-scope')) $('sel-back-pattern-scope').value = state.meta.backPatternScope || 'frame';
     $('inp-back-note').value = state.meta.backNote;
   }
 
@@ -402,9 +411,14 @@ async function bootstrap() {
     engine.setBackPattern(state.meta.backPattern);
   });
 
+  $('sel-back-pattern-scope')?.addEventListener('change', (e) => {
+    state.meta.backPatternScope = e.target.value === 'full' ? 'full' : 'frame';
+    engine.setBackOuterBorder(getBackFrameMaskMode(state.meta.backFrameStyle, state.meta.backPatternScope));
+  });
+
   $('sel-back-frame').addEventListener('change', (e) => {
     state.meta.backFrameStyle = e.target.value;
-    engine.setBackOuterBorder(!['none', 'minimal', 'cyber'].includes(state.meta.backFrameStyle));
+    engine.setBackOuterBorder(getBackFrameMaskMode(state.meta.backFrameStyle, state.meta.backPatternScope));
     refreshAllCardOverlays();
   });
 
@@ -413,10 +427,13 @@ async function bootstrap() {
     state.meta.edgeMode = modeIdx;
     engine.setEdgeMode(modeIdx);
     $('sel-edge-mode').value = String(modeIdx);
-    const hideColor1 = modeIdx === 2;
-    $('edge-color1-row').classList.toggle('hidden', hideColor1);
-    $('edge-top-row')?.classList.toggle('single-col', hideColor1);
-    $('edge-color2-row').classList.toggle('hidden', modeIdx !== 1 && modeIdx !== 4);
+    const hideAllColors = modeIdx === 2;
+    const showColor2 = modeIdx === 1 || modeIdx === 4;
+    $('edge-colors-row')?.classList.toggle('hidden', hideAllColors);
+    $('edge-colors-row')?.classList.toggle('single-col', !showColor2);
+    $('edge-color1-row')?.classList.toggle('hidden', hideAllColors);
+    $('edge-color1-trigger-bar')?.classList.toggle('wide', !showColor2);
+    $('edge-color2-row')?.classList.toggle('hidden', !showColor2);
   }
 
   $('sel-edge-mode').addEventListener('change', (e) => {
@@ -545,6 +562,11 @@ async function bootstrap() {
       setEdgeModeUI(p.edgeMode ?? 0);
       colorUI.applyEdgeColor1(p.edge1 || '#C9A65D', true);
       colorUI.applyEdgeColor2(p.edge2 || '#8C5B18', true);
+      if (p.backPattern != null) {
+        state.meta.backPattern = Number(p.backPattern);
+        $('sel-back-pattern').value = String(state.meta.backPattern);
+        engine.setBackPattern(state.meta.backPattern);
+      }
       if (showFeedback) {
         showToast(`已应用预设：${$('sel-holo-preset').selectedOptions[0]?.textContent || presetKey}`);
       }
@@ -593,6 +615,11 @@ async function bootstrap() {
       setSharedSliderUI('uTexAlpha', p.uTexAlpha ?? p.uGloss ?? 0.55);
       setSharedSliderUI('uGlare', p.uGlare ?? 0.40);
       setSharedSliderUI('uEdgeSweep', p.uEdgeSweep ?? 0.45);
+      if (p.backPattern != null) {
+        state.meta.backPattern = Number(p.backPattern);
+        $('sel-back-pattern').value = String(state.meta.backPattern);
+        engine.setBackPattern(state.meta.backPattern);
+      }
 
       if (showFeedback) {
         showToast(`已应用光栅预设：${$('sel-lent-preset').selectedOptions[0]?.textContent || presetKey}`);
@@ -702,6 +729,25 @@ async function bootstrap() {
     });
   });
 
+  $('sel-layout-side')?.addEventListener('change', (e) => {
+    colorUI.closeColorPalette();
+    customSelects.closeMenu();
+    const side = e.target.value === 'back' ? 'back' : 'front';
+    $('layout-front-pane')?.classList.toggle('active', side === 'front');
+    $('layout-back-pane')?.classList.toggle('active', side === 'back');
+
+    // Gently face the chosen side only if currently viewing the opposite face
+    if (!engine._recordAnim) {
+      const normYaw = ((((engine.rotationY % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+      const facingBack = Math.abs(normYaw) > Math.PI / 2;
+      if (side === 'back' && !facingBack) {
+        engine.setAngleDegrees(180);
+      } else if (side === 'front' && facingBack) {
+        engine.setAngleDegrees(state.mode === 'lenticular' ? 0 : -10);
+      }
+    }
+  });
+
   // ==================== STANDALONE HTML ROUND-TRIP IMPORT ====================
   async function applyImportedCard(imported, filename = '') {
     if (!imported || engine._recordAnim) return;
@@ -747,10 +793,11 @@ async function bootstrap() {
 
     for (const k of [
       'title', 'subtitle', 'rarity', 'badgeStyle', 'edition', 'frameStyle',
-      'backHeader', 'backEmblem', 'backFrameStyle', 'backNote', 'frontFont', 'backFont'
+      'backHeader', 'backEmblem', 'backFrameStyle', 'backPatternScope', 'backNote', 'frontFont', 'backFont'
     ]) {
       if (m[k] != null) state.meta[k] = String(m[k]);
     }
+    if (state.meta.backPatternScope !== 'full') state.meta.backPatternScope = 'frame';
     if (m.frontWeight != null) state.meta.frontWeight = Number(m.frontWeight) || 700;
     if (m.backWeight != null) state.meta.backWeight = Number(m.backWeight) || 500;
     if (m.backPattern != null || h.uBackPattern != null) {
@@ -764,7 +811,7 @@ async function bootstrap() {
 
     $('back-emblem-upload-row')?.classList.toggle('hidden', state.meta.backEmblem !== 'custom');
     engine.setBackPattern(state.meta.backPattern);
-    engine.setBackOuterBorder(!['none', 'minimal', 'cyber'].includes(state.meta.backFrameStyle));
+    engine.setBackOuterBorder(getBackFrameMaskMode(state.meta.backFrameStyle, state.meta.backPatternScope));
 
     isApplyingPreset = true;
     try {

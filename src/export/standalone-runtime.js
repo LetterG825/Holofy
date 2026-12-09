@@ -6,6 +6,7 @@ export {
   AddEquation,
   BufferAttribute,
   CanvasTexture,
+  ClampToEdgeWrapping,
   Color,
   CustomBlending,
   ExtrudeGeometry,

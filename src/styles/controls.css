@@ -114,9 +114,32 @@
 }
 
 .palette-pop-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   font-size: var(--fs-label);
   font-weight: 700;
   color: var(--text-main);
+}
+
+.palette-grad-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--border);
+}
+
+.palette-grad-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.palette-grad-controls .grad-pos-tag {
+  margin-right: auto;
+  text-align: left;
 }
 
 .sv-pad-wrap {
@@ -627,4 +650,117 @@ body[data-theme='dark'] .cselect-menu {
 .cselect-check {
   flex-shrink: 0;
   color: var(--brand-gold);
+}
+
+/* ==================== CIRCULAR MATERIAL-ORB PRESET PICKER ==================== */
+.orb-backed-select {
+  display: none !important;
+}
+
+.preset-orb-rail {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 4px 2px 8px;
+  margin: 0 -2px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+.preset-orb-rail::-webkit-scrollbar {
+  height: 5px;
+}
+
+.preset-orb-rail::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 999px;
+}
+
+.preset-orb-rail.expanded {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px 6px;
+  overflow-x: visible;
+  padding: 4px 0 4px;
+  margin: 0;
+}
+
+.preset-orb-btn {
+  flex: 0 0 60px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 2px;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  outline: none;
+  transition: transform 0.14s ease, color 0.14s ease;
+}
+
+.preset-orb-rail.expanded .preset-orb-btn {
+  flex: initial;
+  width: 100%;
+}
+
+.preset-orb-btn:hover {
+  color: var(--text-main);
+}
+
+.preset-orb-btn:hover .preset-orb-ring {
+  transform: translateY(-2px) scale(1.04);
+  border-color: color-mix(in srgb, var(--brand-gold) 65%, var(--border-strong));
+}
+
+.preset-orb-btn:focus-visible .preset-orb-ring {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--brand-gold) 45%, transparent);
+}
+
+.preset-orb-ring {
+  width: 46px;
+  height: 46px;
+  padding: 2px;
+  border-radius: 50%;
+  border: 1.5px solid var(--border-strong);
+  background: var(--bg-card);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.22);
+  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.preset-orb-btn.active {
+  color: var(--brand-gold);
+}
+
+.preset-orb-btn.active .preset-orb-ring {
+  border-width: 2px;
+  border-color: var(--brand-gold);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--brand-gold) 26%, transparent), 0 4px 12px rgba(0, 0, 0, 0.3);
+}
+
+.preset-orb-canvas {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  display: block;
+}
+
+.preset-orb-name {
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 1.2;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.preset-orb-btn.active .preset-orb-name {
+  font-weight: 700;
 }

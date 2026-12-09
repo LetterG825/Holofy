@@ -47,7 +47,7 @@ export function initCustomSelects(root = document) {
   }
 
   function enhanceSelect(sel) {
-    if (sel.dataset.cselectReady === '1') return;
+    if (sel.dataset.cselectReady === '1' || sel.dataset.orbBacked === '1') return;
     sel.dataset.cselectReady = '1';
 
     const wrap = document.createElement('div');

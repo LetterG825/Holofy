@@ -98,7 +98,7 @@ export function bindRandomizerUI({
     const baseHue = Math.floor(Math.random() * 360);
 
     // 1. Shared Holographic Optics
-    const pattern = pickOne([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+    const pattern = pickOne([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
     const palette = Math.random() < 0.20 ? 10 : pickOne([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
     const dualLayer = Math.random() < 0.52 ? 1 : 0;
     const uPatternAlpha = randBetween(0.36, 1.12, 0.01);
@@ -134,7 +134,7 @@ export function bindRandomizerUI({
     }
 
     // 2. Shared Surface Relief & Glare
-    const tex = pickOne([0, 1, 2, 3, 4, 5]);
+    const tex = pickOne([0, 1, 2, 3, 4, 5, 6]);
     const glareStyle = Math.random() < 0.08 ? 5 : pickOne([0, 1, 2, 3, 4]);
     const uTexAlpha = tex === 0 ? randBetween(0.25, 0.70, 0.01) : randBetween(0.35, 1.05, 0.01);
     const uGlare = glareStyle === 5 ? 0 : randBetween(0.28, 0.85, 0.01);
@@ -159,7 +159,15 @@ export function bindRandomizerUI({
 
     state.meta.backFrameStyle = pickOne(BACK_FRAMES);
     $('sel-back-frame').value = state.meta.backFrameStyle;
-    engine.setBackOuterBorder(!['none', 'minimal', 'cyber'].includes(state.meta.backFrameStyle));
+    state.meta.backPatternScope = pickOne(['frame', 'full']);
+    if ($('sel-back-pattern-scope')) $('sel-back-pattern-scope').value = state.meta.backPatternScope;
+    engine.setBackOuterBorder(
+      state.meta.backPatternScope === 'full'
+        ? 0.0
+        : ['minimal', 'cyber', 'none'].includes(state.meta.backFrameStyle)
+          ? 0.5
+          : 1.0
+    );
 
     if (!(state.meta.backEmblem === 'custom' && state.customEmblemImg)) {
       state.meta.backEmblem = pickOne(BUILTIN_EMBLEMS);
@@ -167,7 +175,7 @@ export function bindRandomizerUI({
       $('back-emblem-upload-row')?.classList.toggle('hidden', state.meta.backEmblem !== 'custom');
     }
 
-    state.meta.backPattern = pickOne([0, 1, 2]);
+    state.meta.backPattern = pickOne([2, 6, 0, 1, 3, 4, 5]);
     $('sel-back-pattern').value = String(state.meta.backPattern);
     engine.setBackPattern(state.meta.backPattern);
 
@@ -182,7 +190,6 @@ export function bindRandomizerUI({
     markActivePresetCustom();
     refreshAllCardOverlays();
     renderMetaPrompt?.();
-    showToast('已随机生成全套光学材质与配色效果');
   }
 
   $('btn-random-all')?.addEventListener('click', randomizeAllEffects);

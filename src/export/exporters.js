@@ -368,13 +368,56 @@ export async function exportStandaloneHTML({
 
   const fg = faceGeom(cW, cH, cR);
   const fz = bodyDepth / 2 + 0.002;
-  const rawCol = (hex) => new THREE.Color().setStyle(hex, THREE.NoColorSpace);
-  const accentCol = rawCol(DATA.meta.accentColor || '#f5b971');
-  const backAccentCol = new THREE.Color().setStyle(DATA.meta.backAccentColor || '#F5B971', THREE.NoColorSpace);
-  const backOuterBorder = ['none', 'minimal', 'cyber'].includes(DATA.meta.backFrameStyle || 'classic') ? 0.0 : 1.0;
-  const backCol = rawCol(DATA.meta.backColor || '#0c1220');
-  const edgeCol1 = rawCol(DATA.holoParams?.uEdgeColor1 || DATA.metallicColor || '#c9a65d');
-  const edgeCol2 = rawCol(DATA.holoParams?.uEdgeColor2 || '#8c5b18');
+  const extractHex = (val, fb) => {
+    const m = String(val || '').match(/#[0-9a-fA-F]{6}/);
+    return m ? m[0] : fb;
+  };
+  const rawCol = (val, fb = '#0c1220') => new THREE.Color().setStyle(extractHex(val, fb), THREE.NoColorSpace);
+  const accentCol = rawCol(DATA.meta.accentColor, '#f5b971');
+  const backAccentCol = rawCol(DATA.meta.backAccentColor, '#F5B971');
+  const backFrameStyle = DATA.meta.backFrameStyle || 'classic';
+  const backScope = DATA.meta.backPatternScope || (['none', 'cyber'].includes(backFrameStyle) ? 'full' : 'frame');
+  const backOuterBorder = backScope === 'full' ? 0.0 : (['minimal', 'cyber', 'none'].includes(backFrameStyle) ? 0.5 : 1.0);
+  const backCol = rawCol(DATA.meta.backColor, '#0c1220');
+  const edgeCol1 = rawCol(DATA.holoParams?.uEdgeColor1 || DATA.metallicColor, '#c9a65d');
+  const edgeCol2 = rawCol(DATA.holoParams?.uEdgeColor2, '#8c5b18');
+
+  function buildBackBgTex(val) {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 1;
+    const ctx = c.getContext('2d');
+    let dirX = 0, dirY = -1;
+    const str = String(val || '#0c1220').trim();
+    if (str.toLowerCase().startsWith('linear-gradient(')) {
+      const inner = str.slice(str.indexOf('(') + 1, str.lastIndexOf(')'));
+      const parts = inner.split(',').map((s) => s.trim()).filter(Boolean);
+      let angle = 135, startIdx = 0;
+      const dm = parts[0]?.match(/^(-?\d+(?:\.\d+)?)deg$/i);
+      if (dm) { angle = Number(dm[1]); startIdx = 1; }
+      const stops = [];
+      for (let i = startIdx; i < parts.length; i++) {
+        const tk = parts[i].split(/\s+/).filter(Boolean);
+        if (/^#[0-9a-fA-F]{6}$/.test(tk[0])) {
+          const p = tk[1] && tk[1].endsWith('%') ? Math.max(0, Math.min(1, parseFloat(tk[1]) / 100)) : (i - startIdx) / Math.max(1, parts.length - 1 - startIdx);
+          stops.push({ pos: p, color: tk[0] });
+        }
+      }
+      if (stops.length >= 2) {
+        const g = ctx.createLinearGradient(0, 0, 256, 0);
+        stops.forEach((s) => g.addColorStop(s.pos, s.color));
+        ctx.fillStyle = g; ctx.fillRect(0, 0, 256, 1);
+        const rad = (angle * Math.PI) / 180;
+        dirX = Math.sin(rad); dirY = Math.cos(rad);
+      } else {
+        ctx.fillStyle = extractHex(str, '#0c1220'); ctx.fillRect(0, 0, 256, 1);
+      }
+    } else {
+      ctx.fillStyle = extractHex(str, '#0c1220'); ctx.fillRect(0, 0, 256, 1);
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.NoColorSpace; t.wrapS = THREE.ClampToEdgeWrapping; t.wrapT = THREE.ClampToEdgeWrapping; t.minFilter = THREE.LinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true;
+    return { tex: t, dir: new THREE.Vector2(dirX, dirY) };
+  }
+  const backBgInfo = buildBackBgTex(DATA.meta.backColor);
 
   function buildPaletteTex(stops) {
     const c = document.createElement('canvas'); c.width = 256; c.height = 1;
@@ -419,6 +462,8 @@ export async function exportStandaloneHTML({
     uBackAccent: { value: backAccentCol },
     uBackOuterBorder: { value: backOuterBorder },
     uBackColor: { value: backCol },
+    uBackBgDir: { value: backBgInfo.dir },
+    tBackBg: { value: backBgInfo.tex },
     uBackPattern: { value: hp.uBackPattern ?? DATA.meta?.backPattern ?? 0 },
     uEdgeMode: { value: hp.uEdgeMode ?? DATA.meta?.edgeMode ?? 0 },
     uEdgeColor1: { value: edgeCol1 },

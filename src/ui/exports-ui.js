@@ -122,7 +122,7 @@ export function bindExportsAndPromptsUI({ $, state, engine, getCustomPaletteStop
   $('btn-record').addEventListener('click', async () => {
     closeExportMenu();
     if (isRecording) {
-      showToast('正在录制展示视频，请稍候...');
+      showToast('正在导出动态画面，请稍候...');
       return;
     }
     isRecording = true;
@@ -134,6 +134,32 @@ export function bindExportsAndPromptsUI({ $, state, engine, getCustomPaletteStop
       showToast(`已导出 2 圈展示视频（${res.ext.toUpperCase()}）`);
     } catch (err) {
       showToast(err.message || '视频录制失败');
+    } finally {
+      isRecording = false;
+      exportBtn.classList.remove('recording');
+      setBtnLabel(exportBtn, '导出');
+    }
+  });
+
+  $('btn-export-gif')?.addEventListener('click', async () => {
+    closeExportMenu();
+    if (isRecording) {
+      showToast('正在导出动态画面，请稍候...');
+      return;
+    }
+    isRecording = true;
+    setBtnLabel(exportBtn, '生成 GIF 0%');
+    exportBtn.classList.add('recording');
+    try {
+      const slug = sanitizeFilename(state.meta.title);
+      const res = await engine.recordShowcaseGIF(slug, (pct) => {
+        setBtnLabel(exportBtn, `生成 GIF ${pct}%`);
+      });
+      const sideLabel = res.facingBack ? '背面' : '正面';
+      showToast(`已导出${sideLabel}循环 GIF（${res.width}×${res.height} · ${res.sizeKB} KB）`);
+    } catch (err) {
+      console.error('[Holofy GIF]', err);
+      showToast(err.message || 'GIF 导出失败');
     } finally {
       isRecording = false;
       exportBtn.classList.remove('recording');

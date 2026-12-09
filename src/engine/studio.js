@@ -6,9 +6,10 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 
 import { createCardMeshGroup } from './geometry.js';
-import { captureFrontalPNG, recordCardShowcaseVideo } from './capture.js';
+import { captureFrontalPNG, recordCardShowcaseGIF, recordCardShowcaseVideo } from './capture.js';
 import { bindStageInteractions } from './input.js';
 import { getCardLayout } from '../config/card-layout.js';
+import { getRepresentativeHex, paintColorLUTCanvas } from '../canvas/color-fill.js';
 import {
   HOLO_VERTEX,
   HOLO_FRONT_FRAGMENT,
@@ -197,6 +198,17 @@ export class HoloCardStudioEngine {
     this.paletteTexture.magFilter = THREE.LinearFilter;
     this.paletteTexture.generateMipmaps = false;
 
+    this.backBgCanvas = document.createElement('canvas');
+    this.backBgCanvas.width = 256;
+    this.backBgCanvas.height = 1;
+    this.backBgTexture = new THREE.CanvasTexture(this.backBgCanvas);
+    this.backBgTexture.colorSpace = THREE.NoColorSpace;
+    this.backBgTexture.wrapS = THREE.ClampToEdgeWrapping;
+    this.backBgTexture.wrapT = THREE.ClampToEdgeWrapping;
+    this.backBgTexture.minFilter = THREE.LinearFilter;
+    this.backBgTexture.magFilter = THREE.LinearFilter;
+    this.backBgTexture.generateMipmaps = false;
+
     this.holoUniforms = {
       uPatternAlpha: { value: 0.68 },
       uPaletteAlpha: { value: 0.85 },
@@ -223,6 +235,8 @@ export class HoloCardStudioEngine {
       uBackAccent: { value: makeRawColor(this.backAccentHex) },
       uBackOuterBorder: { value: 1.0 },
       uBackColor: { value: makeRawColor(this.backColorHex) },
+      uBackBgDir: { value: new THREE.Vector2(0, -1) },
+      tBackBg: { value: this.backBgTexture },
       uBackPattern: { value: 0.0 },
       uEdgeMode: { value: 0.0 },
       uEdgeColor1: { value: makeRawColor(this.edgeColor1Hex) },
@@ -244,6 +258,7 @@ export class HoloCardStudioEngine {
       { pos: 0.68, color: '#5EEAD4' },
       { pos: 1.0, color: '#A78BFA' }
     ]);
+    this.setBackColor(this.backColorHex);
 
     const h = this.holoUniforms;
     this.lentUniforms = {
@@ -435,23 +450,31 @@ export class HoloCardStudioEngine {
     this.holoUniforms.uTextureMode.value = Number(modeIndex) || 0;
   }
 
-  setAccentColor(hex) {
-    this.accentHex = hex;
-    this.holoUniforms.uAccent.value.setStyle(hex, THREE.NoColorSpace);
+  setAccentColor(colorOrGrad) {
+    this.accentHex = colorOrGrad;
+    this.holoUniforms.uAccent.value.setStyle(getRepresentativeHex(colorOrGrad, '#F5B971'), THREE.NoColorSpace);
   }
 
-  setBackAccentColor(hex) {
-    this.backAccentHex = hex;
-    this.holoUniforms.uBackAccent.value.setStyle(hex, THREE.NoColorSpace);
+  setBackAccentColor(colorOrGrad) {
+    this.backAccentHex = colorOrGrad;
+    this.holoUniforms.uBackAccent.value.setStyle(getRepresentativeHex(colorOrGrad, '#F5B971'), THREE.NoColorSpace);
   }
 
-  setBackOuterBorder(enabled) {
-    this.holoUniforms.uBackOuterBorder.value = enabled ? 1.0 : 0.0;
+  setBackOuterBorder(modeOrEnabled) {
+    if (typeof modeOrEnabled === 'number') {
+      this.holoUniforms.uBackOuterBorder.value = modeOrEnabled;
+    } else {
+      this.holoUniforms.uBackOuterBorder.value = modeOrEnabled ? 1.0 : 0.0;
+    }
   }
 
-  setBackColor(hex) {
-    this.backColorHex = hex;
-    this.holoUniforms.uBackColor.value.setStyle(hex, THREE.NoColorSpace);
+  setBackColor(colorOrGrad) {
+    this.backColorHex = colorOrGrad;
+    const repHex = getRepresentativeHex(colorOrGrad, '#0C1220');
+    this.holoUniforms.uBackColor.value.setStyle(repHex, THREE.NoColorSpace);
+    const { dirX, dirY } = paintColorLUTCanvas(this.backBgCanvas, colorOrGrad, '#0C1220');
+    this.holoUniforms.uBackBgDir.value.set(dirX, dirY);
+    this.backBgTexture.needsUpdate = true;
   }
 
   setBackPattern(index) {
@@ -614,6 +637,10 @@ export class HoloCardStudioEngine {
     return recordCardShowcaseVideo(this, baseName);
   }
 
+  recordShowcaseGIF(baseName = 'holofy-card', onProgress = null) {
+    return recordCardShowcaseGIF(this, baseName, onProgress);
+  }
+
   _updateCameraFov() {
     const w = this.stageEl.clientWidth;
     const h = this.stageEl.clientHeight;
@@ -674,6 +701,7 @@ export class HoloCardStudioEngine {
     Object.values(this.materials || {}).forEach((mat) => mat?.dispose?.());
     Object.values(this.textures || {}).forEach((tex) => tex?.dispose?.());
     this.paletteTexture?.dispose?.();
+    this.backBgTexture?.dispose?.();
     this.bloomPass?.dispose?.();
     this.outputPass?.dispose?.();
     this.smaaPass?.dispose?.();
@@ -697,6 +725,8 @@ export class HoloCardStudioEngine {
     const dt = Math.min((now - this.lastTime) / 1000, 0.1) || 0;
     this.lastTime = now;
     if (!document.hidden || this._recordAnim) this.elapsed += dt;
+
+    if (this._recordAnim?.type === 'gif') return;
 
     if (this._recordAnim) {
       const p = Math.max(0, Math.min(1, (now - this._recordAnim.startTime) / this._recordAnim.durationMs));

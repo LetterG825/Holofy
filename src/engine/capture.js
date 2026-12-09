@@ -4,9 +4,64 @@
  */
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+import { Gif89aEncoder } from '../export/gif-encoder.js';
 
 let exportQuad = null;
 let exportUnpremulMat = null;
+let gifQuad = null;
+let gifCompositeMat = null;
+
+function getGifQuad() {
+  if (!gifQuad) {
+    gifCompositeMat = new THREE.ShaderMaterial({
+      uniforms: {
+        tDiffuse: { value: null },
+        uBgColor: { value: new THREE.Color(0x000000) }
+      },
+      vertexShader: /* glsl */ `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform sampler2D tDiffuse;
+        uniform vec3 uBgColor;
+        varying vec2 vUv;
+        vec3 neutralToneMap(vec3 color) {
+          const float StartCompression = 0.76;
+          const float Desaturation = 0.15;
+          float x = min(color.r, min(color.g, color.b));
+          color -= x < 0.08 ? x - 6.25 * x * x : 0.04;
+          float peak = max(color.r, max(color.g, color.b));
+          if (peak < StartCompression) return color;
+          float d = 1.0 - StartCompression;
+          float newPeak = 1.0 - d * d / (peak + d - StartCompression);
+          color *= newPeak / peak;
+          float g = 1.0 - 1.0 / (Desaturation * (peak - newPeak) + 1.0);
+          return mix(color, vec3(newPeak), g);
+        }
+        vec3 linearToSrgb(vec3 c) {
+          vec3 lo = c * 12.92;
+          vec3 hi = 1.055 * pow(max(c, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055;
+          return mix(lo, hi, step(vec3(0.0031308), c));
+        }
+        void main() {
+          vec4 texel = texture2D(tDiffuse, vUv);
+          float cov = clamp(texel.a, 0.0, 1.0);
+          vec3 sampleLinear = cov > 0.001 ? min(texel.rgb / cov, vec3(6.0)) : vec3(0.0);
+          vec3 srgb = linearToSrgb(clamp(neutralToneMap(max(sampleLinear, vec3(0.0))), 0.0, 1.0));
+          gl_FragColor = vec4(mix(uBgColor, srgb, cov), 1.0);
+        }
+      `,
+      depthTest: false,
+      depthWrite: false
+    });
+    gifQuad = new FullScreenQuad(gifCompositeMat);
+  }
+  return { quad: gifQuad, mat: gifCompositeMat };
+}
 
 function getExportQuad() {
   if (!exportQuad) {
@@ -319,4 +374,135 @@ export function recordCardShowcaseVideo(engine, baseName = 'holofy-card') {
       startWithCandidate(supportedWebm, false);
     }
   });
+}
+
+export async function recordCardShowcaseGIF(engine, baseName = 'holofy-card', onProgress = null) {
+  if (engine._recordAnim) {
+    throw new Error('正在导出中，请等待当前任务完成');
+  }
+
+  const layout = engine.layout || { cardW: 5.679, cardH: 7.572 };
+  const normYaw = ((((engine.rotationY % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+  const facingBack = Math.abs(normYaw) > Math.PI / 2;
+  const baseYaw = facingBack ? Math.PI : 0;
+
+  // Tight card-framed aspect dimensions (max side 440px, even) — crisp & lightweight for sharing
+  const padCardW = layout.cardW * 1.24;
+  const padCardH = layout.cardH * 1.24;
+  const maxSide = 440;
+  const scale = maxSide / Math.max(padCardW, padCardH);
+  const outW = Math.max(160, Math.round((padCardW * scale) / 2) * 2);
+  const outH = Math.max(160, Math.round((padCardH * scale) / 2) * 2);
+
+  const totalFrames = 40;
+  const delayCs = 6; // 60ms/frame -> 2.4s seamless loop
+
+  const prevRot = engine.root.rotation.clone();
+  const prevPos = engine.root.position.clone();
+  const prevView = engine.holoUniforms.uView.value.clone();
+  const prevSceneBg = engine.scene.background;
+  const prevClearColor = new THREE.Color();
+  engine.renderer.getClearColor(prevClearColor);
+  const prevClearAlpha = engine.renderer.getClearAlpha();
+  const prevRT = engine.renderer.getRenderTarget();
+
+  const cam = new THREE.PerspectiveCamera(26, outW / outH, 0.1, 100);
+  cam.position.set(0, 0, 21.5);
+  const halfH = Math.max(padCardH * 0.5, (padCardW * 0.5) / cam.aspect);
+  cam.fov = 2 * Math.atan(halfH / cam.position.z) * (180 / Math.PI);
+  cam.updateProjectionMatrix();
+  cam.lookAt(0, 0, 0);
+
+  const msaaSamples = Math.min(4, engine.renderer.capabilities.maxSamples || 0);
+  let msaaRT = null;
+  let rgbaRT = null;
+  const isLentFront = !facingBack && engine.mode === 'lenticular';
+  const ampYaw = isLentFront ? 0.62 : 0.44;
+  const ampPitch = isLentFront ? 0.10 : 0.16;
+
+  engine._recordAnim = { type: 'gif', startTime: performance.now(), durationMs: 2400, turns: 1 };
+
+  try {
+    msaaRT = new THREE.WebGLRenderTarget(outW, outH, { samples: msaaSamples, type: THREE.HalfFloatType });
+    rgbaRT = new THREE.WebGLRenderTarget(outW, outH, {
+      format: THREE.RGBAFormat,
+      type: THREE.UnsignedByteType,
+      depthBuffer: false
+    });
+
+    const { quad, mat } = getGifQuad();
+    const bgHex = engine.theme === 'light' ? 0xffffff : 0x000000;
+    mat.uniforms.uBgColor.value.setHex(bgHex, THREE.NoColorSpace);
+
+    const encoder = new Gif89aEncoder(outW, outH);
+    const rawBuf = new Uint8Array(outW * outH * 4);
+    const flipped = new Uint8Array(outW * outH * 4);
+    const rowBytes = outW * 4;
+
+    engine.scene.background = null;
+
+    for (let i = 0; i < totalFrames; i++) {
+      const theta = (i / totalFrames) * Math.PI * 2;
+      const yaw = baseYaw + Math.sin(theta) * ampYaw;
+      const pitch = Math.sin(theta * 2) * ampPitch;
+
+      engine.root.rotation.set(pitch, yaw, 0);
+      engine.root.position.set(0, 0, 0);
+      engine.root.updateMatrixWorld(true);
+      engine.rootInverse.copy(engine.root.matrixWorld).invert();
+      engine.holoUniforms.uView.value
+        .copy(cam.position)
+        .applyMatrix4(engine.rootInverse)
+        .normalize();
+
+      engine.renderer.setRenderTarget(msaaRT);
+      engine.renderer.setClearColor(0x000000, 0);
+      engine.renderer.clear(true, true, false);
+      engine.renderer.render(engine.scene, cam);
+
+      mat.uniforms.tDiffuse.value = msaaRT.texture;
+      engine.renderer.setRenderTarget(rgbaRT);
+      engine.renderer.clear(true, false, false);
+      quad.render(engine.renderer);
+
+      engine.renderer.readRenderTargetPixels(rgbaRT, 0, 0, outW, outH, rawBuf);
+      for (let y = 0; y < outH; y++) {
+        const srcOff = (outH - 1 - y) * rowBytes;
+        flipped.set(rawBuf.subarray(srcOff, srcOff + rowBytes), y * rowBytes);
+      }
+
+      encoder.addFrameRGBA(flipped, delayCs);
+
+      if (typeof onProgress === 'function') {
+        onProgress(Math.round(((i + 1) / totalFrames) * 100));
+      }
+      if (i % 2 === 1) {
+        await new Promise((r) => setTimeout(r, 0));
+      }
+    }
+
+    const blob = encoder.finishBlob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${baseName}.gif`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+
+    return { width: outW, height: outH, facingBack, sizeKB: Math.round(blob.size / 1024) };
+  } finally {
+    msaaRT?.dispose?.();
+    rgbaRT?.dispose?.();
+    engine._recordAnim = null;
+    engine.renderer.setRenderTarget(prevRT);
+    engine.renderer.setClearColor(prevClearColor, prevClearAlpha);
+    engine.scene.background = prevSceneBg;
+    engine.root.rotation.copy(prevRot);
+    engine.root.position.copy(prevPos);
+    engine.root.updateMatrixWorld(true);
+    engine.rootInverse.copy(engine.root.matrixWorld).invert();
+    engine.holoUniforms.uView.value.copy(prevView);
+  }
 }

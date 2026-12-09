@@ -187,6 +187,12 @@ export function extractStandaloneCardPayload(htmlString) {
     backAccentColor: m.backAccentColor || m.accentColor || '#F5B971',
     backColor: m.backColor || '#0C1220',
     backPattern,
+    backPatternScope:
+      m.backPatternScope === 'full' || m.backPatternScope === 'frame'
+        ? m.backPatternScope
+        : ['none', 'cyber'].includes(m.backFrameStyle || 'classic')
+          ? 'full'
+          : 'frame',
     edgeMode,
     edgeColor1,
     edgeColor2,

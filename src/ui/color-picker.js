@@ -1,10 +1,36 @@
 /**
- * Unified Inline HSV Color Picker & Photoshop-Style Custom Foil Gradient Editor.
- * - Every color control uses the same wide rectangular clickable swatch + trailing HEX input bar.
- * - Clicking any swatch expands `#palette-box` inline right beneath that color bar.
+ * Unified Inline HSV + Multi-Stop Gradient Color Picker & Photoshop-Style Custom Foil Gradient Editor.
+ * - Every color control uses the same wide rectangular clickable swatch + trailing HEX/渐变 input bar.
+ * - Gradient-capable targets reuse the exact same `.grad-bar` + draggable `.grad-stop-handle` editor inside `#palette-box`.
  */
-import { isColorLight } from '../canvas/image-ops.js';
-import { COLOR_SWATCHES, COLOR_TITLES, COLOR_TRIGGERS } from '../config/presets.js';
+import {
+  getRepresentativeHex,
+  isFillColorLight,
+  isGradientColor,
+  normalizeColorOrGradient,
+  normalizeHexColor,
+  parseGradientColor,
+  serializeGradientColor
+} from '../canvas/color-fill.js';
+import { COLOR_SWATCHES, COLOR_TITLES, COLOR_TRIGGERS, GRADIENT_SWATCHES } from '../config/presets.js';
+
+const GRADIENT_TARGETS = new Set([
+  'accent',
+  'backAccent',
+  'back',
+  'titleColor',
+  'subtitleColor',
+  'rarityColor',
+  'editionColor',
+  'backHeaderColor',
+  'backNoteColor'
+]);
+
+const GRADIENT_ANGLES = [
+  { angle: 135, label: '斜向 135°' },
+  { angle: 90, label: '水平 90°' },
+  { angle: 180, label: '垂直 180°' }
+];
 
 function hsvToHex(h, s, v) {
   const c = v * s;
@@ -31,7 +57,7 @@ function hexToRgb(hex) {
 }
 
 function hexToHsv(hex) {
-  const clean = hex.replace('#', '');
+  const clean = (normalizeHexColor(hex) || '#FFFFFF').replace('#', '');
   const r = parseInt(clean.slice(0, 2), 16) / 255;
   const g = parseInt(clean.slice(2, 4), 16) / 255;
   const b = parseInt(clean.slice(4, 6), 16) / 255;
@@ -47,7 +73,31 @@ function hexToHsv(hex) {
   return { h, s: max === 0 ? 0 : d / max, v: max };
 }
 
+function shiftHexLightness(hex, deltaV = -0.24, deltaH = 26) {
+  const { h, s, v } = hexToHsv(hex);
+  const nextH = (h + deltaH + 360) % 360;
+  const nextS = Math.min(1, Math.max(0.22, s + 0.14));
+  const nextV = v > 0.45 ? Math.max(0.18, v + deltaV) : Math.min(0.96, v + 0.34);
+  return hsvToHex(nextH, nextS, nextV);
+}
+
+function sampleStopsHexAt(stops, pos) {
+  const sorted = [...stops].sort((a, b) => a.pos - b.pos);
+  if (pos <= sorted[0].pos) return sorted[0].color;
+  if (pos >= sorted[sorted.length - 1].pos) return sorted[sorted.length - 1].color;
+  for (let i = 0; i < sorted.length - 1; i++) {
+    const a = sorted[i], b = sorted[i + 1];
+    if (pos >= a.pos && pos <= b.pos) {
+      const t = b.pos > a.pos ? (pos - a.pos) / (b.pos - a.pos) : 0;
+      const ca = hexToRgb(a.color), cb = hexToRgb(b.color);
+      return `#${[0, 1, 2].map((k) => Math.round(ca[k] + (cb[k] - ca[k]) * t).toString(16).padStart(2, '0')).join('').toUpperCase()}`;
+    }
+  }
+  return sorted[0].color;
+}
+
 export function createColorAndGradientUI({ $, state, engine, refreshAllCardOverlays, markHoloPresetCustom, showToast }) {
+  // Custom holographic foil palette stops
   const customPaletteStops = [
     { id: 1, pos: 0.0, color: '#FF6B8B' },
     { id: 2, pos: 0.34, color: '#FFD966' },
@@ -56,20 +106,21 @@ export function createColorAndGradientUI({ $, state, engine, refreshAllCardOverl
   ];
   let nextStopId = 5;
   let activeGradStopId = 1;
+
+  // Inline color picker state (supports solid & multi-stop gradient mode)
   let activeColorTarget = null;
-  let paletteHSV = hexToHsv(state.meta.accentColor);
+  let paletteHSV = hexToHsv(getRepresentativeHex(state.meta.accentColor));
+  let palGradMode = false;
+  let palGradAngle = 135;
+  let palGradStops = [];
+  let palGradActiveStopId = 1;
+  let palGradNextId = 100;
+
   const palettePopover = $('palette-box');
   const USED_COLORS_KEY = 'holofy_used_colors_v2';
   const MAX_USED_COLORS = 8;
 
-  function normalizeHex(hex) {
-    const raw = String(hex || '').trim().toUpperCase();
-    const n = raw.startsWith('#') ? raw : `#${raw}`;
-    if (/^#[0-9A-F]{3}$/.test(n)) {
-      return `#${n[1]}${n[1]}${n[2]}${n[2]}${n[3]}${n[3]}`;
-    }
-    return /^#[0-9A-F]{6}$/.test(n) ? n : null;
-  }
+  const normalizeHex = normalizeHexColor;
 
   let usedColors = [];
   function saveUsedColors() {
@@ -93,7 +144,7 @@ export function createColorAndGradientUI({ $, state, engine, refreshAllCardOverl
       state.meta.edgeColor2,
       state.meta.backNoteColor,
       state.meta.rarityColor
-    ].map(normalizeHex).filter(Boolean);
+    ].map((c) => getRepresentativeHex(c, '')).filter(Boolean);
     const merged = [];
     for (const c of [...stored, ...initialCardColors]) {
       if (!merged.includes(c)) merged.push(c);
@@ -105,6 +156,9 @@ export function createColorAndGradientUI({ $, state, engine, refreshAllCardOverl
 
   const getActiveGradStop = () =>
     customPaletteStops.find((s) => s.id === activeGradStopId) || customPaletteStops[0];
+
+  const getActivePalGradStop = () =>
+    palGradStops.find((s) => s.id === palGradActiveStopId) || palGradStops[0];
 
   function drawSVCanvas(hue) {
     const canvas = $('sv-canvas');
@@ -127,43 +181,51 @@ export function createColorAndGradientUI({ $, state, engine, refreshAllCardOverl
   }
 
   function syncPaletteVisual(hex) {
-    paletteHSV = hexToHsv(hex);
+    const cleanHex = normalizeHex(hex) || '#FFFFFF';
+    paletteHSV = hexToHsv(cleanHex);
     $('hue-slider').value = String(Math.round(paletteHSV.h));
     drawSVCanvas(paletteHSV.h);
     $('sv-cursor').style.left = `${paletteHSV.s * 100}%`;
     $('sv-cursor').style.top = `${(1 - paletteHSV.v) * 100}%`;
-    document.querySelectorAll('#palette-box .swatch-dot').forEach((dot) => {
-      dot.classList.toggle('active', dot.dataset.hex.toUpperCase() === hex.toUpperCase());
+    document.querySelectorAll('#palette-box .swatch-dot[data-hex]').forEach((dot) => {
+      dot.classList.toggle('active', dot.dataset.hex.toUpperCase() === cleanHex.toUpperCase());
     });
   }
 
-  function applyStandardColor(target, metaKey, previewId, hexId, hex, syncPalette, onApply) {
-    const n = normalizeHex(hex);
+  function formatColorInputDisplay(val) {
+    return isGradientColor(val) ? '渐变' : (normalizeHex(val) || '#FFFFFF');
+  }
+
+  function applyStandardColor(target, metaKey, previewId, hexId, rawVal, syncPalette, onApply) {
+    const allowGrad = GRADIENT_TARGETS.has(target);
+    const n = allowGrad ? normalizeColorOrGradient(rawVal) : normalizeHex(rawVal);
     if (!n) {
-      if ($(hexId)) $(hexId).value = state.meta[metaKey];
+      if ($(hexId)) $(hexId).value = formatColorInputDisplay(state.meta[metaKey]);
       return;
     }
     state.meta[metaKey] = n;
     if ($(previewId)) $(previewId).style.background = n;
-    if ($(hexId)) $(hexId).value = n;
-    if (syncPalette && activeColorTarget === target) syncPaletteVisual(n);
+    if ($(hexId)) $(hexId).value = formatColorInputDisplay(n);
+    if (syncPalette && activeColorTarget === target) {
+      syncPaletteFromTargetValue(target, n);
+    }
     onApply(n);
   }
 
-  const applyAccentColor = (hex, sync = true) =>
-    applyStandardColor('accent', 'accentColor', 'accent-preview', 'inp-accent-hex', hex, sync, (n) => {
-      engine.setAccentColor(n);
+  const applyAccentColor = (val, sync = true) =>
+    applyStandardColor('accent', 'accentColor', 'accent-preview', 'inp-accent-hex', val, sync, (n) => {
+      engine.setAccentColor(getRepresentativeHex(n, '#F5B971'));
       refreshAllCardOverlays();
     });
-  const applyBackAccentColor = (hex, sync = true) =>
-    applyStandardColor('backAccent', 'backAccentColor', 'back-accent-preview', 'inp-back-accent-hex', hex, sync, (n) => {
-      engine.setBackAccentColor(n);
+  const applyBackAccentColor = (val, sync = true) =>
+    applyStandardColor('backAccent', 'backAccentColor', 'back-accent-preview', 'inp-back-accent-hex', val, sync, (n) => {
+      engine.setBackAccentColor(getRepresentativeHex(n, '#F5B971'));
       refreshAllCardOverlays();
     });
-  const applyBackColor = (hex, sync = true) =>
-    applyStandardColor('back', 'backColor', 'back-color-preview', 'inp-back-color-hex', hex, sync, (n) => {
+  const applyBackColor = (val, sync = true) =>
+    applyStandardColor('back', 'backColor', 'back-color-preview', 'inp-back-color-hex', val, sync, (n) => {
       if (!state.backNoteColorCustom) {
-        const autoNote = isColorLight(n) ? '#161B26' : '#EBF0FA';
+        const autoNote = isFillColorLight(n) ? '#161B26' : '#EBF0FA';
         state.meta.backNoteColor = autoNote;
         if ($('back-note-color-preview')) $('back-note-color-preview').style.background = autoNote;
         if ($('inp-back-note-color-hex')) $('inp-back-note-color-hex').value = autoNote;
@@ -181,28 +243,28 @@ export function createColorAndGradientUI({ $, state, engine, refreshAllCardOverl
       engine.setEdgeColor2(n);
       markHoloPresetCustom();
     });
-  const applyTitleColor = (hex, sync = true) =>
-    applyStandardColor('titleColor', 'titleColor', 'title-color-preview', 'inp-title-color-hex', hex, sync, () =>
+  const applyTitleColor = (val, sync = true) =>
+    applyStandardColor('titleColor', 'titleColor', 'title-color-preview', 'inp-title-color-hex', val, sync, () =>
       refreshAllCardOverlays()
     );
-  const applySubtitleColor = (hex, sync = true) =>
-    applyStandardColor('subtitleColor', 'subtitleColor', 'subtitle-color-preview', 'inp-subtitle-color-hex', hex, sync, () =>
+  const applySubtitleColor = (val, sync = true) =>
+    applyStandardColor('subtitleColor', 'subtitleColor', 'subtitle-color-preview', 'inp-subtitle-color-hex', val, sync, () =>
       refreshAllCardOverlays()
     );
-  const applyRarityColor = (hex, sync = true) =>
-    applyStandardColor('rarityColor', 'rarityColor', 'rarity-color-preview', 'inp-rarity-color-hex', hex, sync, () =>
+  const applyRarityColor = (val, sync = true) =>
+    applyStandardColor('rarityColor', 'rarityColor', 'rarity-color-preview', 'inp-rarity-color-hex', val, sync, () =>
       refreshAllCardOverlays()
     );
-  const applyEditionColor = (hex, sync = true) =>
-    applyStandardColor('editionColor', 'editionColor', 'edition-color-preview', 'inp-edition-color-hex', hex, sync, () =>
+  const applyEditionColor = (val, sync = true) =>
+    applyStandardColor('editionColor', 'editionColor', 'edition-color-preview', 'inp-edition-color-hex', val, sync, () =>
       refreshAllCardOverlays()
     );
-  const applyBackHeaderColor = (hex, sync = true) =>
-    applyStandardColor('backHeaderColor', 'backHeaderColor', 'back-header-color-preview', 'inp-back-header-color-hex', hex, sync, () =>
+  const applyBackHeaderColor = (val, sync = true) =>
+    applyStandardColor('backHeaderColor', 'backHeaderColor', 'back-header-color-preview', 'inp-back-header-color-hex', val, sync, () =>
       refreshAllCardOverlays()
     );
-  const applyBackNoteColor = (hex, sync = true) =>
-    applyStandardColor('backNoteColor', 'backNoteColor', 'back-note-color-preview', 'inp-back-note-color-hex', hex, sync, () => {
+  const applyBackNoteColor = (val, sync = true) =>
+    applyStandardColor('backNoteColor', 'backNoteColor', 'back-note-color-preview', 'inp-back-note-color-hex', val, sync, () => {
       state.backNoteColorCustom = true;
       refreshAllCardOverlays();
     });
@@ -237,8 +299,8 @@ export function createColorAndGradientUI({ $, state, engine, refreshAllCardOverl
     backNoteColor: applyBackNoteColor
   };
 
-  function applyColorByTarget(target, hex, syncPalette = true) {
-    (targetAppliers[target] || applyAccentColor)(hex, syncPalette);
+  function applyColorByTarget(target, val, syncPalette = true) {
+    (targetAppliers[target] || applyAccentColor)(val, syncPalette);
   }
 
   function getColorByTarget(target) {
@@ -259,7 +321,208 @@ export function createColorAndGradientUI({ $, state, engine, refreshAllCardOverl
     return state.meta[keyMap[target] || 'accentColor'];
   }
 
-  function renderUsedSwatches(target, currentHex) {
+  // ==================== INLINE MULTI-STOP GRADIENT EDITOR (REUSING .grad-bar / .grad-stop-handle) ====================
+  function updatePalGradAngleLabel() {
+    const btn = $('btn-pal-grad-angle');
+    if (!btn) return;
+    const found = GRADIENT_ANGLES.find((a) => a.angle === palGradAngle);
+    btn.textContent = found ? found.label : `${palGradAngle}°`;
+  }
+
+  function updatePalGradBarVisual() {
+    const bar = $('pal-grad-bar');
+    if (!bar || palGradStops.length < 2) return;
+    const sorted = [...palGradStops].sort((a, b) => a.pos - b.pos);
+    bar.style.background = `linear-gradient(to right, ${sorted.map((s) => `${s.color} ${(s.pos * 100).toFixed(1)}%`).join(', ')})`;
+  }
+
+  function syncPalGradReadout() {
+    const stop = getActivePalGradStop();
+    if (!stop) return;
+    if ($('pal-grad-stop-pos')) $('pal-grad-stop-pos').textContent = `${Math.round(stop.pos * 100)}%`;
+    if ($('btn-pal-grad-del')) $('btn-pal-grad-del').disabled = palGradStops.length <= 2;
+    updatePalGradAngleLabel();
+  }
+
+  function syncPalGradHandleStates() {
+    const track = $('pal-grad-stops-track');
+    if (!track) return;
+    track.querySelectorAll('.grad-stop-handle').forEach((el) => {
+      const id = Number(el.dataset.stopId);
+      const stop = palGradStops.find((s) => s.id === id);
+      if (!stop) return;
+      el.classList.toggle('active', id === palGradActiveStopId);
+      el.style.left = `${(stop.pos * 100).toFixed(2)}%`;
+      const chip = el.querySelector('.grad-stop-chip');
+      if (chip) chip.style.background = stop.color;
+    });
+  }
+
+  function commitPalGradientToTarget() {
+    if (!activeColorTarget || !palGradMode || palGradStops.length < 2) return;
+    const gradStr = serializeGradientColor(palGradAngle, palGradStops);
+    applyColorByTarget(activeColorTarget, gradStr, false);
+    document.querySelectorAll('#grad-swatch-row .swatch-dot').forEach((dot) => {
+      dot.classList.toggle('active', dot.dataset.grad === gradStr);
+    });
+  }
+
+  function renderPalGradientUI() {
+    const bar = $('pal-grad-bar');
+    const track = $('pal-grad-stops-track');
+    if (!bar || !track) return;
+    updatePalGradBarVisual();
+    track.innerHTML = '';
+
+    const sorted = [...palGradStops].sort((a, b) => a.pos - b.pos);
+    for (const s of sorted) {
+      const handle = document.createElement('div');
+      handle.className = `grad-stop-handle${s.id === palGradActiveStopId ? ' active' : ''}`;
+      handle.dataset.stopId = String(s.id);
+      handle.style.left = `${(s.pos * 100).toFixed(2)}%`;
+      handle.title = `拖动调整色标位置 (${Math.round(s.pos * 100)}%)`;
+      handle.innerHTML = `<span class="grad-stop-chip" style="background:${s.color}"></span>`;
+
+      handle.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        palGradActiveStopId = s.id;
+        syncPalGradHandleStates();
+        syncPalGradReadout();
+        syncPaletteVisual(s.color);
+
+        const barRect = bar.getBoundingClientRect();
+        const onMove = (ev) => {
+          const nextPos = Math.round(Math.max(0, Math.min(1, (ev.clientX - barRect.left) / barRect.width)) * 100) / 100;
+          if (nextPos === s.pos) return;
+          s.pos = nextPos;
+          updatePalGradBarVisual();
+          syncPalGradHandleStates();
+          syncPalGradReadout();
+          commitPalGradientToTarget();
+        };
+        const onUp = () => {
+          window.removeEventListener('pointermove', onMove);
+          window.removeEventListener('pointerup', onUp);
+          window.removeEventListener('pointercancel', onUp);
+        };
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', onUp);
+        window.addEventListener('pointercancel', onUp);
+      });
+
+      track.appendChild(handle);
+    }
+    syncPalGradReadout();
+  }
+
+  function syncPaletteFromTargetValue(target, val) {
+    const supportsGrad = GRADIENT_TARGETS.has(target);
+    const toggleBtn = $('btn-palette-grad-toggle');
+    const gradSec = $('palette-grad-section');
+    const gradSwatchGroup = $('grad-swatch-group');
+
+    toggleBtn?.classList.toggle('hidden', !supportsGrad);
+
+    if (supportsGrad && isGradientColor(val)) {
+      const parsed = parseGradientColor(val);
+      palGradMode = true;
+      palGradAngle = parsed?.angle ?? 135;
+      palGradStops = (parsed?.stops || [
+        { pos: 0, color: '#FFF3B0' },
+        { pos: 1, color: '#B6762A' }
+      ]).map((s) => ({ id: palGradNextId++, pos: s.pos, color: s.color }));
+      palGradActiveStopId = palGradStops[0].id;
+      if (toggleBtn) toggleBtn.textContent = '切换纯色';
+      gradSec?.classList.remove('hidden');
+      gradSwatchGroup?.classList.remove('hidden');
+      renderPalGradientUI();
+      syncPaletteVisual(palGradStops[0].color);
+    } else {
+      palGradMode = false;
+      if (toggleBtn) toggleBtn.textContent = '切换渐变';
+      gradSec?.classList.add('hidden');
+      gradSwatchGroup?.classList.add('hidden');
+      syncPaletteVisual(getRepresentativeHex(val, '#FFFFFF'));
+    }
+
+    document.querySelectorAll('#grad-swatch-row .swatch-dot').forEach((dot) => {
+      dot.classList.toggle('active', supportsGrad && dot.dataset.grad === val);
+    });
+  }
+
+  function applyActivePickerHex(hex, syncDots = false) {
+    if (!activeColorTarget) return;
+    if (palGradMode && GRADIENT_TARGETS.has(activeColorTarget)) {
+      const stop = getActivePalGradStop();
+      if (!stop) return;
+      stop.color = hex;
+      updatePalGradBarVisual();
+      syncPalGradHandleStates();
+      if (syncDots) syncPaletteVisual(hex);
+      commitPalGradientToTarget();
+    } else {
+      applyColorByTarget(activeColorTarget, hex, syncDots);
+    }
+  }
+
+  $('btn-palette-grad-toggle')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (!activeColorTarget || !GRADIENT_TARGETS.has(activeColorTarget)) return;
+    if (palGradMode) {
+      const hex = getActivePalGradStop()?.color || getRepresentativeHex(getColorByTarget(activeColorTarget));
+      applyColorByTarget(activeColorTarget, hex, true);
+    } else {
+      const baseHex = getRepresentativeHex(getColorByTarget(activeColorTarget), '#F5B971');
+      const endHex = shiftHexLightness(baseHex);
+      const gradStr = serializeGradientColor(135, [
+        { pos: 0, color: baseHex },
+        { pos: 1, color: endHex }
+      ]);
+      applyColorByTarget(activeColorTarget, gradStr, true);
+    }
+  });
+
+  $('pal-grad-bar')?.addEventListener('click', (e) => {
+    if (!palGradMode) return;
+    if (palGradStops.length >= 8) {
+      showToast('最多支持 8 个渐变色标');
+      return;
+    }
+    const rect = e.currentTarget.getBoundingClientRect();
+    const pos = Math.round(Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width)) * 100) / 100;
+    const color = sampleStopsHexAt(palGradStops, pos);
+    const newStop = { id: palGradNextId++, pos, color };
+    palGradStops.push(newStop);
+    palGradActiveStopId = newStop.id;
+    renderPalGradientUI();
+    syncPaletteVisual(color);
+    commitPalGradientToTarget();
+  });
+
+  $('btn-pal-grad-angle')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (!palGradMode) return;
+    const curIdx = GRADIENT_ANGLES.findIndex((a) => a.angle === palGradAngle);
+    const next = GRADIENT_ANGLES[(curIdx + 1) % GRADIENT_ANGLES.length];
+    palGradAngle = next.angle;
+    updatePalGradAngleLabel();
+    commitPalGradientToTarget();
+  });
+
+  $('btn-pal-grad-del')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (!palGradMode || palGradStops.length <= 2) return;
+    const idx = palGradStops.findIndex((s) => s.id === palGradActiveStopId);
+    if (idx !== -1) palGradStops.splice(idx, 1);
+    const nextStop = palGradStops[Math.max(0, idx - 1)];
+    palGradActiveStopId = nextStop.id;
+    renderPalGradientUI();
+    syncPaletteVisual(nextStop.color);
+    commitPalGradientToTarget();
+  });
+
+  // ==================== SWATCHES & POPOVER ====================
+  function renderUsedSwatches(currentHex) {
     const group = $('used-swatch-group');
     const row = $('used-swatch-row');
     if (!group || !row) return;
@@ -272,7 +535,7 @@ export function createColorAndGradientUI({ $, state, engine, refreshAllCardOverl
       .join('');
     row.querySelectorAll('.swatch-dot').forEach((dot) => {
       dot.addEventListener('click', () => {
-        applyColorByTarget(target, dot.dataset.hex, true);
+        applyActivePickerHex(dot.dataset.hex, true);
         recordUsedColor(dot.dataset.hex);
       });
     });
@@ -284,27 +547,49 @@ export function createColorAndGradientUI({ $, state, engine, refreshAllCardOverl
     usedColors = [n, ...usedColors.filter((c) => c !== n)].slice(0, MAX_USED_COLORS);
     saveUsedColors();
     if (activeColorTarget && !palettePopover.classList.contains('hidden')) {
-      renderUsedSwatches(activeColorTarget, getColorByTarget(activeColorTarget));
+      const curHex = palGradMode ? (getActivePalGradStop()?.color || n) : getRepresentativeHex(getColorByTarget(activeColorTarget));
+      renderUsedSwatches(curHex);
     }
   }
 
-  function renderSwatchesForTarget(target, currentHex) {
-    renderUsedSwatches(target, currentHex);
+  function renderGradientSwatches(currentVal) {
+    const row = $('grad-swatch-row');
+    if (!row) return;
+    row.innerHTML = GRADIENT_SWATCHES
+      .map(
+        ([grad, title]) =>
+          `<button type="button" class="swatch-dot${grad === currentVal ? ' active' : ''}" data-grad="${grad}" style="background:${grad}" title="${title}"></button>`
+      )
+      .join('');
+    row.querySelectorAll('.swatch-dot').forEach((dot) => {
+      dot.addEventListener('click', () => {
+        if (!activeColorTarget || !GRADIENT_TARGETS.has(activeColorTarget)) return;
+        applyColorByTarget(activeColorTarget, dot.dataset.grad, true);
+      });
+    });
+  }
+
+  function renderSwatchesForTarget(target, currentVal) {
+    const curHex = palGradMode ? (getActivePalGradStop()?.color || '#FFFFFF') : getRepresentativeHex(currentVal, '#FFFFFF');
+    renderUsedSwatches(curHex);
     const row = $('swatch-row');
     const isText = ['titleColor', 'subtitleColor', 'rarityColor', 'editionColor', 'backHeaderColor', 'backNoteColor'].includes(target);
     const list = isText ? COLOR_SWATCHES.text : COLOR_SWATCHES[target] || COLOR_SWATCHES.accent;
     row.innerHTML = list
       .map(
         ([hex, title]) =>
-          `<button type="button" class="swatch-dot${hex.toUpperCase() === currentHex.toUpperCase() ? ' active' : ''}" data-hex="${hex}" style="background:${hex}" title="${title}"></button>`
+          `<button type="button" class="swatch-dot${hex.toUpperCase() === curHex.toUpperCase() ? ' active' : ''}" data-hex="${hex}" style="background:${hex}" title="${title}"></button>`
       )
       .join('');
     row.querySelectorAll('.swatch-dot').forEach((dot) => {
       dot.addEventListener('click', () => {
-        applyColorByTarget(target, dot.dataset.hex, true);
+        applyActivePickerHex(dot.dataset.hex, true);
         recordUsedColor(dot.dataset.hex);
       });
     });
+    if (GRADIENT_TARGETS.has(target)) {
+      renderGradientSwatches(currentVal);
+    }
   }
 
   function clearTriggerOpenStates() {
@@ -321,10 +606,10 @@ export function createColorAndGradientUI({ $, state, engine, refreshAllCardOverl
     activeColorTarget = target;
     clearTriggerOpenStates();
     trigger.classList.add('open');
-    const hex = getColorByTarget(target);
+    const val = getColorByTarget(target);
     $('palette-pop-title').textContent = COLOR_TITLES[target] || '选择颜色';
-    renderSwatchesForTarget(target, hex);
-    syncPaletteVisual(hex);
+    syncPaletteFromTargetValue(target, val);
+    renderSwatchesForTarget(target, val);
     const anchor = trigger.closest('.form-row-2, .form-row-color-right') || trigger.closest('.form-group') || trigger;
     anchor.insertAdjacentElement('afterend', palettePopover);
     palettePopover.classList.remove('hidden');
@@ -333,6 +618,7 @@ export function createColorAndGradientUI({ $, state, engine, refreshAllCardOverl
 
   function closeColorPalette() {
     activeColorTarget = null;
+    palGradMode = false;
     clearTriggerOpenStates();
     palettePopover.classList.add('hidden');
   }
@@ -349,7 +635,7 @@ export function createColorAndGradientUI({ $, state, engine, refreshAllCardOverl
     paletteHSV.v = v;
     $('sv-cursor').style.left = `${s * 100}%`;
     $('sv-cursor').style.top = `${(1 - v) * 100}%`;
-    applyColorByTarget(activeColorTarget, hsvToHex(paletteHSV.h, paletteHSV.s, paletteHSV.v), false);
+    applyActivePickerHex(hsvToHex(paletteHSV.h, paletteHSV.s, paletteHSV.v), false);
   }
   svWrap.addEventListener('pointerdown', (e) => {
     svDragging = true;
@@ -360,7 +646,10 @@ export function createColorAndGradientUI({ $, state, engine, refreshAllCardOverl
   svWrap.addEventListener('pointerup', () => {
     if (svDragging) {
       svDragging = false;
-      if (activeColorTarget) recordUsedColor(getColorByTarget(activeColorTarget));
+      if (activeColorTarget) {
+        const curHex = palGradMode ? getActivePalGradStop()?.color : getRepresentativeHex(getColorByTarget(activeColorTarget));
+        if (curHex) recordUsedColor(curHex);
+      }
     }
   });
   svWrap.addEventListener('pointercancel', () => { svDragging = false; });
@@ -369,10 +658,13 @@ export function createColorAndGradientUI({ $, state, engine, refreshAllCardOverl
     if (!activeColorTarget) return;
     paletteHSV.h = Number(e.target.value);
     drawSVCanvas(paletteHSV.h);
-    applyColorByTarget(activeColorTarget, hsvToHex(paletteHSV.h, paletteHSV.s, paletteHSV.v), false);
+    applyActivePickerHex(hsvToHex(paletteHSV.h, paletteHSV.s, paletteHSV.v), false);
   });
   $('hue-slider').addEventListener('change', () => {
-    if (activeColorTarget) recordUsedColor(getColorByTarget(activeColorTarget));
+    if (activeColorTarget) {
+      const curHex = palGradMode ? getActivePalGradStop()?.color : getRepresentativeHex(getColorByTarget(activeColorTarget));
+      if (curHex) recordUsedColor(curHex);
+    }
   });
 
   // Bind all unified rectangular-swatch + trailing-hex bars identically
@@ -409,22 +701,7 @@ export function createColorAndGradientUI({ $, state, engine, refreshAllCardOverl
     if (e.key === 'Escape' && activeColorTarget) closeColorPalette();
   });
 
-  // Photoshop-style multi-stop gradient bar
-  function sampleGradientHexAt(pos) {
-    const sorted = [...customPaletteStops].sort((a, b) => a.pos - b.pos);
-    if (pos <= sorted[0].pos) return sorted[0].color;
-    if (pos >= sorted[sorted.length - 1].pos) return sorted[sorted.length - 1].color;
-    for (let i = 0; i < sorted.length - 1; i++) {
-      const a = sorted[i], b = sorted[i + 1];
-      if (pos >= a.pos && pos <= b.pos) {
-        const t = b.pos > a.pos ? (pos - a.pos) / (b.pos - a.pos) : 0;
-        const ca = hexToRgb(a.color), cb = hexToRgb(b.color);
-        return `#${[0, 1, 2].map((k) => Math.round(ca[k] + (cb[k] - ca[k]) * t).toString(16).padStart(2, '0')).join('').toUpperCase()}`;
-      }
-    }
-    return sorted[0].color;
-  }
-
+  // ==================== HOLOGRAPHIC FOIL CUSTOM PALETTE GRADIENT BAR ====================
   function syncActiveGradStopReadout() {
     const stop = getActiveGradStop();
     if (!stop) return;
@@ -521,7 +798,7 @@ export function createColorAndGradientUI({ $, state, engine, refreshAllCardOverl
     if (customPaletteStops.length >= 8) { showToast('最多支持 8 个渐变色标'); return; }
     const rect = e.currentTarget.getBoundingClientRect();
     const pos = Math.round(Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width)) * 100) / 100;
-    const newStop = { id: nextStopId++, pos, color: sampleGradientHexAt(pos) };
+    const newStop = { id: nextStopId++, pos, color: sampleStopsHexAt(customPaletteStops, pos) };
     customPaletteStops.push(newStop);
     activeGradStopId = newStop.id;
     engine.setCustomPaletteStops(customPaletteStops);
@@ -565,33 +842,34 @@ export function createColorAndGradientUI({ $, state, engine, refreshAllCardOverl
 
   function applyBatchColors(colorDict, record = true) {
     if (!colorDict || typeof colorDict !== 'object') return;
-    const pick = (a, b) => normalizeHex(colorDict[a] ?? colorDict[b]);
+    const pickGradOrHex = (a, b) => normalizeColorOrGradient(colorDict[a] ?? colorDict[b]);
+    const pickSolid = (a, b) => normalizeHex(colorDict[a] ?? colorDict[b]);
     const fieldSpecs = [
-      ['accentColor', pick('accentColor', 'accent'), 'accent-preview', 'inp-accent-hex', (n) => engine.setAccentColor(n)],
-      ['backAccentColor', pick('backAccentColor', 'backAccent'), 'back-accent-preview', 'inp-back-accent-hex', (n) => engine.setBackAccentColor(n)],
-      ['backColor', pick('backColor', 'back'), 'back-color-preview', 'inp-back-color-hex', (n) => engine.setBackColor(n)],
-      ['edgeColor1', pick('edgeColor1', 'edge1'), 'edge-color1-preview', 'inp-edge-color1-hex', (n) => engine.setEdgeColor1(n)],
-      ['edgeColor2', pick('edgeColor2', 'edge2'), 'edge-color2-preview', 'inp-edge-color2-hex', (n) => engine.setEdgeColor2(n)],
-      ['titleColor', pick('titleColor'), 'title-color-preview', 'inp-title-color-hex', null],
-      ['subtitleColor', pick('subtitleColor'), 'subtitle-color-preview', 'inp-subtitle-color-hex', null],
-      ['rarityColor', pick('rarityColor'), 'rarity-color-preview', 'inp-rarity-color-hex', null],
-      ['editionColor', pick('editionColor'), 'edition-color-preview', 'inp-edition-color-hex', null],
-      ['backHeaderColor', pick('backHeaderColor'), 'back-header-color-preview', 'inp-back-header-color-hex', null],
-      ['backNoteColor', pick('backNoteColor'), 'back-note-color-preview', 'inp-back-note-color-hex', null]
+      ['accentColor', pickGradOrHex('accentColor', 'accent'), 'accent-preview', 'inp-accent-hex', (n) => engine.setAccentColor(getRepresentativeHex(n, '#F5B971'))],
+      ['backAccentColor', pickGradOrHex('backAccentColor', 'backAccent'), 'back-accent-preview', 'inp-back-accent-hex', (n) => engine.setBackAccentColor(getRepresentativeHex(n, '#F5B971'))],
+      ['backColor', pickGradOrHex('backColor', 'back'), 'back-color-preview', 'inp-back-color-hex', (n) => engine.setBackColor(n)],
+      ['edgeColor1', pickSolid('edgeColor1', 'edge1'), 'edge-color1-preview', 'inp-edge-color1-hex', (n) => engine.setEdgeColor1(n)],
+      ['edgeColor2', pickSolid('edgeColor2', 'edge2'), 'edge-color2-preview', 'inp-edge-color2-hex', (n) => engine.setEdgeColor2(n)],
+      ['titleColor', pickGradOrHex('titleColor'), 'title-color-preview', 'inp-title-color-hex', null],
+      ['subtitleColor', pickGradOrHex('subtitleColor'), 'subtitle-color-preview', 'inp-subtitle-color-hex', null],
+      ['rarityColor', pickGradOrHex('rarityColor'), 'rarity-color-preview', 'inp-rarity-color-hex', null],
+      ['editionColor', pickGradOrHex('editionColor'), 'edition-color-preview', 'inp-edition-color-hex', null],
+      ['backHeaderColor', pickGradOrHex('backHeaderColor'), 'back-header-color-preview', 'inp-back-header-color-hex', null],
+      ['backNoteColor', pickGradOrHex('backNoteColor'), 'back-note-color-preview', 'inp-back-note-color-hex', null]
     ];
 
-    for (const [metaKey, hex, previewId, hexId, sideEffect] of fieldSpecs) {
-      if (!hex) continue;
-      state.meta[metaKey] = hex;
-      if ($(previewId)) $(previewId).style.background = hex;
-      if ($(hexId)) $(hexId).value = hex;
-      sideEffect?.(hex);
+    for (const [metaKey, val, previewId, hexId, sideEffect] of fieldSpecs) {
+      if (!val) continue;
+      state.meta[metaKey] = val;
+      if ($(previewId)) $(previewId).style.background = val;
+      if ($(hexId)) $(hexId).value = formatColorInputDisplay(val);
+      sideEffect?.(val);
     }
 
-    if (pick('backNoteColor')) {
+    if (pickGradOrHex('backNoteColor')) {
       state.backNoteColorCustom = false;
-    } else if (pick('backColor', 'back') && !state.backNoteColorCustom) {
-      const autoNote = isColorLight(state.meta.backColor) ? '#161B26' : '#EBF0FA';
+    } else if (pickGradOrHex('backColor', 'back') && !state.backNoteColorCustom) {
+      const autoNote = isFillColorLight(state.meta.backColor) ? '#161B26' : '#EBF0FA';
       state.meta.backNoteColor = autoNote;
       if ($('back-note-color-preview')) $('back-note-color-preview').style.background = autoNote;
       if ($('inp-back-note-color-hex')) $('inp-back-note-color-hex').value = autoNote;
@@ -601,19 +879,19 @@ export function createColorAndGradientUI({ $, state, engine, refreshAllCardOverl
 
     if (record) {
       const toRecord = [
-        pick('backColor', 'back'),
-        pick('edgeColor2', 'edge2'),
-        pick('edgeColor1', 'edge1'),
-        pick('subtitleColor'),
-        pick('accentColor', 'accent')
+        pickSolid('backColor', 'back'),
+        pickSolid('edgeColor2', 'edge2'),
+        pickSolid('edgeColor1', 'edge1'),
+        pickSolid('subtitleColor'),
+        pickSolid('accentColor', 'accent')
       ].filter(Boolean);
       for (const hex of toRecord) recordUsedColor(hex);
     }
 
     if (activeColorTarget && !palettePopover.classList.contains('hidden')) {
       const cur = getColorByTarget(activeColorTarget);
-      renderUsedSwatches(activeColorTarget, cur);
-      syncPaletteVisual(cur);
+      syncPaletteFromTargetValue(activeColorTarget, cur);
+      renderSwatchesForTarget(activeColorTarget, cur);
     }
   }
 

@@ -82,6 +82,14 @@
   display: block;
 }
 
+.layout-subpane {
+  display: none;
+}
+
+.layout-subpane.active {
+  display: block;
+}
+
 .tab-pane.prompts-pane.active {
   flex: 1;
   min-height: 0;

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="description" content="闪卡工坊 Holofy — 纯前端实时 3D 全息分层卡与双图光栅收藏卡制作工坊，支持多画幅智能抠图、光学微调与离线 HTML / 视频 / PNG 本地导出。" />
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23ff7eb3'/%3E%3Cstop offset='50%25' stop-color='%23ffd86f'/%3E%3Cstop offset='100%25' stop-color='%236ce5ff'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='10' y='4' width='44' height='56' rx='8' fill='%23121622' stroke='url(%23g)' stroke-width='4'/%3E%3Cpolygon points='32,16 36,28 48,32 36,36 32,48 28,36 16,32 28,28' fill='url(%23g)'/%3E%3C/svg%3E" />
-    <title>闪卡工坊 Holofy v2.0.0 · by @Letter_G</title>
+    <title>闪卡工坊 Holofy v2.1.0 · by @Letter_G</title>
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body data-theme="dark">
@@ -15,7 +15,7 @@
           <div class="brand-badge">
             <span class="brand-dot" aria-hidden="true"></span>
             <span class="brand-name">闪卡工坊 Holofy</span>
-            <span class="brand-ver">v2.0.0</span>
+            <span class="brand-ver">v2.1.0</span>
             <span class="brand-author">by @Letter_G</span>
           </div>
           <div class="stage-top-actions">
@@ -65,6 +65,10 @@
             <button class="export-item" id="btn-record" role="menuitem">
               <span class="exp-badge">MP4</span>
               <span class="exp-text"><strong>旋转展示视频（MP4 / WebM）</strong><small>2 圈 360° 自动旋转展示录屏（约 8 秒）</small></span>
+            </button>
+            <button class="export-item" id="btn-export-gif" role="menuitem">
+              <span class="exp-badge">GIF</span>
+              <span class="exp-text"><strong>轻量化循环动图（GIF）</strong><small>无缝摇摆循环展示，按当前朝向导出（约 2.4 秒）</small></span>
             </button>
             <button class="export-item" id="btn-save-png" role="menuitem">
               <span class="exp-badge">PNG</span>
@@ -253,32 +257,37 @@
           <!-- TAB 2: 材质 -->
           <section class="tab-pane" data-pane="optics">
             <div id="holo-preset-section" class="panel-section first">
-              <div class="section-head"><span class="section-title">工艺预设</span></div>
-              <div class="form-group">
-                <label for="sel-holo-preset" class="sr-only">工艺预设</label>
-                <select id="sel-holo-preset">
-                  <option value="standard" selected>经典斜闪</option><option value="sunburst">彩虹放射</option><option value="crimson">绯红烬焰</option>
-                  <option value="champagne">香槟珠光</option><option value="gunmetal">暗银锋芒</option><option value="liquidgold">流金砂箔</option>
-                  <option value="oilslick">油膜虹彩</option><option value="glacier">冰晶素闪</option><option value="deep3d">深景视差</option>
-                  <option value="prism">碎镜棱镜</option><option value="starfield">宇宙星河</option><option value="gilded">鎏金浮雕</option>
-                  <option value="cyber">赛博激光</option><option value="fingerprint">指纹特绘</option><option value="tide">水波涟漪</option>
-                  <option value="mosaic">棋盘魔方</option><option value="vortex">旋涡星云</option><option value="honeycomb">蜂巢机甲</option>
-                  <option value="magma">烈焰熔金</option><option value="jade">翡翠云纹</option><option value="ink">洒金宣纸</option>
-                  <option value="obsidian">黑金秘藏</option><option value="raw">哑光原画</option><option value="custom" disabled>自定义组合</option>
-                </select>
+              <div class="section-head">
+                <span class="section-title">工艺预设</span>
+                <button type="button" class="mini-btn" id="btn-toggle-holo-orbs" aria-expanded="false">展开全部</button>
               </div>
+              <select id="sel-holo-preset" class="orb-backed-select" data-orb-backed="1" tabindex="-1" aria-hidden="true">
+                <option value="standard" selected>经典斜闪</option><option value="spotfoil">黑曜冷烫</option><option value="silk">液态绸缎</option>
+                <option value="sunburst">彩虹放射</option><option value="crimson">绯红烬焰</option>
+                <option value="champagne">香槟珠光</option><option value="gunmetal">暗银锋芒</option><option value="liquidgold">流金砂箔</option>
+                <option value="oilslick">油膜虹彩</option><option value="glacier">冰晶素闪</option><option value="deep3d">深景视差</option>
+                <option value="prism">碎镜棱镜</option><option value="starfield">宇宙星河</option><option value="gilded">鎏金浮雕</option>
+                <option value="cyber">赛博激光</option><option value="fingerprint">指纹特绘</option><option value="tide">水波涟漪</option>
+                <option value="mosaic">棋盘魔方</option><option value="vortex">旋涡星云</option><option value="honeycomb">蜂巢机甲</option>
+                <option value="magma">烈焰熔金</option><option value="jade">翡翠云纹</option><option value="ink">洒金宣纸</option>
+                <option value="obsidian">黑金秘藏</option><option value="raw">哑光原画</option><option value="custom" disabled>自定义组合</option>
+              </select>
+              <div class="preset-orb-rail" id="holo-preset-orbs" role="listbox" aria-label="工艺预设材质球"></div>
             </div>
 
             <div id="lent-optics-section" class="panel-section first hidden">
-              <div class="section-head"><span class="section-title">光栅光学</span></div>
+              <div class="section-head">
+                <span class="section-title">光栅光学</span>
+              </div>
               <div class="form-group">
-                <label for="sel-lent-preset">光栅预设</label>
-                <select id="sel-lent-preset">
+                <label class="sr-only" for="sel-lent-preset">光栅预设</label>
+                <select id="sel-lent-preset" class="orb-backed-select" data-orb-backed="1" tabindex="-1" aria-hidden="true">
                   <option value="standard" selected>经典双面闪切</option><option value="smooth">柔光渐变过渡</option>
                   <option value="sparkle">星芒粒子跃迁</option><option value="sharp">锐利快速切换</option>
                   <option value="fine">高频微栅闪卡</option><option value="clean">纯净双图原画</option>
                   <option value="custom" disabled>自定义组合</option>
                 </select>
+                <div class="preset-orb-rail" id="lent-preset-orbs" role="listbox" aria-label="光栅预设材质球"></div>
               </div>
               <div class="slider-item">
                 <div class="slider-head"><label for="sl-lent-flip">切换角度</label><output id="val-lent-flip">24°</output></div>
@@ -304,7 +313,7 @@
                 <div class="form-group">
                   <label for="sel-holo-pattern">全息底纹</label>
                   <select id="sel-holo-pattern">
-                    <option value="0" selected>平滑斜闪</option><option value="10">放射光束</option><option value="11">油膜虹彩</option>
+                    <option value="0" selected>平滑斜闪</option><option value="12">局部冷烫</option><option value="10">放射光束</option><option value="11">油膜虹彩</option>
                     <option value="1">碎镜棱镜</option><option value="2">宇宙星尘</option><option value="3">激光微栅</option>
                     <option value="4">不规则金箔</option><option value="5">水波涟漪</option><option value="6">棋盘格栅</option>
                     <option value="7">旋涡星云</option><option value="8">蜂巢晶格</option><option value="9">烫金云纹</option>
@@ -364,6 +373,7 @@
                   <select id="sel-texture-mode">
                     <option value="0" selected>经典光面</option><option value="1">精细拉丝</option><option value="2">磨砂粒子</option>
                     <option value="3">纸质哑光</option><option value="4">指纹浮雕</option><option value="5">斜纹碳纤</option>
+                    <option value="6">液态绸缎</option>
                   </select>
                 </div>
                 <div class="form-group">
@@ -406,27 +416,27 @@
 
             <div class="panel-section">
               <div class="section-head"><span class="section-title">实体切边</span></div>
-              <div class="form-row-2" id="edge-top-row">
-                <div class="form-group">
-                  <label for="sel-edge-mode">切边样式</label>
-                  <select id="sel-edge-mode">
-                    <option value="0" selected>纯色金属</option><option value="1">双色渐变</option><option value="2">全息虹彩</option>
-                    <option value="3">拉丝镀铬</option><option value="4">流动霓虹</option><option value="5">锻打锤纹</option>
-                  </select>
-                </div>
+              <div class="form-group">
+                <label for="sel-edge-mode">切边样式</label>
+                <select id="sel-edge-mode">
+                  <option value="0" selected>纯色金属</option><option value="1">双色渐变</option><option value="2">全息虹彩</option>
+                  <option value="3">拉丝镀铬</option><option value="4">流动霓虹</option><option value="5">锻打锤纹</option>
+                </select>
+              </div>
+              <div class="form-row-2 single-col" id="edge-colors-row">
                 <div class="form-group" id="edge-color1-row">
                   <label for="inp-edge-color1-hex">切边主色</label>
-                  <div class="color-trigger-bar" id="edge-color1-trigger-bar">
+                  <div class="color-trigger-bar wide" id="edge-color1-trigger-bar">
                     <button type="button" class="color-swatch-rect" id="edge-color1-preview" style="background: #c9a65d" title="点击打开色盘"></button>
                     <input type="text" id="inp-edge-color1-hex" class="hex-input" value="#C9A65D" maxlength="7" aria-label="切边主色" />
                   </div>
                 </div>
-              </div>
-              <div class="form-group hidden" id="edge-color2-row">
-                <label for="inp-edge-color2-hex">切边辅色</label>
-                <div class="color-trigger-bar wide" id="edge-color2-trigger-bar">
-                  <button type="button" class="color-swatch-rect" id="edge-color2-preview" style="background: #8c5b18" title="点击打开色盘"></button>
-                  <input type="text" id="inp-edge-color2-hex" class="hex-input" value="#8C5B18" maxlength="7" aria-label="切边辅色" />
+                <div class="form-group hidden" id="edge-color2-row">
+                  <label for="inp-edge-color2-hex">切边辅色</label>
+                  <div class="color-trigger-bar" id="edge-color2-trigger-bar">
+                    <button type="button" class="color-swatch-rect" id="edge-color2-preview" style="background: #8c5b18" title="点击打开色盘"></button>
+                    <input type="text" id="inp-edge-color2-hex" class="hex-input" value="#8C5B18" maxlength="7" aria-label="切边辅色" />
+                  </div>
                 </div>
               </div>
               <div class="slider-item">
@@ -440,180 +450,214 @@
           <section class="tab-pane" data-pane="typography">
             <div class="panel-section first">
               <div class="section-head">
-                <span class="section-title">正面设计</span>
+                <span class="section-title">编辑面</span>
                 <div class="head-actions">
                   <button type="button" class="mini-btn" id="btn-smart-palette" title="根据当前画面智能提取并轮换协调配色">智能配色</button>
                   <button type="button" class="mini-btn" id="btn-load-local-fonts">读取本机字体</button>
                 </div>
               </div>
-              <div class="form-row-font">
-                <div class="form-group"><label for="sel-front-font">正面字体</label><select id="sel-front-font"></select></div>
-                <div class="form-group">
-                  <label for="sel-front-weight">字重</label>
-                  <select id="sel-front-weight">
-                    <option value="300">细体 Light</option><option value="400">常规 Regular</option><option value="500">中等 Medium</option>
-                    <option value="600">半粗 SemiBold</option><option value="700" selected>粗体 Bold</option><option value="900">特粗 Black</option>
-                  </select>
-                </div>
-              </div>
-              <div class="form-row-2">
-                <div class="form-group">
-                  <label for="inp-title">正面标题</label>
-                  <input type="text" id="inp-title" value="落日孤影" placeholder="输入正面标题" />
-                </div>
-                <div class="form-group">
-                  <label for="inp-title-color-hex">标题颜色</label>
-                  <div class="color-trigger-bar" id="title-color-trigger-bar">
-                    <button type="button" class="color-swatch-rect" id="title-color-preview" style="background: #ffffff" title="点击打开色盘"></button>
-                    <input type="text" id="inp-title-color-hex" class="hex-input" value="#FFFFFF" maxlength="7" aria-label="正面标题颜色" />
-                  </div>
-                </div>
-              </div>
-              <div class="form-row-2">
-                <div class="form-group">
-                  <label for="inp-subtitle">正面副标题</label>
-                  <input type="text" id="inp-subtitle" value="VICE SUNSET · DRIFTER" placeholder="输入正面副标题" />
-                </div>
-                <div class="form-group">
-                  <label for="inp-subtitle-color-hex">副标题颜色</label>
-                  <div class="color-trigger-bar" id="subtitle-color-trigger-bar">
-                    <button type="button" class="color-swatch-rect" id="subtitle-color-preview" style="background: #f5b971" title="点击打开色盘"></button>
-                    <input type="text" id="inp-subtitle-color-hex" class="hex-input" value="#F5B971" maxlength="7" aria-label="正面副标题颜色" />
-                  </div>
-                </div>
-              </div>
-              <div class="form-row-2">
-                <div class="form-group">
-                  <label for="inp-rarity">稀有度文本</label>
-                  <input type="text" id="inp-rarity" value="SSR" placeholder="SSR" />
-                </div>
-                <div class="form-group">
-                  <label for="sel-badge-style">稀有度样式</label>
-                  <select id="sel-badge-style">
-                    <option value="plain">纯文字</option><option value="outline">细线框</option><option value="glass">磨砂徽章</option>
-                    <option value="solid">实心徽章</option><option value="seal">印章</option>
-                  </select>
-                </div>
-              </div>
               <div class="form-group">
-                <label for="inp-rarity-color-hex">稀有度颜色</label>
-                <div class="color-trigger-bar wide" id="rarity-color-trigger-bar">
-                  <button type="button" class="color-swatch-rect" id="rarity-color-preview" style="background: #f5b971" title="点击打开色盘"></button>
-                  <input type="text" id="inp-rarity-color-hex" class="hex-input" value="#F5B971" maxlength="7" aria-label="稀有度颜色" />
-                </div>
+                <label for="sel-layout-side" class="sr-only">编辑面</label>
+                <select id="sel-layout-side" aria-label="编辑面">
+                  <option value="front" selected>正面版式</option>
+                  <option value="back">背面版式</option>
+                </select>
               </div>
-              <div class="form-row-2">
-                <div class="form-group">
-                  <label for="inp-edition">编号</label>
-                  <input type="text" id="inp-edition" value="No.001 / 099" placeholder="No.001" />
+            </div>
+
+            <!-- 正面版式 -->
+            <div id="layout-front-pane" class="layout-subpane active">
+              <div class="panel-section">
+                <div class="section-head"><span class="section-title">标题与文字</span></div>
+                <div class="form-row-font">
+                  <div class="form-group"><label for="sel-front-font">正面字体</label><select id="sel-front-font"></select></div>
+                  <div class="form-group">
+                    <label for="sel-front-weight">字重</label>
+                    <select id="sel-front-weight">
+                      <option value="300">细体 Light</option><option value="400">常规 Regular</option><option value="500">中等 Medium</option>
+                      <option value="600">半粗 SemiBold</option><option value="700" selected>粗体 Bold</option><option value="900">特粗 Black</option>
+                    </select>
+                  </div>
                 </div>
-                <div class="form-group">
-                  <label for="inp-edition-color-hex">编号颜色</label>
-                  <div class="color-trigger-bar" id="edition-color-trigger-bar">
-                    <button type="button" class="color-swatch-rect" id="edition-color-preview" style="background: #ffffff" title="点击打开色盘"></button>
-                    <input type="text" id="inp-edition-color-hex" class="hex-input" value="#FFFFFF" maxlength="7" aria-label="编号颜色" />
+                <div class="form-row-2">
+                  <div class="form-group">
+                    <label for="inp-title">正面标题</label>
+                    <input type="text" id="inp-title" value="落日孤影" placeholder="输入正面标题" />
+                  </div>
+                  <div class="form-group">
+                    <label for="inp-title-color-hex">标题颜色</label>
+                    <div class="color-trigger-bar" id="title-color-trigger-bar">
+                      <button type="button" class="color-swatch-rect" id="title-color-preview" style="background: #ffffff" title="点击打开色盘"></button>
+                      <input type="text" id="inp-title-color-hex" class="hex-input" value="#FFFFFF" maxlength="7" aria-label="正面标题颜色" />
+                    </div>
+                  </div>
+                </div>
+                <div class="form-row-2">
+                  <div class="form-group">
+                    <label for="inp-subtitle">正面副标题</label>
+                    <input type="text" id="inp-subtitle" value="VICE SUNSET · DRIFTER" placeholder="输入正面副标题" />
+                  </div>
+                  <div class="form-group">
+                    <label for="inp-subtitle-color-hex">副标题颜色</label>
+                    <div class="color-trigger-bar" id="subtitle-color-trigger-bar">
+                      <button type="button" class="color-swatch-rect" id="subtitle-color-preview" style="background: #f5b971" title="点击打开色盘"></button>
+                      <input type="text" id="inp-subtitle-color-hex" class="hex-input" value="#F5B971" maxlength="7" aria-label="正面副标题颜色" />
+                    </div>
                   </div>
                 </div>
               </div>
-              <div class="form-row-2">
-                <div class="form-group">
-                  <label for="sel-frame">正面边框</label>
-                  <select id="sel-frame">
-                    <option value="classic">双线金框</option><option value="minimal">极简细框</option><option value="cyber">边角线框</option>
-                    <option value="ornate">新古典雕花</option><option value="japanese">和风切角</option><option value="nameplate">底部铭牌</option>
-                    <option value="slab">评级卡砖</option><option value="none">隐藏边框与文字</option>
-                  </select>
+
+              <div class="panel-section">
+                <div class="section-head"><span class="section-title">稀有度与编号</span></div>
+                <div class="form-row-2">
+                  <div class="form-group">
+                    <label for="inp-rarity">稀有度文本</label>
+                    <input type="text" id="inp-rarity" value="SSR" placeholder="SSR" />
+                  </div>
+                  <div class="form-group">
+                    <label for="sel-badge-style">稀有度样式</label>
+                    <select id="sel-badge-style">
+                      <option value="plain">纯文字</option><option value="outline">细线框</option><option value="glass">磨砂徽章</option>
+                      <option value="solid">实心徽章</option><option value="seal">印章</option>
+                    </select>
+                  </div>
                 </div>
                 <div class="form-group">
-                  <label for="inp-accent-hex">边框强调色</label>
-                  <div class="color-trigger-bar" id="color-trigger-bar">
-                    <button type="button" class="color-swatch-rect" id="accent-preview" style="background: #f5b971" title="点击打开色盘"></button>
-                    <input type="text" id="inp-accent-hex" class="hex-input" value="#F5B971" maxlength="7" aria-label="边框强调色" />
+                  <label for="inp-rarity-color-hex">稀有度颜色</label>
+                  <div class="color-trigger-bar wide" id="rarity-color-trigger-bar">
+                    <button type="button" class="color-swatch-rect" id="rarity-color-preview" style="background: #f5b971" title="点击打开色盘"></button>
+                    <input type="text" id="inp-rarity-color-hex" class="hex-input" value="#F5B971" maxlength="7" aria-label="稀有度颜色" />
+                  </div>
+                </div>
+                <div class="form-row-2">
+                  <div class="form-group">
+                    <label for="inp-edition">编号</label>
+                    <input type="text" id="inp-edition" value="No.001 / 099" placeholder="No.001" />
+                  </div>
+                  <div class="form-group">
+                    <label for="inp-edition-color-hex">编号颜色</label>
+                    <div class="color-trigger-bar" id="edition-color-trigger-bar">
+                      <button type="button" class="color-swatch-rect" id="edition-color-preview" style="background: #ffffff" title="点击打开色盘"></button>
+                      <input type="text" id="inp-edition-color-hex" class="hex-input" value="#FFFFFF" maxlength="7" aria-label="编号颜色" />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="panel-section">
+                <div class="section-head"><span class="section-title">正面边框</span></div>
+                <div class="form-row-2">
+                  <div class="form-group">
+                    <label for="sel-frame">正面边框</label>
+                    <select id="sel-frame">
+                      <option value="classic">双线金框</option><option value="minimal">极简细框</option><option value="cyber">边角线框</option>
+                      <option value="ornate">新古典雕花</option><option value="japanese">和风切角</option><option value="nameplate">底部铭牌</option>
+                      <option value="slab">评级卡砖</option><option value="none">隐藏边框与文字</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label for="inp-accent-hex">边框强调色</label>
+                    <div class="color-trigger-bar" id="color-trigger-bar">
+                      <button type="button" class="color-swatch-rect" id="accent-preview" style="background: #f5b971" title="点击打开色盘"></button>
+                      <input type="text" id="inp-accent-hex" class="hex-input" value="#F5B971" maxlength="7" aria-label="边框强调色" />
+                    </div>
                   </div>
                 </div>
               </div>
             </div>
 
-            <div class="panel-section">
-              <div class="section-head">
-                <span class="section-title">背面设计</span>
-              </div>
-              <div class="form-row-font">
-                <div class="form-group"><label for="sel-back-font">背面字体</label><select id="sel-back-font"></select></div>
+            <!-- 背面版式 -->
+            <div id="layout-back-pane" class="layout-subpane">
+              <div class="panel-section">
+                <div class="section-head"><span class="section-title">图案与边框</span></div>
+                <div class="form-row-2">
+                  <div class="form-group">
+                    <label for="sel-back-pattern">背面底纹</label>
+                    <select id="sel-back-pattern">
+                      <option value="2">纯色哑光</option><option value="6">哑光冷烫</option>
+                      <option value="0" selected>星轨暗纹</option><option value="1">几何菱格</option>
+                      <option value="3">液态绸缎</option><option value="4">碎钻棱镜</option><option value="5">细闪星尘</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label for="sel-back-pattern-scope">底纹范围</label>
+                    <select id="sel-back-pattern-scope">
+                      <option value="frame" selected>边框内</option>
+                      <option value="full">全背板</option>
+                    </select>
+                  </div>
+                </div>
                 <div class="form-group">
-                  <label for="sel-back-weight">字重</label>
-                  <select id="sel-back-weight">
-                    <option value="300">细体 Light</option><option value="400">常规 Regular</option><option value="500" selected>中等 Medium</option>
-                    <option value="600">半粗 SemiBold</option><option value="700">粗体 Bold</option><option value="900">特粗 Black</option>
-                  </select>
+                  <label for="inp-back-color-hex">背面底色</label>
+                  <div class="color-trigger-bar wide" id="back-color-trigger-bar">
+                    <button type="button" class="color-swatch-rect" id="back-color-preview" style="background: #0c1220" title="点击打开色盘"></button>
+                    <input type="text" id="inp-back-color-hex" class="hex-input" value="#0C1220" maxlength="7" aria-label="背面底色" />
+                  </div>
+                </div>
+                <div class="form-row-2">
+                  <div class="form-group">
+                    <label for="sel-back-frame">背面边框</label>
+                    <select id="sel-back-frame">
+                      <option value="classic" selected>双线金框</option><option value="minimal">极简细框</option><option value="cyber">边角线框</option>
+                      <option value="ornate">新古典雕花</option><option value="japanese">和风切角</option><option value="artdeco">星芒宫廷框</option>
+                      <option value="none">隐藏背面边框</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label for="sel-back-emblem">背面徽章</label>
+                    <select id="sel-back-emblem">
+                      <option value="star8">八芒星</option><option value="astrolabe">浑天仪</option><option value="diamond">菱形印记</option>
+                      <option value="hexagram">六芒星</option><option value="ring">极简圆环</option><option value="custom">自定义图片</option>
+                      <option value="none">无徽章</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="form-group hidden" id="back-emblem-upload-row">
+                  <input type="file" id="inp-back-emblem-file" accept="image/*" hidden />
+                  <button type="button" class="mini-btn" id="btn-upload-back-emblem">上传徽章图片</button>
+                </div>
+                <div class="form-group">
+                  <label for="inp-back-accent-hex">背面边框颜色</label>
+                  <div class="color-trigger-bar wide" id="back-accent-trigger-bar">
+                    <button type="button" class="color-swatch-rect" id="back-accent-preview" style="background: #f5b971" title="点击打开色盘"></button>
+                    <input type="text" id="inp-back-accent-hex" class="hex-input" value="#F5B971" maxlength="7" aria-label="背面边框颜色" />
+                  </div>
                 </div>
               </div>
-              <div class="form-row-2">
+
+              <div class="panel-section">
+                <div class="section-head"><span class="section-title">背面文字</span></div>
+                <div class="form-row-font">
+                  <div class="form-group"><label for="sel-back-font">背面字体</label><select id="sel-back-font"></select></div>
+                  <div class="form-group">
+                    <label for="sel-back-weight">字重</label>
+                    <select id="sel-back-weight">
+                      <option value="300">细体 Light</option><option value="400">常规 Regular</option><option value="500" selected>中等 Medium</option>
+                      <option value="600">半粗 SemiBold</option><option value="700">粗体 Bold</option><option value="900">特粗 Black</option>
+                    </select>
+                  </div>
+                </div>
                 <div class="form-group">
                   <label for="inp-back-header">背面顶部文字</label>
                   <input type="text" id="inp-back-header" value="VICE ARCHIVE" placeholder="留空则隐藏" />
                 </div>
                 <div class="form-group">
                   <label for="inp-back-header-color-hex">顶部文字颜色</label>
-                  <div class="color-trigger-bar" id="back-header-color-trigger-bar">
+                  <div class="color-trigger-bar wide" id="back-header-color-trigger-bar">
                     <button type="button" class="color-swatch-rect" id="back-header-color-preview" style="background: #f5b971" title="点击打开色盘"></button>
                     <input type="text" id="inp-back-header-color-hex" class="hex-input" value="#F5B971" maxlength="7" aria-label="背面顶部文字颜色" />
                   </div>
                 </div>
-              </div>
-              <div class="form-group">
-                <label for="inp-back-note">背面文字</label>
-                <textarea id="inp-back-note" rows="2" placeholder="输入背面故事铭文">棕榈剪影沉入海湾余晖，唯有未熄的霓虹，替远行者记下今夜的风声。</textarea>
-              </div>
-              <div class="form-group">
-                <label for="inp-back-note-color-hex">背面文字颜色</label>
-                <div class="color-trigger-bar wide" id="back-note-color-trigger-bar">
-                  <button type="button" class="color-swatch-rect" id="back-note-color-preview" style="background: #ebf0fa" title="点击打开色盘"></button>
-                  <input type="text" id="inp-back-note-color-hex" class="hex-input" value="#EBF0FA" maxlength="7" aria-label="背面文字颜色" />
-                </div>
-              </div>
-              <div class="form-row-2">
                 <div class="form-group">
-                  <label for="sel-back-emblem">背面徽章</label>
-                  <select id="sel-back-emblem">
-                    <option value="star8">八芒星</option><option value="astrolabe">浑天仪</option><option value="diamond">菱形印记</option>
-                    <option value="hexagram">六芒星</option><option value="ring">极简圆环</option><option value="custom">自定义图片</option>
-                    <option value="none">无徽章</option>
-                  </select>
+                  <label for="inp-back-note">背面文字</label>
+                  <textarea id="inp-back-note" rows="2" placeholder="输入背面故事铭文">棕榈剪影沉入海湾余晖，唯有未熄的霓虹，替远行者记下今夜的风声。</textarea>
                 </div>
                 <div class="form-group">
-                  <label for="sel-back-pattern">背面底纹</label>
-                  <select id="sel-back-pattern">
-                    <option value="0">星轨暗纹</option><option value="1">几何菱格</option><option value="2">纯色哑光</option>
-                  </select>
-                </div>
-              </div>
-              <div class="form-group hidden" id="back-emblem-upload-row">
-                <input type="file" id="inp-back-emblem-file" accept="image/*" hidden />
-                <button type="button" class="mini-btn" id="btn-upload-back-emblem">上传徽章图片</button>
-              </div>
-              <div class="form-row-2">
-                <div class="form-group">
-                  <label for="sel-back-frame">背面边框</label>
-                  <select id="sel-back-frame">
-                    <option value="classic" selected>双线金框</option><option value="minimal">极简细框</option><option value="cyber">边角线框</option>
-                    <option value="ornate">新古典雕花</option><option value="japanese">和风切角</option><option value="artdeco">星芒宫廷框</option>
-                    <option value="none">隐藏背面边框</option>
-                  </select>
-                </div>
-                <div class="form-group">
-                  <label for="inp-back-accent-hex">背面边框颜色</label>
-                  <div class="color-trigger-bar" id="back-accent-trigger-bar">
-                    <button type="button" class="color-swatch-rect" id="back-accent-preview" style="background: #f5b971" title="点击打开色盘"></button>
-                    <input type="text" id="inp-back-accent-hex" class="hex-input" value="#F5B971" maxlength="7" aria-label="背面边框颜色" />
+                  <label for="inp-back-note-color-hex">背面文字颜色</label>
+                  <div class="color-trigger-bar wide" id="back-note-color-trigger-bar">
+                    <button type="button" class="color-swatch-rect" id="back-note-color-preview" style="background: #ebf0fa" title="点击打开色盘"></button>
+                    <input type="text" id="inp-back-note-color-hex" class="hex-input" value="#EBF0FA" maxlength="7" aria-label="背面文字颜色" />
                   </div>
-                </div>
-              </div>
-              <div class="form-group">
-                <label for="inp-back-color-hex">背面底色</label>
-                <div class="color-trigger-bar wide" id="back-color-trigger-bar">
-                  <button type="button" class="color-swatch-rect" id="back-color-preview" style="background: #0c1220" title="点击打开色盘"></button>
-                  <input type="text" id="inp-back-color-hex" class="hex-input" value="#0C1220" maxlength="7" aria-label="背面底色" />
                 </div>
               </div>
             </div>
@@ -654,7 +698,21 @@
     </div>
 
     <div class="inline-color-panel hidden" id="palette-box" role="region" aria-label="色盘">
-      <div class="palette-pop-head"><span id="palette-pop-title">选择颜色</span></div>
+      <div class="palette-pop-head">
+        <span id="palette-pop-title">选择颜色</span>
+        <button type="button" class="mini-btn hidden" id="btn-palette-grad-toggle">切换渐变</button>
+      </div>
+      <div class="palette-grad-section hidden" id="palette-grad-section">
+        <div class="grad-bar-wrap">
+          <div class="grad-bar" id="pal-grad-bar" title="点击渐变条空白处添加色标"></div>
+          <div class="grad-stops-track" id="pal-grad-stops-track"></div>
+        </div>
+        <div class="palette-grad-controls">
+          <span class="grad-pos-tag" id="pal-grad-stop-pos">0%</span>
+          <button type="button" class="mini-btn" id="btn-pal-grad-angle" title="切换渐变方向">斜向 135°</button>
+          <button type="button" class="mini-btn" id="btn-pal-grad-del" title="删除当前色标">删除</button>
+        </div>
+      </div>
       <div class="sv-pad-wrap">
         <canvas id="sv-canvas" width="320" height="140"></canvas>
         <div class="sv-cursor" id="sv-cursor"></div>
@@ -667,6 +725,10 @@
       <div class="swatch-group">
         <div class="swatch-group-label">推荐颜色</div>
         <div class="swatch-row" id="swatch-row"></div>
+      </div>
+      <div class="swatch-group hidden" id="grad-swatch-group">
+        <div class="swatch-group-label">推荐渐变</div>
+        <div class="swatch-row" id="grad-swatch-row"></div>
       </div>
     </div>
 

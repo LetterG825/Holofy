@@ -52,7 +52,8 @@ void main() {
   vec3 bgCol = mix(bg, overlay(bg, foilTint), clamp(holoLayer.a, 0.0, 0.42));
   bgCol += holoLayer.rgb * inkFilter;
 
-  float subHoloAmt = clamp(max(uPatternAlpha, uPaletteAlpha * 0.85), 0.0, 1.25);
+  float isSpotFoil = step(11.5, uHoloPattern);
+  float subHoloAmt = clamp(max(uPatternAlpha, uPaletteAlpha * 0.85), 0.0, 1.25) * (1.0 - isSpotFoil);
   vec3 subCol = mix(subRgb, overlay(subRgb, foilTint), clamp(holoLayer.a * 0.16, 0.0, 0.12));
   subCol += foilTint * (beamSharp * 0.07 + cardSheen * 0.05) * subHoloAmt;
 
@@ -67,8 +68,9 @@ void main() {
     : mix(mix(bgCol, subCol, sub.a), stampedFrame, frameTex.a);
 
   float lineVal = 1.0 - smoothstep(0.08, 0.34, texture2D(tLine, clamp(su, 0.0, 1.0)).r);
-  vec3 lineTint = mix(vec3(0.96, 0.97, 1.0), foilTint * 1.12, 0.65);
-  col += lineTint * lineVal * sub.a * (0.28 + beamSharp * 1.05 + cardSheen * 0.55) * uLineGlow * 0.65;
+  vec3 lineTint = mix(vec3(0.96, 0.97, 1.0), foilTint * 1.15, mix(0.65, 0.90, isSpotFoil));
+  float spotLineBoost = mix(0.65, 1.15, isSpotFoil);
+  col += lineTint * lineVal * sub.a * (0.28 + beamSharp * 1.10 + cardSheen * 0.55) * uLineGlow * spotLineBoost;
 
   col = applySurfaceRelief(col, texData, foilTint, cardSheen, beamSharp);
   col = evalStampedText(col, uv, foilTint, cardSheen, beamSharp);
@@ -113,41 +115,159 @@ void main() {
 export const HOLO_BACK_FRAGMENT = HOLO_SHARED + /* glsl */ `
 uniform sampler2D tBack;
 
+float sdRoundedBoxBack(vec2 p, vec2 b, float r) {
+  vec2 q = abs(p) - b + vec2(r);
+  return min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - r;
+}
+
 void main() {
   vec4 art = texture2D(tBack, vUv);
   vec2 p = vUv - 0.5;
+  vec2 pa = vec2(vUv.x, vUv.y * uAspect);
   vec3 V = normalize(vec3(-uView.x, uView.y, max(abs(uView.z), 0.15)));
+  float bYaw = atan(V.x, max(V.z, 0.001));
+  float bPitch = atan(V.y, max(V.z, 0.001));
+  vec3 Vopt = vec3(bYaw * 1.45, bPitch * 1.45, V.z);
   vec3 L1 = normalize(vec3(-0.35, 0.45, 0.88));
-  float spec = pow(max(dot(vec3(0.0, 0.0, 1.0), normalize(L1 + V)), 0.0), 26.0) * 0.22;
+  vec3 L2 = normalize(vec3(0.44, 0.34, 0.84));
 
-  float pat = 0.0;
-  if (uBackPattern < 0.5) {
-    pat = 0.5 + 0.5 * aaSin(length(p * vec2(1.0, uAspect)) * 78.0 + noise(p * 12.0) * 3.4);
-  } else if (uBackPattern < 1.5) {
-    vec2 gCoord = vec2(vUv.x * 14.0, vUv.y * 14.0 * uAspect);
-    vec2 g = abs(fract(gCoord) - 0.5);
-    pat = smoothstep(0.40, 0.50, g.x + g.y) * aaFreqFade(gCoord * 0.65);
+  // Concentric rounded-rectangle mask aligned to card-back frame (m1=68/1024, minimal=54/1024; 0=full-bleed)
+  vec2 dim = uAspect >= 1.0 ? vec2(1.0, uAspect) : vec2(1.0 / max(uAspect, 0.001), 1.0);
+  vec2 pMetric = p * dim;
+  float patternMask = 1.0;
+  float innerBevel = 0.0;
+  if (uBackOuterBorder > 0.25) {
+    bool isMinFrame = uBackOuterBorder < 0.75;
+    float inset = isMinFrame ? 0.0527 : 0.0664;
+    float cornerR = isMinFrame ? 0.0273 : 0.0293;
+    float dBox = sdRoundedBoxBack(pMetric, dim * 0.5 - vec2(inset), cornerR);
+    float fw = max(fwidth(dBox), 0.0012);
+    patternMask = 1.0 - smoothstep(-fw, fw, dBox);
+    // Subtle recessed groove right along the rounded inner frame edge
+    innerBevel = exp(-abs(dBox) * 260.0) * 0.14;
   }
 
-  vec3 baseDark = uBackColor;
-  vec3 baseHighlight = mix(uBackColor, uBackColor + vec3(0.14), 0.65);
-  vec3 col = mix(baseDark, baseHighlight, pat * 0.36);
+  // Gentle radial calm zone behind emblem/story text so patterns frame rather than fight typography
+  float radialDist = length(p * vec2(1.0, 0.82));
+  float textCalm = mix(0.68, 1.0, smoothstep(0.14, 0.46, radialDist));
 
-  float diffPhase = vUv.x * 0.65 - vUv.y * 0.42 + V.x * 1.8 - V.y * 1.0;
+  float bBeamPhase = (vUv.x - 0.5) * 0.72 + (vUv.y - 0.5) * 0.48 + bYaw * 2.25 - bPitch * 2.25;
+  float bBeamDist = abs(fract(bBeamPhase / 1.55 + 0.5) - 0.5) * 1.55;
+  float bBeamSharp = exp(-bBeamDist * bBeamDist * 20.0);
+  float bLightWin = 0.34 + 0.66 * smoothstep(0.76, 0.0, bBeamDist);
+
+  float diffPhase = vUv.x * 0.65 - vUv.y * 0.42 + bYaw * 2.6 - bPitch * 2.1 + noise(vUv * 2.4) * 0.07;
   vec3 holo = getTintedFoilColor(diffPhase);
+  float foilStrength = clamp(max(uPatternAlpha, uPaletteAlpha * 0.82), 0.28, 1.25);
 
-  vec2 edgeScale = vec2(max(1.0 / max(uAspect, 0.001), 1.0), max(uAspect, 1.0));
-  vec2 edgeMargin = (vec2(0.5) - abs(p)) * edgeScale;
-  float borderDist = 0.5 - min(edgeMargin.x, edgeMargin.y);
-  float borderFW = max(fwidth(borderDist), 0.0008);
-  float border = smoothstep(0.468 - borderFW, 0.468 + borderFW, borderDist);
-  col = mix(col, mix(uBackAccent * 0.85, holo * 0.72, 0.35), border * uBackOuterBorder);
+  vec3 N = vec3(0.0, 0.0, 1.0);
+  float bgSpan = max(abs(uBackBgDir.x) + abs(uBackBgDir.y), 0.001);
+  float bgT = clamp(dot(p, uBackBgDir / bgSpan) + 0.5, 0.0, 1.0);
+  vec3 baseDark = texture2D(tBackBg, vec2(bgT, 0.5)).rgb;
+  float backLuma = dot(baseDark, vec3(0.299, 0.587, 0.114));
+  vec3 toneLift = mix(baseDark + vec3(0.12), max(baseDark - vec3(0.10), vec3(0.0)), smoothstep(0.58, 0.85, backLuma));
+  vec3 patCol = baseDark;
+  float isPureMatte = 0.0;
+  float isSpotFoilBack = 0.0;
+
+  if (uBackPattern < 0.5) {
+    // 0: 星轨暗纹
+    float pat = 0.5 + 0.5 * aaSin(length(p * vec2(1.0, uAspect)) * 78.0 + noise(p * 12.0) * 3.4);
+    patCol = mix(baseDark, toneLift, pat * 0.34 * textCalm);
+    patCol += mix(uBackAccent, holo, 0.45) * pat * bBeamSharp * 0.07 * foilStrength * textCalm;
+  } else if (uBackPattern < 1.5) {
+    // 1: 几何菱格
+    vec2 gCoord = vec2(vUv.x * 14.0, vUv.y * 14.0 * uAspect);
+    vec2 g = abs(fract(gCoord) - 0.5);
+    float pat = smoothstep(0.40, 0.50, g.x + g.y) * aaFreqFade(gCoord * 0.65);
+    patCol = mix(baseDark, toneLift, pat * 0.36 * textCalm);
+    patCol += mix(uBackAccent, holo, 0.45) * pat * bBeamSharp * 0.09 * foilStrength * textCalm;
+  } else if (uBackPattern < 2.5) {
+    // 2: 纯色哑光 (True uniform matte card stock — faithful to uBackColor & user art colors, zero gradient wash)
+    vec2 microC = pa * 150.0;
+    float paperGrain = (noise(microC) - 0.5) * 0.016 * aaFreqFade(microC);
+    patCol = max(baseDark + vec3(paperGrain), vec3(0.0));
+    isPureMatte = 1.0;
+  } else if (uBackPattern < 3.5) {
+    // 3: 液态绸缎 (Tonal refined silk satin — harmonized with uBackColor, graceful specular ripples)
+    vec2 sp = pa * 3.6;
+    float w1 = noise(sp + vec2(bYaw * 0.24, -bPitch * 0.20));
+    float w2 = noise(sp * 1.55 + vec2(w1 * 1.55, -w1 * 1.25));
+    float eps = 0.022;
+    float w2x = noise((pa + vec2(eps, 0.0)) * 5.58 + vec2(w1 * 1.55, -w1 * 1.25));
+    float w2y = noise((pa + vec2(0.0, eps)) * 5.58 + vec2(w1 * 1.55, -w1 * 1.25));
+    float ph0 = (pa.x * 2.5 + pa.y * 1.85 + w2 * 2.15) * 3.14159;
+    float phX = ((pa.x + eps) * 2.5 + pa.y * 1.85 + w2x * 2.15) * 3.14159;
+    float phY = (pa.x * 2.5 + (pa.y + eps) * 1.85 + w2y * 2.15) * 3.14159;
+    float fade = aaFreqFade(sp * 1.35);
+    float f0 = sin(ph0);
+    vec2 grad = clamp(vec2((sin(phX) - f0) / eps, (sin(phY) - f0) / eps) * 0.011 * fade, vec2(-0.14), vec2(0.14));
+    N = normalize(vec3(grad * 1.25 * patternMask, 1.0));
+    float silkSpec = max(
+      pow(max(dot(N, normalize(L1 + V)), 0.0), 22.0),
+      pow(max(dot(N, normalize(L2 + V)), 0.0), 22.0) * 0.85
+    );
+    float foldCrest = (0.5 + 0.5 * f0) * fade;
+    vec3 satinTint = mix(toneLift, mix(uBackAccent, vec3(0.92, 0.95, 1.0), 0.55), 0.28);
+    patCol = mix(baseDark, satinTint, foldCrest * 0.28 * textCalm);
+    patCol += mix(vec3(0.94, 0.96, 1.0), uBackAccent, 0.32) * (silkSpec * 0.22 + foldCrest * bBeamSharp * 0.11) * textCalm;
+  } else if (uBackPattern < 4.5) {
+    // 4: 碎钻棱镜 (Refined tonal crystal facets inside frame)
+    vec2 prism = crackedIcePrism(vUv, Vopt);
+    vec3 shardCol = mix(uBackAccent, getTintedFoilColor(prism.y + 0.18), 0.62);
+    float glint = pow(max(prism.x, 0.0), 1.45) * (0.14 + 0.86 * bLightWin);
+    patCol = mix(baseDark, toneLift, 0.24 * glint * textCalm);
+    patCol += mix(vec3(0.95, 0.97, 1.0), shardCol, 0.68) * (glint * 0.30 + bBeamSharp * 0.05) * (0.55 + foilStrength * 0.35) * textCalm;
+  } else if (uBackPattern < 5.5) {
+    // 5: 细闪星尘 (Fine metallic & iridescent micro-glitter dust)
+    vec2 gc1 = pa * 84.0;
+    vec2 gc2 = pa * 136.0 + vec2(17.3, 9.1);
+    float fade1 = aaFreqFade(gc1 * 0.5);
+    float fade2 = aaFreqFade(gc2 * 0.5);
+    vec2 rnd1 = hash2(floor(gc1) + 4.7);
+    vec2 rnd2 = hash2(floor(gc2) + 11.9);
+    float sp1 = pow(max(0.5 + 0.5 * sin(rnd1.x * 38.0 + rnd1.y * 27.0 + bYaw * 18.0 - bPitch * 15.0), 0.0), 8.0) * fade1;
+    float sp2 = pow(max(0.5 + 0.5 * sin(rnd2.x * 44.0 + rnd2.y * 31.0 - bYaw * 22.0 + bPitch * 19.0), 0.0), 9.5) * fade2;
+    float fineDust = pinpointStars(vUv, Vopt) * 0.55;
+    vec3 glitCol = mix(uBackAccent, getTintedFoilColor(rnd1.x * 0.9 + bYaw * 1.6 - bPitch * 1.2), 0.55);
+    patCol = baseDark + vec3(0.02) * bLightWin * textCalm;
+    patCol += mix(vec3(0.96, 0.98, 1.0), glitCol, 0.48) * ((sp1 * 0.38 + sp2 * 0.30) * (0.35 + 0.65 * bLightWin) + fineDust * 0.40) * (0.60 + foilStrength * 0.35) * textCalm;
+  } else {
+    // 6: 哑光冷烫 (Velvet matte solid base + high-contrast rainbow holo spot-foil on emblem & frame)
+    vec2 microC = pa * 140.0;
+    float velvet = (noise(microC) - 0.5) * 0.018 * aaFreqFade(microC);
+    patCol = max(baseDark + vec3(velvet), vec3(0.0));
+    isSpotFoilBack = 1.0;
+  }
+
+  // Outer bleed margin stays clean solid card stock (matching real collector cards); pattern sits cleanly inside rounded frame
+  vec3 outerMarginCol = max(baseDark * mix(0.94, 1.0, isPureMatte), vec3(0.0));
+  vec3 col = mix(outerMarginCol, patCol, patternMask);
+  col = max(col - vec3(innerBevel * (1.0 - isPureMatte) * 0.5), vec3(0.0));
+
   vec2 gNoiseCoord = vUv * 160.0;
-  col += (noise(gNoiseCoord) - 0.5) * 0.015 * aaFreqFade(gNoiseCoord);
+  col += (noise(gNoiseCoord) - 0.5) * 0.010 * aaFreqFade(gNoiseCoord);
 
-  vec3 stampedArt = art.rgb * (0.95 + spec * 0.6) + holo * spec * uPatternAlpha * 0.42;
+  float spec = max(
+    pow(max(dot(N, normalize(L1 + V)), 0.0), 26.0),
+    pow(max(dot(N, normalize(L2 + V)), 0.0), 26.0) * 0.85
+  ) * 0.22;
+
+  // Stamped back artwork (emblem, frame, header, flavor text):
+  // - Pure matte: 100% faithful solid user colors (no rainbow gradient override)
+  // - Spot-foil back: strong holographic metallic shimmer on stamped foil elements
+  // - Patterned backs: crisp metallic sheen with subtle harmonic foil glint
+  vec3 stampedMatte = art.rgb * (0.98 + spec * 0.14);
+  vec3 stampedClassic = art.rgb * (0.96 + spec * 0.50) + mix(uBackAccent, holo, 0.42) * (spec * 0.34 + bBeamSharp * 0.14) * foilStrength;
+  vec3 stampedSpot = mix(art.rgb * 0.78, holo * 1.15, clamp(0.24 + bBeamSharp * 0.48 + spec * 0.95, 0.0, 0.78)) +
+                     holo * (bBeamSharp * 0.52 + spec * 0.72) * foilStrength;
+  vec3 stampedArt = isPureMatte > 0.5 ? stampedMatte : (isSpotFoilBack > 0.5 ? stampedSpot : stampedClassic);
   col = mix(col, stampedArt, art.a);
-  col += vec3(0.95, 0.96, 1.0) * spec * 0.18 * (0.4 + uGlare * 0.6);
+
+  // Subtle surface clearcoat (suppressed on pure matte) + refined die-cut edge lip matching card front
+  float coatGate = mix(0.14, 0.025, isPureMatte);
+  col += vec3(0.95, 0.96, 1.0) * spec * coatGate * (0.4 + uGlare * 0.6);
+  col = applyCutEdgeLip(col, vUv, V, bYaw, bPitch, spec * 1.2);
 
   gl_FragColor = vec4(pow(max(col, vec3(0.0)), vec3(2.2)), 1.0);
 }

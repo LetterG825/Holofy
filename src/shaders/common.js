@@ -39,6 +39,8 @@ uniform vec3 uAccent;
 uniform vec3 uBackAccent;
 uniform float uBackOuterBorder;
 uniform vec3 uBackColor;
+uniform vec2 uBackBgDir;
+uniform sampler2D tBackBg;
 uniform float uBackPattern;
 uniform float uEdgeMode;
 uniform vec3 uEdgeColor1;
@@ -195,7 +197,7 @@ vec3 surfaceTextureData(vec2 uv) {
     float ridge = aaCos(d * 118.0);
     vec2 dir = rad > 1e-4 ? (delta / rad) : vec2(1.0, 0.0);
     return vec3(dir * ridge * 0.065, ridge * 0.80);
-  } else {
+  } else if (uTextureMode < 5.5) {
     vec2 rot = vec2(p.x + p.y, p.x - p.y) * 34.0;
     float fade = aaFreqFade(rot);
     float sX = aaSin(rot.x * 6.2831853);
@@ -203,6 +205,23 @@ vec3 surfaceTextureData(vec2 uv) {
     float checker = mod(floor(rot.x) + floor(rot.y), 2.0);
     float weave = mix(sX, sY, checker) * fade;
     return vec3(weave * 0.048, -weave * 0.048, weave * 0.75);
+  } else {
+    // 6: 液态绸缎 (Silk — domain-warped flowing liquid satin normal folds)
+    vec2 sp = p * 3.1;
+    float w1 = noise(sp + vec2(1.7, 3.2));
+    float w2 = noise(sp * 1.65 + vec2(w1 * 1.85, -w1 * 1.45));
+    float eps = 0.025;
+    float w2x = noise((p + vec2(eps, 0.0)) * 5.115 + vec2(w1 * 1.85, -w1 * 1.45));
+    float w2y = noise((p + vec2(0.0, eps)) * 5.115 + vec2(w1 * 1.85, -w1 * 1.45));
+    float ph0 = (p.x * 2.35 + p.y * 1.75 + w2 * 2.45) * 3.14159;
+    float phX = ((p.x + eps) * 2.35 + p.y * 1.75 + w2x * 2.45) * 3.14159;
+    float phY = (p.x * 2.35 + (p.y + eps) * 1.75 + w2y * 2.45) * 3.14159;
+    float fade = aaFreqFade(sp * 1.35);
+    float f0 = sin(ph0);
+    float gx = clamp(((sin(phX) - f0) / eps) * 0.011 * fade, -0.14, 0.14);
+    float gy = clamp(((sin(phY) - f0) / eps) * 0.011 * fade, -0.14, 0.14);
+    float crest = (0.5 + 0.5 * f0) * fade;
+    return vec3(gx, gy, crest);
   }
 }
 
@@ -414,7 +433,7 @@ vec4 evalHoloLayer(vec2 uv, vec2 pCoord, vec3 Vopt, float viewYaw, float viewPit
     patOverlay = uPatternAlpha * (0.09 + sunVis * 0.22);
     vec3 sunReflect = sunCol * (sunVis * 0.74 + beamSharp * 0.14) * uPatternAlpha;
     patternGlow = sunReflect * mix(vec3(1.0), 1.0 / max(inkFilter, vec3(0.42)), 0.48);
-  } else {
+  } else if (uHoloPattern < 11.5) {
     // 11: 油膜虹彩
     vec2 op = vec2(pUv.x, pUv.y * uAspect) * 2.4;
     float warp1 = noise(op + vec2(Vopt.x * 0.72, -Vopt.y * 0.68));
@@ -424,6 +443,9 @@ vec4 evalHoloLayer(vec2 uv, vec2 pCoord, vec3 Vopt, float viewYaw, float viewPit
     float oilPool = smoothstep(0.18, 0.88, warp2) * (0.18 + 0.82 * lightWindow);
     patOverlay = uPatternAlpha * (0.08 + oilPool * 0.20);
     patternGlow = oilCol * (oilPool * 0.38 + beamSharp * 0.14) * uPatternAlpha;
+  } else {
+    // 12: 局部冷烫 (Spot Foil — keeps card base matte/velvet and focuses holo brilliance on frame, text & lineart)
+    return vec4(vec3(0.0), 0.0);
   }
 
   // Orthogonal soft chromatic iridescent wash driven strictly by uPaletteAlpha (gives smooth color halo even when uPatternAlpha == 0)
@@ -460,28 +482,39 @@ vec3 applySurfaceRelief(vec3 col, vec3 texData, vec3 foilTint, float cardSheen, 
   } else if (uTextureMode < 4.5) {
     float ridgeLight = max(0.0, texData.z) * (0.016 + beamSharp * 0.12 + cardSheen * 0.11);
     delta = mix(vec3(1.0), foilTint, 0.50) * ridgeLight;
-  } else {
+  } else if (uTextureMode < 5.5) {
     delta = vec3(texData.z) * 0.028 * surfLight;
+  } else {
+    float silkFold = pow(max(0.0, texData.z), 1.85) * (0.024 + cardSheen * 0.24 + beamSharp * 0.12);
+    delta = mix(vec3(0.95, 0.97, 1.0), foilTint, 0.48) * silkFold;
   }
   return col + delta * uTexAlpha;
 }
 
 vec3 evalStampedFrame(vec4 frameTex, vec2 uv, vec3 foilTint, float cardSheen, float beamSharp, float viewYaw, float viewPitch) {
-  float frameBright = smoothstep(0.18, 0.48, dot(frameTex.rgb, vec3(0.299, 0.587, 0.114)));
+  float isSpot = step(11.5, uHoloPattern);
+  float rawBright = smoothstep(0.18, 0.48, dot(frameTex.rgb, vec3(0.299, 0.587, 0.114)));
+  float frameBright = mix(rawBright, max(rawBright, 0.72), isSpot);
   float edgePulse = pow(max(0.5 + 0.5 * sin((uv.x * 2.1 + uv.y * 1.6 + viewYaw * 2.8 - viewPitch * 2.2) * 3.14159), 0.0), 10.0);
   float holoAmt = clamp(max(uPatternAlpha, uPaletteAlpha * 0.75), 0.0, 1.25);
   float sheenGate = clamp(uGlare + 0.25, 0.0, 1.2);
-  return frameTex.rgb * (0.96 + (cardSheen * 0.42 * sheenGate + edgePulse * uEdgeSweep * 0.72) * frameBright) +
-         foilTint * (beamSharp * 0.24 * holoAmt + edgePulse * uEdgeSweep * 0.42) * frameBright;
+  vec3 baseStamped = frameTex.rgb * (0.96 + (cardSheen * 0.42 * sheenGate + edgePulse * uEdgeSweep * 0.72) * frameBright) +
+                     foilTint * (beamSharp * 0.24 * holoAmt + edgePulse * uEdgeSweep * 0.42) * frameBright;
+  vec3 spotShimmer = foilTint * (0.14 + beamSharp * 0.62 + cardSheen * 0.38 + edgePulse * 0.52) * holoAmt * frameBright;
+  return baseStamped + spotShimmer * isSpot;
 }
 
 vec3 evalStampedText(vec3 col, vec2 uv, vec3 foilTint, float cardSheen, float beamSharp) {
   vec4 text = texture2D(tText, uv);
-  float textBright = smoothstep(0.18, 0.50, dot(text.rgb, vec3(0.299, 0.587, 0.114)));
+  float isSpot = step(11.5, uHoloPattern);
+  float rawBright = smoothstep(0.18, 0.50, dot(text.rgb, vec3(0.299, 0.587, 0.114)));
+  float textBright = mix(rawBright, max(rawBright, 0.78), isSpot);
   float holoAmt = clamp(max(uPatternAlpha, uPaletteAlpha * 0.70), 0.0, 1.20);
   vec3 stampedText = text.rgb * (0.98 + cardSheen * 0.28 * textBright) +
                      foilTint * (beamSharp * 0.18 + cardSheen * 0.10) * holoAmt * textBright;
-  return mix(col, stampedText, text.a);
+  vec3 spotText = mix(text.rgb * 0.72, foilTint * 1.15, clamp(0.32 + beamSharp * 0.55 + cardSheen * 0.30, 0.0, 0.88)) +
+                  foilTint * (beamSharp * 0.58 + cardSheen * 0.32) * holoAmt * textBright;
+  return mix(col, mix(stampedText, spotText, isSpot * clamp(holoAmt, 0.0, 1.0)), text.a);
 }
 
 vec3 evalTopGlare(vec2 uv, vec3 V, float viewYaw, float viewPitch) {
