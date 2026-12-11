@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="description" content="闪卡工坊 Holofy — 纯前端实时 3D 全息分层卡与双图光栅收藏卡制作工坊，支持多画幅智能抠图、光学微调与离线 HTML / 视频 / PNG 本地导出。" />
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23ff7eb3'/%3E%3Cstop offset='50%25' stop-color='%23ffd86f'/%3E%3Cstop offset='100%25' stop-color='%236ce5ff'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='10' y='4' width='44' height='56' rx='8' fill='%23121622' stroke='url(%23g)' stroke-width='4'/%3E%3Cpolygon points='32,16 36,28 48,32 36,36 32,48 28,36 16,32 28,28' fill='url(%23g)'/%3E%3C/svg%3E" />
-    <title>闪卡工坊 Holofy v2.1.0 · by @Letter_G</title>
+    <title>闪卡工坊 Holofy v2.2.0 · by @Letter_G</title>
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body data-theme="dark">
@@ -15,7 +15,7 @@
           <div class="brand-badge">
             <span class="brand-dot" aria-hidden="true"></span>
             <span class="brand-name">闪卡工坊 Holofy</span>
-            <span class="brand-ver">v2.1.0</span>
+            <span class="brand-ver">v2.2.0</span>
             <span class="brand-author">by @Letter_G</span>
           </div>
           <div class="stage-top-actions">
@@ -143,7 +143,8 @@
                   <select id="sel-aspect">
                     <option value="1:1">1:1</option>
                     <option value="2:3">2:3</option>
-                    <option value="3:4" selected>3:4</option>
+                    <option value="5:7" selected>5:7</option>
+                    <option value="3:4">3:4</option>
                     <option value="9:16">9:16</option>
                   </select>
                 </div>
@@ -153,7 +154,10 @@
             <div id="holo-assets-group" class="panel-section">
               <div class="section-head">
                 <span class="section-title">图层素材</span>
-                <button type="button" class="mini-btn" id="btn-reset-holo-demo">恢复示例</button>
+                <div class="head-actions">
+                  <button type="button" class="mini-btn" id="btn-toggle-extra-layers" aria-expanded="false">扩展层 0/3</button>
+                  <button type="button" class="mini-btn" id="btn-reset-holo-demo">恢复示例</button>
+                </div>
               </div>
               <p class="section-caption">支持 PNG / JPG / WebP，点击或拖拽替换图层。</p>
 
@@ -163,7 +167,7 @@
                   <div class="upload-thumb" id="thumb-background"></div>
                   <div class="upload-info">
                     <div class="upload-title">背景层 <span class="badge">远景</span></div>
-                    <div class="upload-meta" id="meta-background">默认示例 · 1152×1536</div>
+                    <div class="upload-meta" id="meta-background">默认示例 · 1096×1536</div>
                   </div>
                   <div class="upload-actions"><span class="mini-btn">替换</span></div>
                 </div>
@@ -186,6 +190,45 @@
                   <div class="upload-actions">
                     <button type="button" class="mini-btn" id="btn-auto-lineart" title="从主体层自动提取线稿">提取</button>
                     <span class="mini-btn">替换</span>
+                  </div>
+                </div>
+              </div>
+
+              <div id="holo-extra-layers-grid" class="upload-grid hidden" style="margin-top: 8px">
+                <div class="upload-card" data-slot="atmosphere">
+                  <input type="file" accept="image/*" hidden />
+                  <div class="upload-thumb checker" id="thumb-atmosphere"></div>
+                  <div class="upload-info">
+                    <div class="upload-title">氛围层 <span class="badge">中远景</span></div>
+                    <div class="upload-meta" id="meta-atmosphere">未启用 · 中远景过渡媒介</div>
+                  </div>
+                  <div class="upload-actions">
+                    <button type="button" class="mini-btn hidden" id="btn-clear-atmosphere">移除</button>
+                    <span class="mini-btn" id="act-atmosphere">上传</span>
+                  </div>
+                </div>
+                <div class="upload-card" data-slot="floating">
+                  <input type="file" accept="image/*" hidden />
+                  <div class="upload-thumb checker" id="thumb-floating"></div>
+                  <div class="upload-info">
+                    <div class="upload-title">漂浮层 <span class="badge">中景</span></div>
+                    <div class="upload-meta" id="meta-floating">未启用 · 中景框景 / 叙事元素</div>
+                  </div>
+                  <div class="upload-actions">
+                    <button type="button" class="mini-btn hidden" id="btn-clear-floating">移除</button>
+                    <span class="mini-btn" id="act-floating">上传</span>
+                  </div>
+                </div>
+                <div class="upload-card" data-slot="foreground">
+                  <input type="file" accept="image/*" hidden />
+                  <div class="upload-thumb checker" id="thumb-foreground"></div>
+                  <div class="upload-info">
+                    <div class="upload-title">前景点缀 <span class="badge accent">最前景</span></div>
+                    <div class="upload-meta" id="meta-foreground">未启用 · 近景镜头 / 虚焦前景</div>
+                  </div>
+                  <div class="upload-actions">
+                    <button type="button" class="mini-btn hidden" id="btn-clear-foreground">移除</button>
+                    <span class="mini-btn" id="act-foreground">上传</span>
                   </div>
                 </div>
               </div>
@@ -412,6 +455,18 @@
                 <div class="slider-head"><label for="sl-bg-depth">背景景深</label><output id="val-bg-depth">-0.26</output></div>
                 <input type="range" id="sl-bg-depth" min="-0.66" max="0" step="0.02" value="-0.26" />
               </div>
+              <div class="slider-item hidden" id="row-atmo-depth">
+                <div class="slider-head"><label for="sl-atmo-depth">氛围景深</label><output id="val-atmo-depth">-0.14</output></div>
+                <input type="range" id="sl-atmo-depth" min="-0.55" max="0.30" step="0.02" value="-0.14" />
+              </div>
+              <div class="slider-item hidden" id="row-float-depth">
+                <div class="slider-head"><label for="sl-float-depth">漂浮景深</label><output id="val-float-depth">0.10</output></div>
+                <input type="range" id="sl-float-depth" min="-0.25" max="0.65" step="0.02" value="0.10" />
+              </div>
+              <div class="slider-item hidden" id="row-fore-depth">
+                <div class="slider-head"><label for="sl-fore-depth">前景景深</label><output id="val-fore-depth">0.68</output></div>
+                <input type="range" id="sl-fore-depth" min="0.00" max="1.10" step="0.02" value="0.68" />
+              </div>
             </div>
 
             <div class="panel-section">
@@ -474,8 +529,8 @@
                   <div class="form-group">
                     <label for="sel-front-weight">字重</label>
                     <select id="sel-front-weight">
-                      <option value="300">细体 Light</option><option value="400">常规 Regular</option><option value="500">中等 Medium</option>
-                      <option value="600">半粗 SemiBold</option><option value="700" selected>粗体 Bold</option><option value="900">特粗 Black</option>
+                      <option value="300">细体 Light</option><option value="400">常规 Regular</option><option value="500" selected>中等 Medium</option>
+                      <option value="600">半粗 SemiBold</option><option value="700">粗体 Bold</option><option value="900">特粗 Black</option>
                     </select>
                   </div>
                 </div>
@@ -545,14 +600,20 @@
               </div>
 
               <div class="panel-section">
-                <div class="section-head"><span class="section-title">正面边框</span></div>
+                <div class="section-head">
+                  <span class="section-title">正面边框</span>
+                  <button type="button" class="mini-btn hidden" id="btn-reset-tcg-fields" title="恢复当前模板的默认示例文案">默认文案</button>
+                </div>
                 <div class="form-row-2">
                   <div class="form-group">
                     <label for="sel-frame">正面边框</label>
                     <select id="sel-frame">
                       <option value="classic">双线金框</option><option value="minimal">极简细框</option><option value="cyber">边角线框</option>
                       <option value="ornate">新古典雕花</option><option value="japanese">和风切角</option><option value="nameplate">底部铭牌</option>
-                      <option value="slab">评级卡砖</option><option value="none">隐藏边框与文字</option>
+                      <option value="slab">评级卡砖</option>
+                      <option value="tcg-poke">全图对战</option><option value="tcg-yugioh">经典决斗</option>
+                      <option value="tcg-mtg">奇幻法术</option><option value="tcg-dossier">角色档案</option>
+                      <option value="none">隐藏边框与文字</option>
                     </select>
                   </div>
                   <div class="form-group">
@@ -560,6 +621,185 @@
                     <div class="color-trigger-bar" id="color-trigger-bar">
                       <button type="button" class="color-swatch-rect" id="accent-preview" style="background: #f5b971" title="点击打开色盘"></button>
                       <input type="text" id="inp-accent-hex" class="hex-input" value="#F5B971" maxlength="7" aria-label="边框强调色" />
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 模板通用视觉样式（仅选中 4 套卡片模板时展开） -->
+                <div id="tcg-style-controls" class="hidden" style="margin-top: 10px">
+                  <div class="form-group">
+                    <label for="inp-tcg-bg-color-hex">文字底板颜色</label>
+                    <div class="color-trigger-bar wide" id="tcg-bg-color-trigger-bar">
+                      <button type="button" class="color-swatch-rect" id="tcg-bg-color-preview" style="background: #0d121f" title="点击打开色盘"></button>
+                      <input type="text" id="inp-tcg-bg-color-hex" class="hex-input" value="#0D121F" maxlength="7" aria-label="文字底板颜色" />
+                    </div>
+                  </div>
+                  <div class="slider-item">
+                    <div class="slider-head"><label for="sl-tcg-bg-alpha">底板透明度</label><output id="val-tcg-bg-alpha">72%</output></div>
+                    <input type="range" id="sl-tcg-bg-alpha" min="0" max="1" step="0.02" value="0.72" />
+                  </div>
+                  <div class="slider-item">
+                    <div class="slider-head"><label for="sl-tcg-font-scale">正文字号</label><output id="val-tcg-font-scale">100%</output></div>
+                    <input type="range" id="sl-tcg-font-scale" min="0.50" max="1.50" step="0.02" value="1.00" />
+                  </div>
+                </div>
+
+                <!-- 模板专属自定义字段（仅选中对应模板边框时展开） -->
+                <div id="tcg-fields-poke" class="hidden" style="margin-top: 10px">
+                  <div class="form-row-2">
+                    <div class="form-group">
+                      <label for="inp-tcg-poke-stage">阶段标签</label>
+                      <input type="text" id="inp-tcg-poke-stage" placeholder="如 EX · 全图" />
+                    </div>
+                    <div class="form-group">
+                      <label for="inp-tcg-poke-hp">右上数值</label>
+                      <input type="text" id="inp-tcg-poke-hp" placeholder="如 HP 320" />
+                    </div>
+                  </div>
+                  <div class="form-row-2">
+                    <div class="form-group">
+                      <label for="inp-tcg-poke-s1n">技能 1 名称</label>
+                      <input type="text" id="inp-tcg-poke-s1n" placeholder="留空隐藏" />
+                    </div>
+                    <div class="form-row-2-tight">
+                      <div class="form-group">
+                        <label for="inp-tcg-poke-s1c">能量</label>
+                        <input type="text" inputmode="numeric" id="inp-tcg-poke-s1c" maxlength="2" placeholder="0-5" />
+                      </div>
+                      <div class="form-group">
+                        <label for="inp-tcg-poke-s1v">伤害</label>
+                        <input type="text" id="inp-tcg-poke-s1v" placeholder="140" />
+                      </div>
+                    </div>
+                  </div>
+                  <div class="form-group">
+                    <label for="inp-tcg-poke-s1d">技能 1 说明</label>
+                    <textarea id="inp-tcg-poke-s1d" rows="2" placeholder="支持 Markdown（**加粗** *斜体* `徽标` ==高亮==），留空收起"></textarea>
+                  </div>
+                  <div class="form-row-2">
+                    <div class="form-group">
+                      <label for="inp-tcg-poke-s2n">技能 2 名称</label>
+                      <input type="text" id="inp-tcg-poke-s2n" placeholder="留空隐藏" />
+                    </div>
+                    <div class="form-row-2-tight">
+                      <div class="form-group">
+                        <label for="inp-tcg-poke-s2c">能量</label>
+                        <input type="text" inputmode="numeric" id="inp-tcg-poke-s2c" maxlength="2" placeholder="0-5" />
+                      </div>
+                      <div class="form-group">
+                        <label for="inp-tcg-poke-s2v">伤害</label>
+                        <input type="text" id="inp-tcg-poke-s2v" placeholder="260+" />
+                      </div>
+                    </div>
+                  </div>
+                  <div class="form-group">
+                    <label for="inp-tcg-poke-s2d">技能 2 说明</label>
+                    <textarea id="inp-tcg-poke-s2d" rows="2" placeholder="支持 Markdown，留空自动收起"></textarea>
+                  </div>
+                  <div class="form-group">
+                    <label for="inp-tcg-poke-footer">底部状态条</label>
+                    <input type="text" id="inp-tcg-poke-footer" placeholder="如 弱点 ×2 | 抵抗 -30 | 撤退 ★★" />
+                  </div>
+                </div>
+
+                <div id="tcg-fields-yugioh" class="hidden" style="margin-top: 10px">
+                  <div class="form-row-2">
+                    <div class="form-group">
+                      <label for="inp-tcg-ygo-attr">右上属性</label>
+                      <input type="text" id="inp-tcg-ygo-attr" placeholder="如 炎 / 光 / 暗" />
+                    </div>
+                    <div class="form-group">
+                      <label for="inp-tcg-attr-color-hex">属性球颜色</label>
+                      <div class="color-trigger-bar" id="tcg-attr-color-trigger-bar">
+                        <button type="button" class="color-swatch-rect" id="tcg-attr-color-preview" style="background: #d83f31" title="点击打开色盘"></button>
+                        <input type="text" id="inp-tcg-attr-color-hex" class="hex-input" value="#D83F31" maxlength="7" aria-label="属性球颜色" />
+                      </div>
+                    </div>
+                  </div>
+                  <div class="form-row-2">
+                    <div class="form-group">
+                      <label for="inp-tcg-ygo-stars">星级（0-12）</label>
+                      <input type="text" inputmode="numeric" id="inp-tcg-ygo-stars" maxlength="2" placeholder="0-12" />
+                    </div>
+                    <div class="form-group">
+                      <label for="inp-tcg-ygo-type">种族与类型</label>
+                      <input type="text" id="inp-tcg-ygo-type" placeholder="如 【 战士族 / 效果 】" />
+                    </div>
+                  </div>
+                  <div class="form-group">
+                    <label for="inp-tcg-ygo-effect">效果 / 描述正文</label>
+                    <textarea id="inp-tcg-ygo-effect" rows="3" placeholder="支持 Markdown（**加粗** *斜体* `徽标` ==高亮== > 引用 - 列表）"></textarea>
+                  </div>
+                  <div class="form-row-2">
+                    <div class="form-group">
+                      <label for="inp-tcg-ygo-atk">攻击力 ATK</label>
+                      <input type="text" id="inp-tcg-ygo-atk" placeholder="如 2800" />
+                    </div>
+                    <div class="form-group">
+                      <label for="inp-tcg-ygo-def">守备力 DEF</label>
+                      <input type="text" id="inp-tcg-ygo-def" placeholder="如 2200" />
+                    </div>
+                  </div>
+                </div>
+
+                <div id="tcg-fields-mtg" class="hidden" style="margin-top: 10px">
+                  <div class="form-row-2">
+                    <div class="form-group">
+                      <label for="inp-tcg-mtg-cost">右上费用</label>
+                      <input type="text" id="inp-tcg-mtg-cost" placeholder="如 3 · ★ ★" />
+                    </div>
+                    <div class="form-group">
+                      <label for="inp-tcg-mtg-pt">右下攻防</label>
+                      <input type="text" id="inp-tcg-mtg-pt" placeholder="如 5 / 4（留空隐藏）" />
+                    </div>
+                  </div>
+                  <div class="form-group">
+                    <label for="inp-tcg-mtg-type">类型栏</label>
+                    <input type="text" id="inp-tcg-mtg-type" placeholder="如 传奇生物 — 浪人 / 漂移者" />
+                  </div>
+                  <div class="form-group">
+                    <label for="inp-tcg-mtg-rules">规则与风味铭文</label>
+                    <textarea id="inp-tcg-mtg-rules" rows="3" placeholder="支持 Markdown（**加粗** *斜体* `徽标` ==高亮== > 引用 --- 分隔线）"></textarea>
+                  </div>
+                </div>
+
+                <div id="tcg-fields-dossier" class="hidden" style="margin-top: 10px">
+                  <div class="form-group">
+                    <label for="inp-tcg-dos-tag">顶部档案标签</label>
+                    <input type="text" id="inp-tcg-dos-tag" placeholder="如 VICE ARCHIVE · PROFILE" />
+                  </div>
+                  <div class="form-group">
+                    <label for="inp-tcg-dos-bio">档案简介</label>
+                    <textarea id="inp-tcg-dos-bio" rows="2" placeholder="输入角色或藏品简介，留空自动收起"></textarea>
+                  </div>
+                  <div class="form-row-2">
+                    <div class="form-group">
+                      <label for="inp-tcg-dos-l1">属性 1 名称</label>
+                      <input type="text" id="inp-tcg-dos-l1" placeholder="如 代号" />
+                    </div>
+                    <div class="form-group">
+                      <label for="inp-tcg-dos-v1">属性 1 数值</label>
+                      <input type="text" id="inp-tcg-dos-v1" placeholder="如 DRIFTER-01" />
+                    </div>
+                  </div>
+                  <div class="form-row-2">
+                    <div class="form-group">
+                      <label for="inp-tcg-dos-l2">属性 2 名称</label>
+                      <input type="text" id="inp-tcg-dos-l2" placeholder="如 评级" />
+                    </div>
+                    <div class="form-group">
+                      <label for="inp-tcg-dos-v2">属性 2 数值</label>
+                      <input type="text" id="inp-tcg-dos-v2" placeholder="如 S+ 传说" />
+                    </div>
+                  </div>
+                  <div class="form-row-2">
+                    <div class="form-group">
+                      <label for="inp-tcg-dos-l3">属性 3 名称</label>
+                      <input type="text" id="inp-tcg-dos-l3" placeholder="如 所属" />
+                    </div>
+                    <div class="form-group">
+                      <label for="inp-tcg-dos-v3">属性 3 数值</label>
+                      <input type="text" id="inp-tcg-dos-v3" placeholder="如 VICE BAY" />
                     </div>
                   </div>
                 </div>
@@ -700,7 +940,10 @@
     <div class="inline-color-panel hidden" id="palette-box" role="region" aria-label="色盘">
       <div class="palette-pop-head">
         <span id="palette-pop-title">选择颜色</span>
-        <button type="button" class="mini-btn hidden" id="btn-palette-grad-toggle">切换渐变</button>
+        <div class="head-actions">
+          <button type="button" class="mini-btn" id="btn-palette-eyedropper" title="从画面或屏幕拾取颜色">拾色器</button>
+          <button type="button" class="mini-btn hidden" id="btn-palette-grad-toggle">切换渐变</button>
+        </div>
       </div>
       <div class="palette-grad-section hidden" id="palette-grad-section">
         <div class="grad-bar-wrap">

@@ -72,6 +72,26 @@ export const COLOR_SWATCHES = {
     ['#F4A7B9', '樱粉'],
     ['#FF5E5B', '朱红'],
     ['#161B26', '墨黑']
+  ],
+  tcgBg: [
+    ['#0D121F', '深空曜石'],
+    ['#151519', '哑光墨黑'],
+    ['#28101A', '暗绯酒红'],
+    ['#0C221C', '深翡翠'],
+    ['#1C1532', '暮影深紫'],
+    ['#2D2118', '古铜深褐'],
+    ['#F3EBDC', '羊皮宣纸'],
+    ['#EFF4FA', '冰霜浅银']
+  ],
+  tcgAttr: [
+    ['#D83F31', '炎 · 绯红'],
+    ['#1D7BE0', '水 · 海蓝'],
+    ['#29A86A', '风 · 翠绿'],
+    ['#C58332', '地 · 琥珀'],
+    ['#E8B838', '光 · 圣金'],
+    ['#7D3EE2', '暗 · 深紫'],
+    ['#D99B1E', '神 · 鎏金'],
+    ['#52627A', '钢 · 钛灰']
   ]
 };
 
@@ -98,7 +118,9 @@ export const COLOR_TITLES = {
   rarityColor: '选择稀有度颜色',
   editionColor: '选择编号颜色',
   backHeaderColor: '选择背面顶部文字颜色',
-  backNoteColor: '选择背面文字颜色'
+  backNoteColor: '选择背面文字颜色',
+  tcgBg: '选择文字底板颜色',
+  tcgAttr: '选择属性球颜色'
 };
 
 export const COLOR_TRIGGERS = {
@@ -113,7 +135,9 @@ export const COLOR_TRIGGERS = {
   rarityColor: 'rarity-color-trigger-bar',
   editionColor: 'edition-color-trigger-bar',
   backHeaderColor: 'back-header-color-trigger-bar',
-  backNoteColor: 'back-note-color-trigger-bar'
+  backNoteColor: 'back-note-color-trigger-bar',
+  tcgBg: 'tcg-bg-color-trigger-bar',
+  tcgAttr: 'tcg-attr-color-trigger-bar'
 };
 
 // 25 Physically-Calibrated Holographic Craft Presets (all parameters incl. breakout, dualLayer & backPattern synced)

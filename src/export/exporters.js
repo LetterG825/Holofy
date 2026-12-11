@@ -60,7 +60,7 @@ function escapeHTML(str) {
 export async function exportStandaloneHTML({
   mode,
   orientation = 'vertical',
-  aspect = '3:4',
+  aspect = '5:7',
   presetKeys = { holo: 'custom', lent: 'custom' },
   meta,
   canvases,
@@ -81,7 +81,7 @@ export async function exportStandaloneHTML({
     schemaVersion: 2,
     mode,
     orientation: orientation || resolvedLayout.orientation || 'vertical',
-    aspect: aspect || resolvedLayout.aspect || '3:4',
+    aspect: aspect || resolvedLayout.aspect || '5:7',
     presetKeys: presetKeys || { holo: 'custom', lent: 'custom' },
     meta,
     layout: resolvedLayout,
@@ -98,6 +98,9 @@ export async function exportStandaloneHTML({
             subject: toPng(canvases.subject),
             frame: toPng(canvases.frame),
             lineart: toPng(canvases.lineart),
+            ...(holoParams?.uHasAtmosphere > 0.5 && canvases.atmosphere ? { atmosphere: toPng(canvases.atmosphere) } : {}),
+            ...(holoParams?.uHasFloating > 0.5 && canvases.floating ? { floating: toPng(canvases.floating) } : {}),
+            ...(holoParams?.uHasForeground > 0.5 && canvases.foreground ? { foreground: toPng(canvases.foreground) } : {}),
             text: toPng(canvases.text),
             back: toPng(canvases.back)
           }
@@ -285,8 +288,6 @@ export async function exportStandaloneHTML({
   const msaaSamples = Math.min(4, renderer.capabilities.maxSamples || 0);
   const rt = new THREE.WebGLRenderTarget(800, 1000, { samples: msaaSamples, type: THREE.HalfFloatType });
   const composer = new EffectComposer(renderer, rt);
-  composer.renderTarget1.samples = 0;
-  composer.renderTarget1.depthBuffer = false;
   const rPass = new RenderPass(scene, camera);
   rPass.clearColor = new THREE.Color().setHex(0x000000, THREE.NoColorSpace);
   rPass.clearAlpha = 0;
@@ -308,8 +309,13 @@ export async function exportStandaloneHTML({
     vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
     fragmentShader: 'uniform sampler2D tDiffuse;uniform vec3 uBgColor;varying vec2 vUv;vec3 ntm(vec3 c){float x=min(c.r,min(c.g,c.b));c-=x<0.08?x-6.25*x*x:0.04;float pk=max(c.r,max(c.g,c.b));if(pk<0.76)return c;float np=1.0-0.0576/(pk-0.52);c*=np/pk;float g=1.0-1.0/(0.15*(pk-np)+1.0);return mix(c,vec3(np),g);}vec3 l2s(vec3 c){return mix(c*12.92,1.055*pow(max(c,vec3(0.0)),vec3(1.0/2.4))-0.055,step(vec3(0.0031308),c));}void main(){vec4 tx=texture2D(tDiffuse,vUv);float cov=clamp(tx.a,0.0,1.0);bool isC=cov>0.001;vec3 sl=isC?min(tx.rgb/cov,vec3(6.0)):tx.rgb;vec3 sr=l2s(clamp(ntm(max(sl,vec3(0.0))),0.0,1.0));vec3 oc=isC?mix(uBgColor,sr,cov):clamp(uBgColor+sr,0.0,1.0);gl_FragColor=vec4(oc,1.0);}'
   });
-  composer.addPass(outPass);
-  composer.addPass(new SMAAPass());
+  if (msaaSamples < 2) {
+    composer.addPass(outPass);
+    composer.addPass(new SMAAPass());
+  } else {
+    outPass.needsSwap = false;
+    composer.addPass(outPass);
+  }
 
   function roundedShape(w, h, r) {
     const hw = w / 2, hh = h / 2, s = new THREE.Shape();
@@ -326,16 +332,20 @@ export async function exportStandaloneHTML({
     g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     return g;
   }
-  const maxAniso = Math.min(4, renderer.capabilities.getMaxAnisotropy() || 4);
-  const totalTex = DATA.mode === 'holographic' ? 6 : 7;
+  const maxAniso = Math.min(16, renderer.capabilities.getMaxAnisotropy() || 8);
+  const extraTexCount = DATA.mode === 'holographic'
+    ? (DATA.assets.atmosphere ? 1 : 0) + (DATA.assets.floating ? 1 : 0) + (DATA.assets.foreground ? 1 : 0)
+    : 0;
+  const totalTex = (DATA.mode === 'holographic' ? 6 : 7) + extraTexCount;
   let loadedTex = 0;
-  function loadTex(url) {
+  function loadTex(url, premultiply = false) {
     return new Promise((res, rej) => {
       const img = new Image();
       img.decoding = 'async';
       img.onload = () => {
         const t = new THREE.Texture(img);
         t.colorSpace = THREE.NoColorSpace;
+        t.premultiplyAlpha = premultiply;
         t.anisotropy = maxAniso;
         t.needsUpdate = true;
         loadedTex++;
@@ -433,15 +443,28 @@ export async function exportStandaloneHTML({
   }
   const tPalette = buildPaletteTex(DATA.holoParams?.customPaletteStops);
 
-  const [tFrame, tText, tBack] = await Promise.all([loadTex(DATA.assets.frame), loadTex(DATA.assets.text), loadTex(DATA.assets.back)]);
+  const [tFrame, tText, tBack] = await Promise.all([loadTex(DATA.assets.frame, true), loadTex(DATA.assets.text, true), loadTex(DATA.assets.back, true)]);
   const hp = DATA.holoParams || {};
   const lp = DATA.lentParams || {};
+  const makeBlankTex = () => {
+    const c = document.createElement('canvas'); c.width = 2; c.height = 2;
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.NoColorSpace; t.needsUpdate = true;
+    return t;
+  };
+  const blankTex = makeBlankTex();
   const holoU = {
     uPatternAlpha: { value: hp.uPatternAlpha ?? hp.uFoil ?? 0.68 },
     uPaletteAlpha: { value: hp.uPaletteAlpha ?? 0.85 },
     uScale: { value: hp.uScale ?? 1.0 },
     uDepth: { value: hp.uDepth ?? 0.42 },
     uBgDepth: { value: hp.uBgDepth ?? -0.26 },
+    uHasAtmosphere: { value: DATA.assets.atmosphere ? 1.0 : 0.0 },
+    uHasFloating: { value: DATA.assets.floating ? 1.0 : 0.0 },
+    uHasForeground: { value: DATA.assets.foreground ? 1.0 : 0.0 },
+    uAtmoDepth: { value: hp.uAtmoDepth ?? -0.14 },
+    uFloatDepth: { value: hp.uFloatDepth ?? 0.10 },
+    uForeDepth: { value: hp.uForeDepth ?? 0.68 },
     uLineGlow: { value: hp.uLineGlow ?? 0.0 },
     uTexAlpha: { value: hp.uTexAlpha ?? hp.uGloss ?? 0.60 },
     uGlare: { value: hp.uGlare ?? 0.42 },
@@ -473,6 +496,9 @@ export async function exportStandaloneHTML({
     tPalette: { value: tPalette },
     tSubject: { value: null },
     tBackground: { value: null },
+    tAtmosphere: { value: blankTex },
+    tFloating: { value: blankTex },
+    tForeground: { value: blankTex },
     tFrame: { value: tFrame },
     tLine: { value: null },
     tText: { value: tText },
@@ -482,10 +508,20 @@ export async function exportStandaloneHTML({
   root.add(bodyMesh);
 
   if (DATA.mode === 'holographic') {
-    const [tBg, tSub, tLine] = await Promise.all([loadTex(DATA.assets.background), loadTex(DATA.assets.subject), loadTex(DATA.assets.lineart)]);
+    const [tBg, tSub, tLine, tAtmo, tFloat, tFore] = await Promise.all([
+      loadTex(DATA.assets.background),
+      loadTex(DATA.assets.subject),
+      loadTex(DATA.assets.lineart),
+      DATA.assets.atmosphere ? loadTex(DATA.assets.atmosphere) : Promise.resolve(blankTex),
+      DATA.assets.floating ? loadTex(DATA.assets.floating) : Promise.resolve(blankTex),
+      DATA.assets.foreground ? loadTex(DATA.assets.foreground) : Promise.resolve(blankTex)
+    ]);
     holoU.tBackground.value = tBg;
     holoU.tSubject.value = tSub;
     holoU.tLine.value = tLine;
+    holoU.tAtmosphere.value = tAtmo;
+    holoU.tFloating.value = tFloat;
+    holoU.tForeground.value = tFore;
     const fMesh = new THREE.Mesh(fg, new THREE.ShaderMaterial({ uniforms: holoU, vertexShader: SHADERS.HOLO_VERTEX, fragmentShader: SHADERS.HOLO_FRONT_FRAGMENT, side: THREE.FrontSide }));
     fMesh.position.z = fz;
     root.add(fMesh);

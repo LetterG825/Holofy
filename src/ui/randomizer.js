@@ -4,6 +4,7 @@
  * optics, surface relief, depth, cut-edge, visible frames/badges, and harmonious color schemes.
  */
 import { extractSmartCardPalette, hsvToHexSmart } from '../canvas/smart-palette.js';
+import { isTcgFrameStyle } from '../canvas/tcg-frames.js';
 
 const FRONT_FRAMES = ['classic', 'minimal', 'cyber', 'ornate', 'japanese', 'nameplate', 'slab'];
 const BACK_FRAMES = ['classic', 'minimal', 'cyber', 'ornate', 'japanese', 'artdeco'];
@@ -152,8 +153,10 @@ export function bindRandomizerUI({
     const edgeMode = pickOne([0, 1, 2, 3, 4, 5]);
     setEdgeModeUI(edgeMode);
 
-    state.meta.frameStyle = pickOne(FRONT_FRAMES);
-    $('sel-frame').value = state.meta.frameStyle;
+    if (!isTcgFrameStyle(state.meta.frameStyle)) {
+      state.meta.frameStyle = pickOne(FRONT_FRAMES);
+      $('sel-frame').value = state.meta.frameStyle;
+    }
     state.meta.badgeStyle = pickOne(BADGE_STYLES);
     $('sel-badge-style').value = state.meta.badgeStyle;
 

@@ -82,9 +82,12 @@ function createStudioOutputPass(initialHex = 0x000000) {
   });
 }
 
-function makeCanvasTexture(canvas, maxAniso = 8) {
+const PREMULT_OVERLAY_SLOTS = new Set(['frame', 'text', 'back']);
+
+function makeCanvasTexture(canvas, maxAniso = 16, premultiply = false) {
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.NoColorSpace;
+  tex.premultiplyAlpha = premultiply;
   tex.generateMipmaps = true;
   tex.minFilter = THREE.LinearMipmapLinearFilter;
   tex.magFilter = THREE.LinearFilter;
@@ -97,7 +100,7 @@ export class HoloCardStudioEngine {
   constructor(stageEl, initialTextures, onStateChange, initialLayout = null) {
     this.stageEl = stageEl;
     this.onStateChange = onStateChange || (() => {});
-    this.layout = initialLayout || getCardLayout('vertical', '3:4');
+    this.layout = initialLayout || getCardLayout('vertical', '5:7');
     this.mode = 'holographic';
     this.theme = 'dark';
     this.edgeMode = 0; // 0=solid, 1=gradient, 2=rainbow, 3=chrome
@@ -143,16 +146,13 @@ export class HoloCardStudioEngine {
     this.camera.position.set(0, 0, 21.5);
     this.camera.lookAt(0, 0, 0);
 
-    this.maxAniso = Math.min(8, this.renderer.capabilities.getMaxAnisotropy() || 4);
+    this.maxAniso = Math.min(16, this.renderer.capabilities.getMaxAnisotropy() || 8);
     const msaaSamples = Math.min(8, this.renderer.capabilities.maxSamples || 0);
     const msaaTarget = new THREE.WebGLRenderTarget(800, 1000, {
       samples: msaaSamples,
       type: THREE.HalfFloatType
     });
     this.composer = new EffectComposer(this.renderer, msaaTarget);
-    // writeBuffer (renderTarget1) only receives 2D fullscreen post-processing quads; skip redundant 8x MSAA & depth
-    this.composer.renderTarget1.samples = 0;
-    this.composer.renderTarget1.depthBuffer = false;
     const renderPass = new RenderPass(this.scene, this.camera);
     renderPass.clearColor = new THREE.Color().setHex(0x000000, THREE.NoColorSpace);
     renderPass.clearAlpha = 0;
@@ -168,9 +168,18 @@ export class HoloCardStudioEngine {
     this.bloomPass.blendMaterial.blendDstAlpha = THREE.OneFactor;
     this.composer.addPass(this.bloomPass);
     this.outputPass = createStudioOutputPass(0x000000);
-    this.composer.addPass(this.outputPass);
-    this.smaaPass = new SMAAPass();
-    this.composer.addPass(this.smaaPass);
+    // Hardware 4x/8x MSAA already anti-aliases 3D silhouette edges cleanly;
+    // running 2D morphological SMAA on top misdetects thin tilted frame lines & small subtitles as stairs ("螺旋麻花").
+    if (msaaSamples < 2) {
+      this.composer.addPass(this.outputPass);
+      this.smaaPass = new SMAAPass();
+      this.composer.addPass(this.smaaPass);
+    } else {
+      // Final screen pass must not swap buffers so RenderPass always renders into the MSAA+depth buffer!
+      this.outputPass.needsSwap = false;
+      this.composer.addPass(this.outputPass);
+      this.smaaPass = null;
+    }
 
     this.rootInverse = new THREE.Matrix4();
 
@@ -178,9 +187,12 @@ export class HoloCardStudioEngine {
       background: makeCanvasTexture(initialTextures.background, this.maxAniso),
       subject: makeCanvasTexture(initialTextures.subject, this.maxAniso),
       lineart: makeCanvasTexture(initialTextures.lineart, this.maxAniso),
-      frame: makeCanvasTexture(initialTextures.frame, this.maxAniso),
-      text: makeCanvasTexture(initialTextures.text, this.maxAniso),
-      back: makeCanvasTexture(initialTextures.back, this.maxAniso),
+      atmosphere: makeCanvasTexture(initialTextures.atmosphere, this.maxAniso),
+      floating: makeCanvasTexture(initialTextures.floating, this.maxAniso),
+      foreground: makeCanvasTexture(initialTextures.foreground, this.maxAniso),
+      frame: makeCanvasTexture(initialTextures.frame, this.maxAniso, true),
+      text: makeCanvasTexture(initialTextures.text, this.maxAniso, true),
+      back: makeCanvasTexture(initialTextures.back, this.maxAniso, true),
       imageA: makeCanvasTexture(initialTextures.imageA, this.maxAniso),
       imageB: makeCanvasTexture(initialTextures.imageB, this.maxAniso),
       lineA: makeCanvasTexture(initialTextures.lineA, this.maxAniso),
@@ -246,6 +258,15 @@ export class HoloCardStudioEngine {
       tPalette: { value: this.paletteTexture },
       tSubject: { value: this.textures.subject },
       tBackground: { value: this.textures.background },
+      tAtmosphere: { value: this.textures.atmosphere },
+      tFloating: { value: this.textures.floating },
+      tForeground: { value: this.textures.foreground },
+      uHasAtmosphere: { value: 0.0 },
+      uHasFloating: { value: 0.0 },
+      uHasForeground: { value: 0.0 },
+      uAtmoDepth: { value: -0.14 },
+      uFloatDepth: { value: 0.10 },
+      uForeDepth: { value: 0.68 },
       tFrame: { value: this.textures.frame },
       tLine: { value: this.textures.lineart },
       tText: { value: this.textures.text },
@@ -552,12 +573,15 @@ export class HoloCardStudioEngine {
 
   updateTexture(slot, canvasOrImage) {
     const oldTex = this.textures[slot];
-    const nextTex = makeCanvasTexture(canvasOrImage, this.maxAniso);
+    const nextTex = makeCanvasTexture(canvasOrImage, this.maxAniso, PREMULT_OVERLAY_SLOTS.has(slot));
     this.textures[slot] = nextTex;
 
     const mapHolo = {
       background: 'tBackground',
       subject: 'tSubject',
+      atmosphere: 'tAtmosphere',
+      floating: 'tFloating',
+      foreground: 'tForeground',
       frame: 'tFrame',
       lineart: 'tLine',
       text: 'tText',

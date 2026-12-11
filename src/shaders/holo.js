@@ -8,6 +8,22 @@ export const HOLO_FRONT_FRAGMENT = HOLO_SHARED + /* glsl */ `
 uniform sampler2D tSubject;
 uniform sampler2D tBackground;
 uniform sampler2D tLine;
+uniform sampler2D tAtmosphere;
+uniform sampler2D tFloating;
+uniform sampler2D tForeground;
+uniform float uHasAtmosphere;
+uniform float uHasFloating;
+uniform float uHasForeground;
+uniform float uAtmoDepth;
+uniform float uFloatDepth;
+uniform float uForeDepth;
+
+vec2 extraLayerParallax(vec2 p, float depthVal, float zoomScale, float maxOffset) {
+  vec2 vRaw = vec2(uView.x, -uView.y);
+  vec2 vBounded = (exp(vRaw * 2.1) - exp(-vRaw * 2.1)) / (exp(vRaw * 2.1) + exp(-vRaw * 2.1));
+  vec2 shift = clamp(vBounded * depthVal * 0.092, vec2(-maxOffset), vec2(maxOffset));
+  return (p - 0.5) * zoomScale + 0.5 + shift;
+}
 
 void main() {
   vec2 uv = vUv;
@@ -54,6 +70,29 @@ void main() {
 
   float isSpotFoil = step(11.5, uHoloPattern);
   float subHoloAmt = clamp(max(uPatternAlpha, uPaletteAlpha * 0.85), 0.0, 1.25) * (1.0 - isSpotFoil);
+
+  // L2: Optional Atmosphere Layer (clouds / mist / distant glow — between background & floating)
+  if (uHasAtmosphere > 0.5) {
+    vec2 au = extraLayerParallax(uv, uAtmoDepth, 0.90, 0.075);
+    vec4 atmo = texture2D(tAtmosphere, clamp(au, 0.0, 1.0));
+    float atmoA = atmo.a * smoothstep(0.01, 0.04, atmo.a) * softInside(au);
+    vec3 atmoRgb = atmo.rgb * mix(uBgBrightness, uBrightness, 0.35);
+    vec3 atmoCol = mix(atmoRgb, overlay(atmoRgb, foilTint), clamp(holoLayer.a * 0.24, 0.0, 0.20));
+    atmoCol += holoLayer.rgb * (atmoRgb * 0.55 + vec3(0.06)) * 0.55 + foilTint * beamSharp * 0.05 * subHoloAmt;
+    bgCol = mix(bgCol, atmoCol, atmoA);
+  }
+
+  // L3: Optional Floating Layer (palms / birds / rings — behind subject, ahead of atmosphere)
+  if (uHasFloating > 0.5) {
+    vec2 fu = extraLayerParallax(uv, uFloatDepth, 0.94, 0.085);
+    vec4 flt = texture2D(tFloating, clamp(fu, 0.0, 1.0));
+    float fltA = flt.a * smoothstep(0.01, 0.04, flt.a) * softInside(fu);
+    vec3 fltRgb = flt.rgb * mix(uBgBrightness, uBrightness, 0.72);
+    vec3 fltCol = mix(fltRgb, overlay(fltRgb, foilTint), clamp(holoLayer.a * 0.18, 0.0, 0.14));
+    fltCol += foilTint * (beamSharp * 0.09 + cardSheen * 0.06) * subHoloAmt;
+    bgCol = mix(bgCol, fltCol, fltA);
+  }
+
   vec3 subCol = mix(subRgb, overlay(subRgb, foilTint), clamp(holoLayer.a * 0.16, 0.0, 0.12));
   subCol += foilTint * (beamSharp * 0.07 + cardSheen * 0.05) * subHoloAmt;
 
@@ -61,7 +100,7 @@ void main() {
   bgCol *= (1.0 - textScrim);
   subCol *= (1.0 - textScrim * 0.55);
 
-  vec4 frameTex = texture2D(tFrame, uv);
+  vec4 frameTex = sampleOverlayAA(tFrame, uv);
   vec3 stampedFrame = evalStampedFrame(frameTex, uv, foilTint, cardSheen, beamSharp, viewYaw, viewPitch);
   vec3 col = uBreakout > 0.5
     ? mix(mix(bgCol, stampedFrame, frameTex.a), subCol, sub.a)
@@ -71,6 +110,20 @@ void main() {
   vec3 lineTint = mix(vec3(0.96, 0.97, 1.0), foilTint * 1.15, mix(0.65, 0.90, isSpotFoil));
   float spotLineBoost = mix(0.65, 1.15, isSpotFoil);
   col += lineTint * lineVal * sub.a * (0.28 + beamSharp * 1.10 + cardSheen * 0.55) * uLineGlow * spotLineBoost;
+
+  // L5: Optional Foreground Accent Layer (bokeh / stardust / embers — floats ahead of subject & frame)
+  if (uHasForeground > 0.5) {
+    vec2 foreU = extraLayerParallax(uv, uForeDepth, 0.94, 0.10);
+    vec4 fore = texture2D(tForeground, clamp(foreU, 0.0, 1.0));
+    float foreA = fore.a * smoothstep(0.01, 0.04, fore.a) * softInside(foreU);
+    vec3 foreRgb = fore.rgb * uBrightness;
+    vec3 foreCol = mix(foreRgb, overlay(foreRgb, foilTint), clamp(holoLayer.a * 0.16, 0.0, 0.14));
+    foreCol += foilTint * (beamSharp * 0.14 + cardSheen * 0.10) * max(subHoloAmt, isSpotFoil * 0.75);
+    col = mix(col, foreCol, foreA);
+    if (uBreakout <= 0.5) {
+      col = mix(col, stampedFrame, frameTex.a * foreA);
+    }
+  }
 
   col = applySurfaceRelief(col, texData, foilTint, cardSheen, beamSharp);
   col = evalStampedText(col, uv, foilTint, cardSheen, beamSharp);
@@ -121,7 +174,8 @@ float sdRoundedBoxBack(vec2 p, vec2 b, float r) {
 }
 
 void main() {
-  vec4 art = texture2D(tBack, vUv);
+  vec4 art = sampleOverlayAA(tBack, vUv);
+  vec3 artRgb = art.a > 0.002 ? clamp(art.rgb / art.a, 0.0, 1.0) : vec3(0.0);
   vec2 p = vUv - 0.5;
   vec2 pa = vec2(vUv.x, vUv.y * uAspect);
   vec3 V = normalize(vec3(-uView.x, uView.y, max(abs(uView.z), 0.15)));
@@ -257,9 +311,9 @@ void main() {
   // - Pure matte: 100% faithful solid user colors (no rainbow gradient override)
   // - Spot-foil back: strong holographic metallic shimmer on stamped foil elements
   // - Patterned backs: crisp metallic sheen with subtle harmonic foil glint
-  vec3 stampedMatte = art.rgb * (0.98 + spec * 0.14);
-  vec3 stampedClassic = art.rgb * (0.96 + spec * 0.50) + mix(uBackAccent, holo, 0.42) * (spec * 0.34 + bBeamSharp * 0.14) * foilStrength;
-  vec3 stampedSpot = mix(art.rgb * 0.78, holo * 1.15, clamp(0.24 + bBeamSharp * 0.48 + spec * 0.95, 0.0, 0.78)) +
+  vec3 stampedMatte = artRgb * (0.98 + spec * 0.14);
+  vec3 stampedClassic = artRgb * (0.96 + spec * 0.50) + mix(uBackAccent, holo, 0.42) * (spec * 0.34 + bBeamSharp * 0.14) * foilStrength;
+  vec3 stampedSpot = mix(artRgb * 0.78, holo * 1.15, clamp(0.24 + bBeamSharp * 0.48 + spec * 0.95, 0.0, 0.78)) +
                      holo * (bBeamSharp * 0.52 + spec * 0.72) * foilStrength;
   vec3 stampedArt = isPureMatte > 0.5 ? stampedMatte : (isSpotFoilBack > 0.5 ? stampedSpot : stampedClassic);
   col = mix(col, stampedArt, art.a);

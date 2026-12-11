@@ -104,7 +104,7 @@ void main() {
   float textScrim = uTextScrim * smoothstep(0.24, 0.0, uv.y) * 0.62;
   col *= (1.0 - textScrim);
 
-  vec4 frameTex = texture2D(tFrame, uv);
+  vec4 frameTex = sampleOverlayAA(tFrame, uv);
   vec3 stampedFrame = evalStampedFrame(frameTex, uv, foilTint, cardSheen, beamSharp, viewYaw, viewPitch);
   col = mix(col, stampedFrame, frameTex.a);
 

@@ -23,7 +23,8 @@ const GRADIENT_TARGETS = new Set([
   'rarityColor',
   'editionColor',
   'backHeaderColor',
-  'backNoteColor'
+  'backNoteColor',
+  'tcgBg'
 ]);
 
 const GRADIENT_ANGLES = [
@@ -268,6 +269,14 @@ export function createColorAndGradientUI({ $, state, engine, refreshAllCardOverl
       state.backNoteColorCustom = true;
       refreshAllCardOverlays();
     });
+  const applyTcgBgColor = (val, sync = true) =>
+    applyStandardColor('tcgBg', 'tcgBgColor', 'tcg-bg-color-preview', 'inp-tcg-bg-color-hex', val, sync, () =>
+      refreshAllCardOverlays()
+    );
+  const applyTcgAttrColor = (val, sync = true) =>
+    applyStandardColor('tcgAttr', 'tcgAttrColor', 'tcg-attr-color-preview', 'inp-tcg-attr-color-hex', val, sync, () =>
+      refreshAllCardOverlays()
+    );
 
   function applyGradStopColor(hex, syncPalette = true) {
     const stop = getActiveGradStop();
@@ -296,7 +305,9 @@ export function createColorAndGradientUI({ $, state, engine, refreshAllCardOverl
     rarityColor: applyRarityColor,
     editionColor: applyEditionColor,
     backHeaderColor: applyBackHeaderColor,
-    backNoteColor: applyBackNoteColor
+    backNoteColor: applyBackNoteColor,
+    tcgBg: applyTcgBgColor,
+    tcgAttr: applyTcgAttrColor
   };
 
   function applyColorByTarget(target, val, syncPalette = true) {
@@ -316,7 +327,9 @@ export function createColorAndGradientUI({ $, state, engine, refreshAllCardOverl
       rarityColor: 'rarityColor',
       editionColor: 'editionColor',
       backHeaderColor: 'backHeaderColor',
-      backNoteColor: 'backNoteColor'
+      backNoteColor: 'backNoteColor',
+      tcgBg: 'tcgBgColor',
+      tcgAttr: 'tcgAttrColor'
     };
     return state.meta[keyMap[target] || 'accentColor'];
   }
@@ -617,6 +630,7 @@ export function createColorAndGradientUI({ $, state, engine, refreshAllCardOverl
   }
 
   function closeColorPalette() {
+    cancelStageEyedropper();
     activeColorTarget = null;
     palGradMode = false;
     clearTriggerOpenStates();
@@ -679,7 +693,9 @@ export function createColorAndGradientUI({ $, state, engine, refreshAllCardOverl
     ['rarityColor', 'rarity-color-preview', 'inp-rarity-color-hex'],
     ['editionColor', 'edition-color-preview', 'inp-edition-color-hex'],
     ['backHeaderColor', 'back-header-color-preview', 'inp-back-header-color-hex'],
-    ['backNoteColor', 'back-note-color-preview', 'inp-back-note-color-hex']
+    ['backNoteColor', 'back-note-color-preview', 'inp-back-note-color-hex'],
+    ['tcgBg', 'tcg-bg-color-preview', 'inp-tcg-bg-color-hex'],
+    ['tcgAttr', 'tcg-attr-color-preview', 'inp-tcg-attr-color-hex']
   ];
   const swatchEls = [...barBindings.map(([, id]) => $(id)), $('grad-stop-preview')].filter(Boolean);
 
@@ -692,13 +708,99 @@ export function createColorAndGradientUI({ $, state, engine, refreshAllCardOverl
     });
   }
 
+  let stageEyedropperCleanup = null;
+
+  function cancelStageEyedropper() {
+    if (stageEyedropperCleanup) {
+      stageEyedropperCleanup();
+      stageEyedropperCleanup = null;
+    }
+    document.body.classList.remove('eyedropper-picking');
+    $('btn-palette-eyedropper')?.setAttribute('aria-pressed', 'false');
+  }
+
+  function startStageCanvasEyedropper() {
+    const stageEl = $('stage');
+    const glCanvas = stageEl?.querySelector('canvas');
+    if (!stageEl || !glCanvas) {
+      showToast('当前浏览器不支持屏幕拾色器');
+      return;
+    }
+    document.body.classList.add('eyedropper-picking');
+    $('btn-palette-eyedropper')?.setAttribute('aria-pressed', 'true');
+    showToast('点击左侧卡面拾取颜色（Esc 取消）');
+
+    const onPointerDown = (e) => {
+      if (!stageEl.contains(e.target)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const rect = glCanvas.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        const gl = glCanvas.getContext('webgl2') || glCanvas.getContext('webgl');
+        if (gl) {
+          engine.composer?.render?.();
+          const px = Math.max(0, Math.min(gl.drawingBufferWidth - 1, Math.round(((e.clientX - rect.left) / rect.width) * gl.drawingBufferWidth)));
+          const py = Math.max(0, Math.min(gl.drawingBufferHeight - 1, Math.round((1 - (e.clientY - rect.top) / rect.height) * gl.drawingBufferHeight)));
+          const buf = new Uint8Array(4);
+          gl.readPixels(px, py, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, buf);
+          const hex = `#${[buf[0], buf[1], buf[2]].map((v) => v.toString(16).padStart(2, '0')).join('').toUpperCase()}`;
+          applyActivePickerHex(hex, true);
+          recordUsedColor(hex);
+        }
+      }
+      cancelStageEyedropper();
+    };
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        cancelStageEyedropper();
+      }
+    };
+    window.addEventListener('pointerdown', onPointerDown, true);
+    window.addEventListener('keydown', onKeyDown, true);
+    stageEyedropperCleanup = () => {
+      window.removeEventListener('pointerdown', onPointerDown, true);
+      window.removeEventListener('keydown', onKeyDown, true);
+    };
+  }
+
+  $('btn-palette-eyedropper')?.addEventListener('click', async (e) => {
+    e.stopPropagation();
+    if (!activeColorTarget) return;
+    if (stageEyedropperCleanup) {
+      cancelStageEyedropper();
+      return;
+    }
+    if (typeof window.EyeDropper === 'function') {
+      try {
+        $('btn-palette-eyedropper')?.setAttribute('aria-pressed', 'true');
+        const picker = new window.EyeDropper();
+        const res = await picker.open();
+        const hex = normalizeHex(res?.sRGBHex);
+        if (hex && activeColorTarget) {
+          applyActivePickerHex(hex, true);
+          recordUsedColor(hex);
+        }
+      } catch (err) {
+        if (err?.name !== 'AbortError') {
+          startStageCanvasEyedropper();
+        }
+      } finally {
+        $('btn-palette-eyedropper')?.setAttribute('aria-pressed', 'false');
+      }
+      return;
+    }
+    startStageCanvasEyedropper();
+  });
+
   document.addEventListener('pointerdown', (e) => {
+    if (stageEyedropperCleanup) return;
     if (activeColorTarget && !palettePopover.contains(e.target) && !swatchEls.some((el) => el === e.target || el.contains(e.target))) {
       closeColorPalette();
     }
   });
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && activeColorTarget) closeColorPalette();
+    if (e.key === 'Escape' && activeColorTarget && !stageEyedropperCleanup) closeColorPalette();
   });
 
   // ==================== HOLOGRAPHIC FOIL CUSTOM PALETTE GRADIENT BAR ====================
@@ -855,7 +957,9 @@ export function createColorAndGradientUI({ $, state, engine, refreshAllCardOverl
       ['rarityColor', pickGradOrHex('rarityColor'), 'rarity-color-preview', 'inp-rarity-color-hex', null],
       ['editionColor', pickGradOrHex('editionColor'), 'edition-color-preview', 'inp-edition-color-hex', null],
       ['backHeaderColor', pickGradOrHex('backHeaderColor'), 'back-header-color-preview', 'inp-back-header-color-hex', null],
-      ['backNoteColor', pickGradOrHex('backNoteColor'), 'back-note-color-preview', 'inp-back-note-color-hex', null]
+      ['backNoteColor', pickGradOrHex('backNoteColor'), 'back-note-color-preview', 'inp-back-note-color-hex', null],
+      ['tcgBgColor', pickGradOrHex('tcgBgColor', 'tcgBg'), 'tcg-bg-color-preview', 'inp-tcg-bg-color-hex', null],
+      ['tcgAttrColor', pickSolid('tcgAttrColor', 'tcgAttr'), 'tcg-attr-color-preview', 'inp-tcg-attr-color-hex', null]
     ];
 
     for (const [metaKey, val, previewId, hexId, sideEffect] of fieldSpecs) {

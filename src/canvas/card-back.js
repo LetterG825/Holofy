@@ -6,10 +6,10 @@ import {
   CARD_H,
   drawCoverOrContain,
   drawDiamond,
-  roundRect,
-  wrapText
+  roundRect
 } from './image-ops.js';
 import { isFillColorLight, resolveCanvasColor } from './color-fill.js';
+import { drawMarkdownBlock, drawMarkdownLine, fitMarkdownLineSize } from './markdown-canvas.js';
 
 function strokeChamferRect(ctx, m, W, H, ch) {
   ctx.beginPath();
@@ -169,12 +169,17 @@ export function renderBackCanvas(meta, customEmblemImg = null, layout = null) {
   const maxTextW = Math.max(120, W - 220 * s);
 
   if (backHeader) {
-    const hY = m2 + 72 * s;
-    ctx.font = `${Math.min(900, backWeight + 100)} ${Math.round(26 * s)}px ${backFont}`;
-    ctx.textAlign = 'center';
-    const hw = Math.min(ctx.measureText(backHeader).width, maxTextW);
-    ctx.fillStyle = resolveCanvasColor(ctx, backHeaderColor, cx - hw / 2, hY - 22 * s, cx + hw / 2, hY + 6 * s);
-    ctx.fillText(backHeader, cx, hY, maxTextW);
+    const hY = m2 + 64 * s;
+    drawMarkdownLine(ctx, backHeader, cx, hY, {
+      fontSize: Math.round(26 * s),
+      fontWeight: Math.min(900, backWeight + 100),
+      fontFamily: backFont,
+      align: 'center',
+      maxWidth: maxTextW,
+      color: backHeaderColor,
+      accentColor: backAccent,
+      isLightSurface: isLightBack
+    });
   }
 
   const cy = isWide ? H * 0.35 : isSquare ? H * 0.335 : H * 0.345;
@@ -279,16 +284,20 @@ export function renderBackCanvas(meta, customEmblemImg = null, layout = null) {
 
   const titleY = isWide ? H * 0.62 : isSquare ? H * 0.58 : H * 0.54;
   if (title) {
-    ctx.fillStyle = primaryText;
-    let tSize = Math.round(54 * s);
-    ctx.font = `${backTitleWeight} ${tSize}px ${backFont}`;
-    const tWidth = ctx.measureText(title).width;
-    if (tWidth > maxTextW && tWidth > 0) {
-      tSize = Math.max(Math.round(28 * s), Math.floor((tSize * maxTextW) / tWidth));
-      ctx.font = `${backTitleWeight} ${tSize}px ${backFont}`;
-    }
-    ctx.textAlign = 'center';
-    ctx.fillText(title, cx, titleY, maxTextW);
+    const tSize = fitMarkdownLineSize(ctx, title, 54 * s, 28 * s, maxTextW, {
+      fontWeight: backTitleWeight,
+      fontFamily: backFont
+    });
+    drawMarkdownLine(ctx, title, cx, titleY - 14 * s, {
+      fontSize: tSize,
+      fontWeight: backTitleWeight,
+      fontFamily: backFont,
+      align: 'center',
+      maxWidth: maxTextW,
+      color: primaryText,
+      accentColor: backAccent,
+      isLightSurface: isLightBack
+    });
 
     ctx.strokeStyle = resolveCanvasColor(ctx, backAccent, cx - 170 * s, titleY + 34 * s, cx + 170 * s, titleY + 42 * s);
     ctx.lineWidth = 2 * s;
@@ -303,19 +312,37 @@ export function renderBackCanvas(meta, customEmblemImg = null, layout = null) {
 
   if (desc) {
     const descW = W - 260 * s;
-    const maxDescBottomY = footer ? footerY - 42 * s : H - m2 - 36 * s;
-    ctx.fillStyle = resolveCanvasColor(ctx, backNoteColor, cx - descW / 2, titleY + 66 * s, cx + descW / 2, maxDescBottomY);
-    ctx.font = `${backWeight} ${Math.round(30 * s)}px ${backFont}`;
-    ctx.textAlign = 'center';
-    wrapText(ctx, desc, cx, titleY + 96 * s, descW, 48 * s, maxDescBottomY);
+    const descStartY = titleY + 68 * s;
+    const maxDescBottomY = footer ? footerY - 38 * s : H - m2 - 36 * s;
+    drawMarkdownBlock(ctx, desc, cx, descStartY, {
+      maxWidth: descW,
+      maxHeight: Math.max(48 * s, maxDescBottomY - descStartY),
+      align: 'center',
+      fontSize: Math.round(30 * s),
+      lineHeight: Math.round(48 * s),
+      fontWeight: backWeight,
+      fontFamily: backFont,
+      color: backNoteColor,
+      mutedColor: isLightBack ? 'rgba(42, 48, 64, 0.72)' : 'rgba(218, 226, 244, 0.76)',
+      accentColor: backAccent,
+      dividerColor: subtleLine,
+      codeBg: isLightBack ? 'rgba(22, 27, 38, 0.08)' : 'rgba(255, 255, 255, 0.14)',
+      highlightBg: isLightBack ? 'rgba(217, 152, 46, 0.24)' : 'rgba(245, 185, 113, 0.24)',
+      isLightSurface: isLightBack
+    });
   }
 
   if (footer) {
-    ctx.font = `${Math.min(900, backWeight + 100)} ${Math.round(25 * s)}px ${backFont}`;
-    ctx.textAlign = 'center';
-    const fw = Math.min(ctx.measureText(footer).width, maxTextW);
-    ctx.fillStyle = resolveCanvasColor(ctx, backNoteColor, cx - fw / 2, footerY - 22 * s, cx + fw / 2, footerY + 6 * s);
-    ctx.fillText(footer, cx, footerY, maxTextW);
+    drawMarkdownLine(ctx, footer, cx, footerY - 6 * s, {
+      fontSize: Math.round(25 * s),
+      fontWeight: Math.min(900, backWeight + 100),
+      fontFamily: backFont,
+      align: 'center',
+      maxWidth: maxTextW,
+      color: backNoteColor,
+      accentColor: backAccent,
+      isLightSurface: isLightBack
+    });
   }
 
   return canvas;

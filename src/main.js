@@ -1,11 +1,14 @@
 /**
- * 闪卡工坊 Holofy v2.1.0 — Application Entry Point.
+ * 闪卡工坊 Holofy v2.2.0 — Application Entry Point.
  */
 import { loadHoloPresetSources, loadLenticularPresetSources } from './canvas/demo-art.js';
 import { extractSmartCardPalette } from './canvas/smart-palette.js';
 import {
   computeSmartSubjectPlacement,
   computeSubjectSafeMargins,
+  createDefaultTcgData,
+  isTcgFrameStyle,
+  mergeTcgData,
   renderBackCanvas,
   renderFrameCanvas,
   renderTypographyCanvas
@@ -99,7 +102,7 @@ const customSelects = initCustomSelects(document);
 initPresetOrbPickers({ $ });
 
 async function bootstrap() {
-  updateStageLoader(16, '正在读取高清示例图层 (0/3)...');
+  updateStageLoader(16, '正在读取高清示例图层 (0/6)...');
   await nextPaint();
 
   const holoBuiltins = await loadHoloPresetSources((done, total) => {
@@ -111,7 +114,7 @@ async function bootstrap() {
   updateStageLoader(65, '正在智能构图与合成卡面图层...');
   await nextPaint();
 
-  const initialLayout = getCardLayout('vertical', '3:4');
+  const initialLayout = getCardLayout('vertical', '5:7');
   const initialSubjectPlacement = computeSmartSubjectPlacement(
     builtinSources.subject,
     initialLayout.canvasW,
@@ -121,12 +124,15 @@ async function bootstrap() {
   const initialBg = renderSlotCanvas('background', builtinSources.background, initialLayout);
   const initialSub = renderSlotCanvas('subject', builtinSources.subject, initialLayout, initialSubjectPlacement);
   const initialLine = renderSlotCanvas('lineart', builtinSources.lineart, initialLayout, initialSubjectPlacement);
+  const initialAtmo = builtinSources.atmosphere ? renderSlotCanvas('atmosphere', builtinSources.atmosphere, initialLayout) : null;
+  const initialFloat = builtinSources.floating ? renderSlotCanvas('floating', builtinSources.floating, initialLayout) : null;
+  const initialFore = builtinSources.foreground ? renderSlotCanvas('foreground', builtinSources.foreground, initialLayout) : null;
   const blankTex = createBlankPlaceholderCanvas(16, 16);
 
   const state = {
     mode: 'holographic',
     orientation: 'vertical',
-    aspect: '3:4',
+    aspect: '5:7',
     layout: initialLayout,
     subjectPlacement: initialSubjectPlacement,
     subjectPrecomposed: false,
@@ -144,7 +150,7 @@ async function bootstrap() {
       titleColor: '#FFFFFF',
       subtitleColor: '#F5B971',
       frontFont: DEFAULT_FONT_STACK,
-      frontWeight: 700,
+      frontWeight: 500,
       rarity: 'SSR',
       badgeStyle: 'plain',
       rarityColor: '#F5B971',
@@ -166,12 +172,20 @@ async function bootstrap() {
       edgeColor1: '#C9A65D',
       edgeColor2: '#8C5B18',
       backNote: '棕榈剪影沉入海湾余晖，唯有未熄的霓虹，替远行者记下今夜的风声。',
-      backNoteColor: '#EBF0FA'
+      backNoteColor: '#EBF0FA',
+      tcgBgColor: '#0D121F',
+      tcgBgAlpha: 0.72,
+      tcgFontScale: 1.0,
+      tcgAttrColor: '#D83F31',
+      tcgData: createDefaultTcgData()
     },
     canvases: {
       background: initialBg,
       subject: initialSub,
       lineart: initialLine,
+      atmosphere: initialAtmo || blankTex,
+      floating: initialFloat || blankTex,
+      foreground: initialFore || blankTex,
       frame: null,
       text: null,
       back: null,
@@ -252,7 +266,11 @@ async function bootstrap() {
     engine.updateTexture('back', backCanvas);
 
     const hasText = Boolean((state.meta.title || '').trim() || (state.meta.subtitle || '').trim());
-    const needsScrim = state.meta.frameStyle !== 'none' && state.meta.frameStyle !== 'nameplate' && hasText;
+    const needsScrim =
+      state.meta.frameStyle !== 'none' &&
+      state.meta.frameStyle !== 'nameplate' &&
+      !isTcgFrameStyle(state.meta.frameStyle) &&
+      hasText;
     engine.setTextScrim(needsScrim);
   }
 
@@ -338,6 +356,49 @@ async function bootstrap() {
     applyCanvasLayout();
   });
 
+  const TCG_FIELD_BINDINGS = [
+    ['inp-tcg-poke-stage', 'poke', 'stage'],
+    ['inp-tcg-poke-hp', 'poke', 'hp'],
+    ['inp-tcg-poke-s1n', 'poke', 'skill1Name'],
+    ['inp-tcg-poke-s1c', 'poke', 'skill1Cost'],
+    ['inp-tcg-poke-s1v', 'poke', 'skill1Val'],
+    ['inp-tcg-poke-s1d', 'poke', 'skill1Desc'],
+    ['inp-tcg-poke-s2n', 'poke', 'skill2Name'],
+    ['inp-tcg-poke-s2c', 'poke', 'skill2Cost'],
+    ['inp-tcg-poke-s2v', 'poke', 'skill2Val'],
+    ['inp-tcg-poke-s2d', 'poke', 'skill2Desc'],
+    ['inp-tcg-poke-footer', 'poke', 'footer'],
+    ['inp-tcg-ygo-attr', 'yugioh', 'attr'],
+    ['inp-tcg-ygo-stars', 'yugioh', 'stars'],
+    ['inp-tcg-ygo-type', 'yugioh', 'typeLine'],
+    ['inp-tcg-ygo-effect', 'yugioh', 'effectText'],
+    ['inp-tcg-ygo-atk', 'yugioh', 'atk'],
+    ['inp-tcg-ygo-def', 'yugioh', 'def'],
+    ['inp-tcg-mtg-cost', 'mtg', 'cost'],
+    ['inp-tcg-mtg-pt', 'mtg', 'pt'],
+    ['inp-tcg-mtg-type', 'mtg', 'typeLine'],
+    ['inp-tcg-mtg-rules', 'mtg', 'rulesText'],
+    ['inp-tcg-dos-tag', 'dossier', 'tag'],
+    ['inp-tcg-dos-bio', 'dossier', 'bio'],
+    ['inp-tcg-dos-l1', 'dossier', 'stat1Label'],
+    ['inp-tcg-dos-v1', 'dossier', 'stat1Val'],
+    ['inp-tcg-dos-l2', 'dossier', 'stat2Label'],
+    ['inp-tcg-dos-v2', 'dossier', 'stat2Val'],
+    ['inp-tcg-dos-l3', 'dossier', 'stat3Label'],
+    ['inp-tcg-dos-v3', 'dossier', 'stat3Val']
+  ];
+
+  function syncTcgFieldsVisibility() {
+    const fs = state.meta.frameStyle || 'classic';
+    const isTcg = isTcgFrameStyle(fs);
+    $('tcg-style-controls')?.classList.toggle('hidden', !isTcg);
+    $('tcg-fields-poke')?.classList.toggle('hidden', fs !== 'tcg-poke');
+    $('tcg-fields-yugioh')?.classList.toggle('hidden', fs !== 'tcg-yugioh');
+    $('tcg-fields-mtg')?.classList.toggle('hidden', fs !== 'tcg-mtg');
+    $('tcg-fields-dossier')?.classList.toggle('hidden', fs !== 'tcg-dossier');
+    $('btn-reset-tcg-fields')?.classList.toggle('hidden', !isTcg);
+  }
+
   function syncMetaInputs() {
     $('inp-title').value = state.meta.title;
     $('inp-subtitle').value = state.meta.subtitle;
@@ -351,6 +412,18 @@ async function bootstrap() {
     $('sel-back-pattern').value = String(state.meta.backPattern);
     if ($('sel-back-pattern-scope')) $('sel-back-pattern-scope').value = state.meta.backPatternScope || 'frame';
     $('inp-back-note').value = state.meta.backNote;
+    state.meta.tcgData = mergeTcgData(state.meta.tcgData);
+    for (const [id, group, field] of TCG_FIELD_BINDINGS) {
+      const el = $(id);
+      if (el) el.value = state.meta.tcgData[group][field] ?? '';
+    }
+    const bgAlpha = state.meta.tcgBgAlpha != null ? Number(state.meta.tcgBgAlpha) : 0.72;
+    if ($('sl-tcg-bg-alpha')) $('sl-tcg-bg-alpha').value = String(bgAlpha);
+    if ($('val-tcg-bg-alpha')) $('val-tcg-bg-alpha').textContent = `${Math.round(bgAlpha * 100)}%`;
+    const fontScale = state.meta.tcgFontScale != null ? Number(state.meta.tcgFontScale) : 1.0;
+    if ($('sl-tcg-font-scale')) $('sl-tcg-font-scale').value = String(fontScale);
+    if ($('val-tcg-font-scale')) $('val-tcg-font-scale').textContent = `${Math.round(fontScale * 100)}%`;
+    syncTcgFieldsVisibility();
   }
 
   const fontPicker = initFontPickers({ $, state, customSelects, refreshAllCardOverlays, showToast });
@@ -369,12 +442,47 @@ async function bootstrap() {
     });
   }
 
-  for (const [id, key] of [['sel-badge-style', 'badgeStyle'], ['sel-frame', 'frameStyle']]) {
-    $(id).addEventListener('change', (e) => {
-      state.meta[key] = e.target.value;
+  for (const [id, group, field] of TCG_FIELD_BINDINGS) {
+    $(id)?.addEventListener('input', (e) => {
+      state.meta.tcgData = mergeTcgData(state.meta.tcgData);
+      state.meta.tcgData[group][field] = e.target.value;
       refreshAllCardOverlays();
     });
   }
+
+  $('sl-tcg-bg-alpha')?.addEventListener('input', (e) => {
+    const v = Number(e.target.value);
+    state.meta.tcgBgAlpha = v;
+    if ($('val-tcg-bg-alpha')) $('val-tcg-bg-alpha').textContent = `${Math.round(v * 100)}%`;
+    refreshAllCardOverlays();
+  });
+
+  $('sl-tcg-font-scale')?.addEventListener('input', (e) => {
+    const v = Number(e.target.value);
+    state.meta.tcgFontScale = v;
+    if ($('val-tcg-font-scale')) $('val-tcg-font-scale').textContent = `${Math.round(v * 100)}%`;
+    refreshAllCardOverlays();
+  });
+
+  $('btn-reset-tcg-fields')?.addEventListener('click', () => {
+    const map = { 'tcg-poke': 'poke', 'tcg-yugioh': 'yugioh', 'tcg-mtg': 'mtg', 'tcg-dossier': 'dossier' };
+    const group = map[state.meta.frameStyle];
+    if (!group) return;
+    state.meta.tcgData = mergeTcgData(state.meta.tcgData);
+    state.meta.tcgData[group] = createDefaultTcgData()[group];
+    syncMetaInputs();
+    refreshAllCardOverlays();
+    showToast('已恢复当前模板默认文案');
+  });
+
+  for (const [id, key] of [['sel-badge-style', 'badgeStyle'], ['sel-frame', 'frameStyle']]) {
+    $(id).addEventListener('change', (e) => {
+      state.meta[key] = e.target.value;
+      if (key === 'frameStyle') syncTcgFieldsVisibility();
+      refreshAllCardOverlays();
+    });
+  }
+  syncMetaInputs();
 
   $('sel-back-emblem').addEventListener('change', (e) => {
     state.meta.backEmblem = e.target.value;
@@ -481,7 +589,10 @@ async function bootstrap() {
     ['sl-glare', 'val-glare', 'uGlare', (v) => `${Math.round(v * 100)}%`],
     ['sl-edge-sweep', 'val-edge-sweep', 'uEdgeSweep', (v) => `${Math.round(v * 100)}%`],
     ['sl-depth', 'val-depth', 'uDepth', (v) => Number(v).toFixed(2)],
-    ['sl-bg-depth', 'val-bg-depth', 'uBgDepth', (v) => Number(v).toFixed(2)]
+    ['sl-bg-depth', 'val-bg-depth', 'uBgDepth', (v) => Number(v).toFixed(2)],
+    ['sl-atmo-depth', 'val-atmo-depth', 'uAtmoDepth', (v) => Number(v).toFixed(2)],
+    ['sl-float-depth', 'val-float-depth', 'uFloatDepth', (v) => Number(v).toFixed(2)],
+    ['sl-fore-depth', 'val-fore-depth', 'uForeDepth', (v) => Number(v).toFixed(2)]
   ];
 
   function setSharedSliderUI(key, val) {
@@ -755,7 +866,7 @@ async function bootstrap() {
     customSelects.closeMenu();
 
     state.orientation = imported.orientation === 'horizontal' ? 'horizontal' : 'vertical';
-    state.aspect = ['1:1', '2:3', '3:4', '9:16'].includes(imported.aspect) ? imported.aspect : '3:4';
+    state.aspect = ['1:1', '2:3', '5:7', '3:4', '9:16'].includes(imported.aspect) ? imported.aspect : '5:7';
     $('sel-orientation').value = state.orientation;
     $('sel-aspect').value = state.aspect;
     state.layout = getCardLayout(state.orientation, state.aspect);
@@ -797,8 +908,11 @@ async function bootstrap() {
     ]) {
       if (m[k] != null) state.meta[k] = String(m[k]);
     }
+    state.meta.tcgData = mergeTcgData(m.tcgData);
+    state.meta.tcgBgAlpha = m.tcgBgAlpha != null ? Number(m.tcgBgAlpha) : 0.72;
+    state.meta.tcgFontScale = m.tcgFontScale != null ? Number(m.tcgFontScale) : 1.0;
     if (state.meta.backPatternScope !== 'full') state.meta.backPatternScope = 'frame';
-    if (m.frontWeight != null) state.meta.frontWeight = Number(m.frontWeight) || 700;
+    if (m.frontWeight != null) state.meta.frontWeight = Number(m.frontWeight) || 500;
     if (m.backWeight != null) state.meta.backWeight = Number(m.backWeight) || 500;
     if (m.backPattern != null || h.uBackPattern != null) {
       state.meta.backPattern = Number(h.uBackPattern ?? m.backPattern) || 0;
@@ -834,7 +948,9 @@ async function bootstrap() {
           rarityColor: m.rarityColor,
           editionColor: m.editionColor,
           backHeaderColor: m.backHeaderColor,
-          backNoteColor: m.backNoteColor
+          backNoteColor: m.backNoteColor,
+          tcgBgColor: m.tcgBgColor || '#0D121F',
+          tcgAttrColor: m.tcgAttrColor || '#D83F31'
         },
         true
       );
@@ -872,6 +988,9 @@ async function bootstrap() {
       setSharedSliderUI('uEdgeSweep', h.uEdgeSweep ?? 0.50);
       setSharedSliderUI('uDepth', h.uDepth ?? 0.42);
       setSharedSliderUI('uBgDepth', h.uBgDepth ?? -0.26);
+      setSharedSliderUI('uAtmoDepth', h.uAtmoDepth ?? -0.14);
+      setSharedSliderUI('uFloatDepth', h.uFloatDepth ?? 0.10);
+      setSharedSliderUI('uForeDepth', h.uForeDepth ?? 0.68);
 
       const uScale = Number(h.uScale ?? 1.0);
       $('sl-scale').value = String(uScale);
@@ -923,6 +1042,27 @@ async function bootstrap() {
       $('meta-lineart').textContent = 'HTML 导入 · 线稿层';
     } else {
       uploadCtrl.applyNormalizedSlot('lineart');
+    }
+    let hasAnyImportedExtra = false;
+    for (const [slot, label] of [
+      ['atmosphere', '氛围层'],
+      ['floating', '漂浮层'],
+      ['foreground', '前景点缀']
+    ]) {
+      if (imgs[slot]) {
+        hasAnyImportedExtra = true;
+        state.sources[slot] = imgs[slot];
+        uploadCtrl.applyNormalizedSlot(slot);
+        const mEl = $(`meta-${slot}`);
+        if (mEl) mEl.textContent = `HTML 导入 · ${label}`;
+      } else {
+        state.sources[slot] = null;
+        uploadCtrl.applyNormalizedSlot(slot);
+      }
+    }
+    if (hasAnyImportedExtra) {
+      $('holo-extra-layers-grid')?.classList.remove('hidden');
+      $('btn-toggle-extra-layers')?.setAttribute('aria-expanded', 'true');
     }
     if (Array.isArray(h.uMaxShift) && h.uMaxShift.length === 2) {
       engine.setSubjectSafeMargins(Number(h.uMaxShift[0]) || 0.055, Number(h.uMaxShift[1]) || 0.055);

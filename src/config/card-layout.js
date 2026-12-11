@@ -1,16 +1,18 @@
 /**
- * Dynamic Card Orientation (vertical / horizontal) & Aspect Ratio (1:1 / 2:3 / 3:4 / 9:16) Layout Calculator.
+ * Dynamic Card Orientation (vertical / horizontal) & Aspect Ratio (1:1 / 2:3 / 5:7 / 3:4 / 9:16) Layout Calculator.
+ * Default 5:7 matches real physical TCG & collector card dimensions (63.5 × 88.9 mm / 2.5 × 3.5 in).
  */
 
 const BASE_RATIOS = {
   '1:1': [1, 1],
   '2:3': [2, 3],
+  '5:7': [5, 7],
   '3:4': [3, 4],
   '9:16': [9, 16]
 };
 
-export function getCardLayout(orientation = 'vertical', aspect = '3:4') {
-  const [rMin, rMax] = BASE_RATIOS[aspect] || BASE_RATIOS['3:4'];
+export function getCardLayout(orientation = 'vertical', aspect = '5:7') {
+  const [rMin, rMax] = BASE_RATIOS[aspect] || BASE_RATIOS['5:7'];
   const isHoriz = orientation === 'horizontal' && aspect !== '1:1';
   const rw = isHoriz ? rMax : rMin;
   const rh = isHoriz ? rMin : rMax;

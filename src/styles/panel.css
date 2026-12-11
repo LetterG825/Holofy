@@ -330,6 +330,7 @@
 }
 
 .form-group input[type='text'],
+.form-group input[type='number'],
 .form-group select,
 .form-group textarea {
   width: 100%;
@@ -346,8 +347,20 @@
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-.form-group input[type='text'] {
+.form-group input[type='text'],
+.form-group input[type='number'] {
   height: 34px;
+}
+
+.form-group input[type='number'] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+.form-group input[type='number']::-webkit-outer-spin-button,
+.form-group input[type='number']::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
 }
 
 .form-group textarea {
@@ -370,6 +383,7 @@
 }
 
 .form-group input[type='text']:focus,
+.form-group input[type='number']:focus,
 .form-group select:focus,
 .form-group textarea:focus {
   border-color: var(--brand-gold);

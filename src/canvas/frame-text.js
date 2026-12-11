@@ -3,6 +3,20 @@
  */
 import { CARD_W, CARD_H, drawDiamond, roundRect } from './image-ops.js';
 import { resolveCanvasColor } from './color-fill.js';
+import {
+  drawMarkdownLine,
+  fitMarkdownLineSize,
+  measureMarkdownLineWidth
+} from './markdown-canvas.js';
+import {
+  createDefaultTcgData,
+  isTcgFrameStyle,
+  mergeTcgData,
+  renderTcgFrameLayer,
+  renderTcgTypographyLayer
+} from './tcg-frames.js';
+
+export { createDefaultTcgData, isTcgFrameStyle, mergeTcgData };
 
 export { renderBackCanvas } from './card-back.js';
 export {
@@ -27,6 +41,13 @@ export function renderFrameCanvas(meta, layout = null) {
   const style = meta.frameStyle || 'classic';
   if (style === 'none' || style === 'nameplate') return canvas;
 
+  if (isTcgFrameStyle(style)) {
+    ctx.save();
+    renderTcgFrameLayer(ctx, meta, W, H, s);
+    ctx.restore();
+    return canvas;
+  }
+
   const accent = meta.accentColor || '#F5D487';
   const accentFill = resolveCanvasColor(ctx, accent, 0, 0, W, H);
   ctx.save();
@@ -39,8 +60,8 @@ export function renderFrameCanvas(meta, layout = null) {
     roundRect(ctx, m1, m1, W - m1 * 2, H - m1 * 2, 34 * s);
     ctx.stroke();
 
-    ctx.strokeStyle = 'rgba(255,255,255,0.42)';
-    ctx.lineWidth = 1.5 * s;
+    ctx.strokeStyle = 'rgba(255,255,255,0.34)';
+    ctx.lineWidth = 2.0 * s;
     roundRect(ctx, m2, m2, W - m2 * 2, H - m2 * 2, 26 * s);
     ctx.stroke();
 
@@ -177,6 +198,13 @@ export function renderTypographyCanvas(meta, layout = null) {
   const style = meta.frameStyle || 'classic';
   if (style === 'none') return canvas;
 
+  if (isTcgFrameStyle(style)) {
+    ctx.save();
+    renderTcgTypographyLayer(ctx, meta, W, H, s);
+    ctx.restore();
+    return canvas;
+  }
+
   const title = (meta.title || '').trim();
   const subtitle = (meta.subtitle || '').trim();
   const edition = (meta.edition || '').trim();
@@ -190,7 +218,7 @@ export function renderTypographyCanvas(meta, layout = null) {
   const frontFont =
     meta.frontFont ||
     '-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif';
-  const frontWeight = Number(meta.frontWeight) || 700;
+  const frontWeight = Number(meta.frontWeight) || 500;
   const subWeight = Math.max(300, Math.min(700, frontWeight - 100));
 
   ctx.save();
@@ -199,35 +227,43 @@ export function renderTypographyCanvas(meta, layout = null) {
   if (rarity) {
     ctx.save();
     const rarityWeight = Math.min(900, Math.max(700, frontWeight));
-    ctx.font = `${rarityWeight} ${Math.round(28 * s)}px ${frontFont}`;
+    const rarityPx = Math.round(28 * s);
     const boxPadX = 16 * s;
     const bx = 78 * s;
     const textLeft = bx + boxPadX;
     const maxRarityTextW = Math.max(80 * s, edition ? W * 0.42 - textLeft - boxPadX : W - textLeft * 2);
-    const measuredRarityW = Math.min(ctx.measureText(rarity).width, maxRarityTextW);
+    const measuredRarityW = Math.min(
+      measureMarkdownLineWidth(ctx, rarity, { fontSize: rarityPx, fontWeight: rarityWeight, fontFamily: frontFont }),
+      maxRarityTextW
+    );
     const textCenterX = textLeft + measuredRarityW / 2;
     const boxW = measuredRarityW + boxPadX * 2;
     const boxH = 46 * s;
     const by = topY - boxH / 2;
-
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
     const rarityFill = resolveCanvasColor(ctx, rarityColor, bx, by, bx + boxW, by + boxH);
+    const drawRarityMd = (fillCol) =>
+      drawMarkdownLine(ctx, rarity, textCenterX, topY, {
+        fontSize: rarityPx,
+        fontWeight: rarityWeight,
+        fontFamily: frontFont,
+        align: 'center',
+        maxWidth: maxRarityTextW,
+        color: fillCol,
+        accentColor: accent
+      });
 
     if (badgeStyle === 'plain') {
       ctx.shadowColor = 'rgba(0,0,0,0.8)';
       ctx.shadowBlur = 12 * s;
-      ctx.fillStyle = rarityFill;
-      ctx.fillText(rarity, textCenterX, topY, maxRarityTextW);
+      drawRarityMd(rarityColor);
     } else if (badgeStyle === 'outline') {
       ctx.strokeStyle = rarityFill;
       ctx.lineWidth = 2.2 * s;
       roundRect(ctx, bx, by, boxW, boxH, 9 * s);
       ctx.stroke();
-      ctx.fillStyle = rarityFill;
       ctx.shadowColor = 'rgba(0,0,0,0.75)';
       ctx.shadowBlur = 8 * s;
-      ctx.fillText(rarity, textCenterX, topY, maxRarityTextW);
+      drawRarityMd(rarityColor);
     } else if (badgeStyle === 'glass') {
       ctx.fillStyle = 'rgba(255, 255, 255, 0.13)';
       roundRect(ctx, bx, by, boxW, boxH, 10 * s);
@@ -235,12 +271,10 @@ export function renderTypographyCanvas(meta, layout = null) {
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.44)';
       ctx.lineWidth = 1.6 * s;
       ctx.stroke();
-      ctx.fillStyle = rarityFill;
       ctx.shadowColor = 'rgba(0,0,0,0.6)';
       ctx.shadowBlur = 8 * s;
-      ctx.fillText(rarity, textCenterX, topY, maxRarityTextW);
+      drawRarityMd(rarityColor);
     } else if (badgeStyle === 'seal') {
-      // Refined double-line collector chop (keeps exact same textCenterX, topY & frontFont)
       const sealH = 50 * s;
       const sealW = Math.max(boxW + 6 * s, sealH);
       const sx = textCenterX - sealW / 2;
@@ -276,8 +310,7 @@ export function renderTypographyCanvas(meta, layout = null) {
 
       ctx.shadowColor = 'rgba(0,0,0,0.65)';
       ctx.shadowBlur = 6 * s;
-      ctx.fillStyle = sealFill;
-      ctx.fillText(rarity, textCenterX, topY, maxRarityTextW);
+      drawRarityMd(rarityColor);
     } else {
       ctx.fillStyle = 'rgba(10, 12, 18, 0.74)';
       roundRect(ctx, bx, by, boxW, boxH, 9 * s);
@@ -285,24 +318,26 @@ export function renderTypographyCanvas(meta, layout = null) {
       ctx.strokeStyle = rarityFill;
       ctx.lineWidth = 2.0 * s;
       ctx.stroke();
-      ctx.fillStyle = rarityFill;
-      ctx.fillText(rarity, textCenterX, topY, maxRarityTextW);
+      drawRarityMd(rarityColor);
     }
     ctx.restore();
   }
 
   if (edition) {
     ctx.save();
-    ctx.font = `700 ${Math.round(27 * s)}px ui-monospace, "Cascadia Mono", "Consolas", monospace`;
-    ctx.textAlign = 'right';
-    ctx.textBaseline = 'middle';
     ctx.shadowColor = 'rgba(0,0,0,0.82)';
     ctx.shadowBlur = 12 * s;
     const edMaxW = W * 0.42;
-    const edW = Math.min(ctx.measureText(edition).width, edMaxW);
     const edRight = W - 86 * s;
-    ctx.fillStyle = resolveCanvasColor(ctx, editionColor, edRight - edW, topY - 16 * s, edRight, topY + 16 * s);
-    ctx.fillText(edition, edRight, topY, edMaxW);
+    drawMarkdownLine(ctx, edition, edRight, topY, {
+      fontSize: Math.round(27 * s),
+      fontWeight: 700,
+      fontFamily: 'ui-monospace, "Cascadia Mono", "Consolas", monospace',
+      align: 'right',
+      maxWidth: edMaxW,
+      color: editionColor,
+      accentColor: accent
+    });
     ctx.restore();
   }
 
@@ -330,27 +365,22 @@ export function renderTypographyCanvas(meta, layout = null) {
       ctx.restore();
     }
 
-    const fitFontSize = (text, basePx, minPx, weight) => {
-      let size = Math.round(basePx * s);
-      const minSize = Math.round(minPx * s);
-      ctx.font = `${weight} ${size}px ${frontFont}`;
-      const measured = ctx.measureText(text).width;
-      if (measured > maxTitleW && measured > 0) {
-        size = Math.max(minSize, Math.floor((size * maxTitleW) / measured));
-        ctx.font = `${weight} ${size}px ${frontFont}`;
-      }
-      return size;
-    };
+    const fitFontSize = (text, basePx, minPx, weight) =>
+      fitMarkdownLineSize(ctx, text, basePx * s, minPx * s, maxTitleW, { fontWeight: weight, fontFamily: frontFont });
 
-    const drawCenteredText = (text, colorVal, cy, fontSize, maxW) => {
-      const tw = Math.min(ctx.measureText(text).width, maxW);
-      ctx.fillStyle = resolveCanvasColor(ctx, colorVal, W / 2 - tw / 2, cy - fontSize * 0.55, W / 2 + tw / 2, cy + fontSize * 0.55);
-      ctx.fillText(text, W / 2, cy, maxW);
+    const drawCenteredText = (text, colorVal, cy, fontSize, maxW, weight = frontWeight) => {
+      drawMarkdownLine(ctx, text, W / 2, cy, {
+        fontSize,
+        fontWeight: weight,
+        fontFamily: frontFont,
+        align: 'center',
+        maxWidth: maxW,
+        color: colorVal,
+        accentColor: accent
+      });
     };
 
     ctx.save();
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
     ctx.shadowColor = 'rgba(0,0,0,0.86)';
     ctx.shadowBlur = 16 * s;
     ctx.shadowOffsetY = 3 * s;
@@ -359,33 +389,29 @@ export function renderTypographyCanvas(meta, layout = null) {
       const boxCenterY = barY + barH / 2;
       if (title && subtitle) {
         const tSz = fitFontSize(title, title.length > 10 ? 56 : 68, 30, frontWeight);
-        drawCenteredText(title, titleColor, boxCenterY - 25 * s, tSz, maxTitleW);
+        drawCenteredText(title, titleColor, boxCenterY - 25 * s, tSz, maxTitleW, frontWeight);
 
         const sSz = Math.round(25 * s);
-        ctx.font = `${subWeight} ${sSz}px ${frontFont}`;
-        drawCenteredText(subtitle.toUpperCase(), subtitleColor, boxCenterY + 40 * s, sSz, maxSubW);
+        drawCenteredText(subtitle.toUpperCase(), subtitleColor, boxCenterY + 40 * s, sSz, maxSubW, subWeight);
       } else if (title) {
         const tSz = fitFontSize(title, title.length > 10 ? 58 : 70, 30, frontWeight);
-        drawCenteredText(title, titleColor, boxCenterY, tSz, maxTitleW);
+        drawCenteredText(title, titleColor, boxCenterY, tSz, maxTitleW, frontWeight);
       } else if (subtitle) {
         const sSz = Math.round(28 * s);
-        ctx.font = `${subWeight} ${sSz}px ${frontFont}`;
-        drawCenteredText(subtitle.toUpperCase(), subtitleColor, boxCenterY, sSz, maxSubW);
+        drawCenteredText(subtitle.toUpperCase(), subtitleColor, boxCenterY, sSz, maxSubW, subWeight);
       }
     } else if (title && subtitle) {
       const tSz = fitFontSize(title, title.length > 10 ? 58 : 72, 32, frontWeight);
-      drawCenteredText(title, titleColor, H - 176 * s, tSz, maxTitleW);
+      drawCenteredText(title, titleColor, H - 176 * s, tSz, maxTitleW, frontWeight);
 
       const sSz = Math.round(26 * s);
-      ctx.font = `${subWeight} ${sSz}px ${frontFont}`;
-      drawCenteredText(subtitle.toUpperCase(), subtitleColor, H - 110 * s, sSz, maxSubW);
+      drawCenteredText(subtitle.toUpperCase(), subtitleColor, H - 110 * s, sSz, maxSubW, subWeight);
     } else if (title) {
       const tSz = fitFontSize(title, title.length > 10 ? 58 : 72, 32, frontWeight);
-      drawCenteredText(title, titleColor, H - 144 * s, tSz, maxTitleW);
+      drawCenteredText(title, titleColor, H - 144 * s, tSz, maxTitleW, frontWeight);
     } else if (subtitle) {
       const sSz = Math.round(26 * s);
-      ctx.font = `${subWeight} ${sSz}px ${frontFont}`;
-      drawCenteredText(subtitle.toUpperCase(), subtitleColor, H - 118 * s, sSz, maxSubW);
+      drawCenteredText(subtitle.toUpperCase(), subtitleColor, H - 118 * s, sSz, maxSubW, subWeight);
     }
     ctx.restore();
   }

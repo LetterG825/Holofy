@@ -491,28 +491,42 @@ vec3 applySurfaceRelief(vec3 col, vec3 texData, vec3 foilTint, float cardSheen, 
   return col + delta * uTexAlpha;
 }
 
+// 4x Rotated-Grid Supersampling (26.6 deg N-Rooks) for premultiplied vector/text overlays:
+// eliminates shallow-angle thin-line roping ("螺旋麻花") & small-subtitle shimmer while preserving razor sharpness.
+vec4 sampleOverlayAA(sampler2D tex, vec2 uv) {
+  vec2 dx = dFdx(uv);
+  vec2 dy = dFdy(uv);
+  vec4 s0 = texture2D(tex, clamp(uv + dx * 0.375 + dy * 0.125, 0.0, 1.0));
+  vec4 s1 = texture2D(tex, clamp(uv - dx * 0.125 + dy * 0.375, 0.0, 1.0));
+  vec4 s2 = texture2D(tex, clamp(uv - dx * 0.375 - dy * 0.125, 0.0, 1.0));
+  vec4 s3 = texture2D(tex, clamp(uv + dx * 0.125 - dy * 0.375, 0.0, 1.0));
+  return (s0 + s1 + s2 + s3) * 0.25;
+}
+
 vec3 evalStampedFrame(vec4 frameTex, vec2 uv, vec3 foilTint, float cardSheen, float beamSharp, float viewYaw, float viewPitch) {
+  vec3 fRgb = frameTex.a > 0.002 ? clamp(frameTex.rgb / frameTex.a, 0.0, 1.0) : vec3(0.0);
   float isSpot = step(11.5, uHoloPattern);
-  float rawBright = smoothstep(0.18, 0.48, dot(frameTex.rgb, vec3(0.299, 0.587, 0.114)));
+  float rawBright = smoothstep(0.18, 0.48, dot(fRgb, vec3(0.299, 0.587, 0.114)));
   float frameBright = mix(rawBright, max(rawBright, 0.72), isSpot);
   float edgePulse = pow(max(0.5 + 0.5 * sin((uv.x * 2.1 + uv.y * 1.6 + viewYaw * 2.8 - viewPitch * 2.2) * 3.14159), 0.0), 10.0);
   float holoAmt = clamp(max(uPatternAlpha, uPaletteAlpha * 0.75), 0.0, 1.25);
   float sheenGate = clamp(uGlare + 0.25, 0.0, 1.2);
-  vec3 baseStamped = frameTex.rgb * (0.96 + (cardSheen * 0.42 * sheenGate + edgePulse * uEdgeSweep * 0.72) * frameBright) +
+  vec3 baseStamped = fRgb * (0.96 + (cardSheen * 0.42 * sheenGate + edgePulse * uEdgeSweep * 0.72) * frameBright) +
                      foilTint * (beamSharp * 0.24 * holoAmt + edgePulse * uEdgeSweep * 0.42) * frameBright;
   vec3 spotShimmer = foilTint * (0.14 + beamSharp * 0.62 + cardSheen * 0.38 + edgePulse * 0.52) * holoAmt * frameBright;
   return baseStamped + spotShimmer * isSpot;
 }
 
 vec3 evalStampedText(vec3 col, vec2 uv, vec3 foilTint, float cardSheen, float beamSharp) {
-  vec4 text = texture2D(tText, uv);
+  vec4 text = sampleOverlayAA(tText, uv);
+  vec3 tRgb = text.a > 0.002 ? clamp(text.rgb / text.a, 0.0, 1.0) : vec3(0.0);
   float isSpot = step(11.5, uHoloPattern);
-  float rawBright = smoothstep(0.18, 0.50, dot(text.rgb, vec3(0.299, 0.587, 0.114)));
+  float rawBright = smoothstep(0.18, 0.50, dot(tRgb, vec3(0.299, 0.587, 0.114)));
   float textBright = mix(rawBright, max(rawBright, 0.78), isSpot);
   float holoAmt = clamp(max(uPatternAlpha, uPaletteAlpha * 0.70), 0.0, 1.20);
-  vec3 stampedText = text.rgb * (0.98 + cardSheen * 0.28 * textBright) +
+  vec3 stampedText = tRgb * (0.98 + cardSheen * 0.28 * textBright) +
                      foilTint * (beamSharp * 0.18 + cardSheen * 0.10) * holoAmt * textBright;
-  vec3 spotText = mix(text.rgb * 0.72, foilTint * 1.15, clamp(0.32 + beamSharp * 0.55 + cardSheen * 0.30, 0.0, 0.88)) +
+  vec3 spotText = mix(tRgb * 0.72, foilTint * 1.15, clamp(0.32 + beamSharp * 0.55 + cardSheen * 0.30, 0.0, 0.88)) +
                   foilTint * (beamSharp * 0.58 + cardSheen * 0.32) * holoAmt * textBright;
   return mix(col, mix(stampedText, spotText, isSpot * clamp(holoAmt, 0.0, 1.0)), text.a);
 }
@@ -568,7 +582,9 @@ vec3 applyTopCoatAndGlare(vec3 col, vec2 uv, vec3 V, float viewYaw, float viewPi
 
 vec3 applyCutEdgeLip(vec3 col, vec2 uv, vec3 V, float viewYaw, float viewPitch, float cardSheen) {
   vec2 ed = min(uv, 1.0 - uv);
-  float cutLip = 1.0 - smoothstep(0.0, 0.0055, min(ed.x, ed.y * uAspect));
+  float edDist = min(ed.x, ed.y * uAspect);
+  float lipW = max(0.0055, fwidth(edDist) * 1.5);
+  float cutLip = 1.0 - smoothstep(0.0, lipW, edDist);
   vec3 lipColor = uEdgeColor1;
   if (uEdgeMode > 0.5 && uEdgeMode < 1.5) {
     lipColor = mix(uEdgeColor2, uEdgeColor1, uv.y);

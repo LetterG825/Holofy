@@ -60,6 +60,36 @@ export function renderSlotCanvas(slot, sourceImg, layout, subjectPlacement = nul
   return normalizeImageToCardCanvas(sourceImg, { width, height, fit: 'cover', align: 'center' });
 }
 
+const EXTRA_LAYER_META = {
+  atmosphere: {
+    label: '氛围层',
+    emptyMeta: '未启用 · 中远景过渡媒介',
+    hasUniform: 'uHasAtmosphere',
+    depthRowId: 'row-atmo-depth'
+  },
+  floating: {
+    label: '漂浮层',
+    emptyMeta: '未启用 · 中景框景 / 叙事元素',
+    hasUniform: 'uHasFloating',
+    depthRowId: 'row-float-depth'
+  },
+  foreground: {
+    label: '前景点缀',
+    emptyMeta: '未启用 · 近景镜头 / 虚焦前景',
+    hasUniform: 'uHasForeground',
+    depthRowId: 'row-fore-depth'
+  }
+};
+const EXTRA_SLOTS = Object.keys(EXTRA_LAYER_META);
+const ALPHA_THUMB_SLOTS = new Set(['subject', 'atmosphere', 'floating', 'foreground']);
+
+function createEmptyTransparentCanvas() {
+  const c = document.createElement('canvas');
+  c.width = 16;
+  c.height = 16;
+  return c;
+}
+
 export function bindUploadControls({
   $,
   state,
@@ -69,6 +99,28 @@ export function bindUploadControls({
   onSmartSourceReady,
   showToast
 }) {
+  function syncExtraLayersUI() {
+    let activeCount = 0;
+    for (const slot of EXTRA_SLOTS) {
+      const cfg = EXTRA_LAYER_META[slot];
+      const active = Boolean(state.sources[slot]);
+      if (active) activeCount++;
+      engine.setHoloParam(cfg.hasUniform, active ? 1.0 : 0.0);
+      $(cfg.depthRowId)?.classList.toggle('hidden', !active);
+      $(`btn-clear-${slot}`)?.classList.toggle('hidden', !active);
+      const actEl = $(`act-${slot}`);
+      if (actEl) actEl.textContent = active ? '替换' : '上传';
+      if (!active) {
+        const box = $(`thumb-${slot}`);
+        if (box) box.innerHTML = '';
+        const metaEl = $(`meta-${slot}`);
+        if (metaEl) metaEl.textContent = cfg.emptyMeta;
+      }
+    }
+    const toggleBtn = $('btn-toggle-extra-layers');
+    if (toggleBtn) toggleBtn.textContent = `扩展层 ${activeCount}/3`;
+  }
+
   function setThumb(slot, canvas) {
     const box = $(`thumb-${slot}`);
     if (!box || !canvas) return;
@@ -81,7 +133,7 @@ export function bindUploadControls({
     thumb.width = tw;
     thumb.height = th;
     thumb.getContext('2d').drawImage(canvas, 0, 0, tw, th);
-    const dataUrl = slot === 'subject' ? thumb.toDataURL('image/png') : thumb.toDataURL('image/jpeg', 0.82);
+    const dataUrl = ALPHA_THUMB_SLOTS.has(slot) ? thumb.toDataURL('image/png') : thumb.toDataURL('image/jpeg', 0.82);
     box.innerHTML = `<img src="${dataUrl}" alt="${slot}" />`;
   }
 
@@ -113,6 +165,20 @@ export function bindUploadControls({
       state.canvases.lineart = canvas;
       engine.updateTexture('lineart', canvas);
       setThumb('lineart', canvas);
+    } else if (EXTRA_LAYER_META[slot]) {
+      const src = state.sources[slot];
+      if (!src) {
+        const blank = createEmptyTransparentCanvas();
+        state.canvases[slot] = blank;
+        engine.updateTexture(slot, blank);
+        syncExtraLayersUI();
+        return;
+      }
+      const canvas = renderSlotCanvas(slot, src, layout);
+      state.canvases[slot] = canvas;
+      engine.updateTexture(slot, canvas);
+      setThumb(slot, canvas);
+      syncExtraLayersUI();
     } else if (slot === 'imageA') {
       if (!state.sources.imageA) return;
       const canvas = renderSlotCanvas('imageA', state.sources.imageA, layout);
@@ -138,6 +204,7 @@ export function bindUploadControls({
     applyNormalizedSlot('background');
     applyNormalizedSlot('subject');
     applyNormalizedSlot('lineart');
+    for (const slot of EXTRA_SLOTS) applyNormalizedSlot(slot);
     applyNormalizedSlot('imageA');
     applyNormalizedSlot('imageB');
     if (state.metaBgIsDefault) {
@@ -148,10 +215,27 @@ export function bindUploadControls({
   setThumb('background', state.canvases.background);
   setThumb('subject', state.canvases.subject);
   setThumb('lineart', state.canvases.lineart);
+  for (const slot of EXTRA_SLOTS) {
+    if (state.sources[slot]) {
+      setThumb(slot, state.canvases[slot]);
+      const mEl = $(`meta-${slot}`);
+      if (mEl) mEl.textContent = '默认示例 · 含透明通道';
+    }
+  }
   setThumb('imageA', state.canvases.imageA);
   setThumb('imageB', state.canvases.imageB);
+  syncExtraLayersUI();
 
-  const slotSeq = { background: 0, subject: 0, lineart: 0, imageA: 0, imageB: 0 };
+  const slotSeq = {
+    background: 0,
+    subject: 0,
+    lineart: 0,
+    atmosphere: 0,
+    floating: 0,
+    foreground: 0,
+    imageA: 0,
+    imageB: 0
+  };
 
   async function handleSlotFile(slot, file) {
     if (!file || !file.type.startsWith('image/')) {
@@ -196,6 +280,17 @@ export function bindUploadControls({
         applyNormalizedSlot('lineart');
         $('meta-lineart').textContent = `${file.name} · ${info.width}×${info.height}`;
         showToast('已更新线稿层');
+      } else if (EXTRA_LAYER_META[slot]) {
+        const cfg = EXTRA_LAYER_META[slot];
+        state.sources[slot] = img;
+        applyNormalizedSlot(slot);
+        const metaEl = $(`meta-${slot}`);
+        if (metaEl) {
+          metaEl.textContent = info.hasAlpha
+            ? `${file.name} · 透明通道正常`
+            : `${file.name} · 建议使用透明 PNG`;
+        }
+        showToast(info.hasAlpha ? `已启用${cfg.label}` : `${cfg.label}已上传，建议使用透明背景 PNG`);
       } else if (slot === 'imageA') {
         state.sources.imageA = img;
         applyNormalizedSlot('imageA');
@@ -248,10 +343,32 @@ export function bindUploadControls({
     showToast('已从主体层提取线稿');
   });
 
+  $('btn-toggle-extra-layers')?.addEventListener('click', () => {
+    const grid = $('holo-extra-layers-grid');
+    if (!grid) return;
+    const willOpen = grid.classList.contains('hidden');
+    grid.classList.toggle('hidden', !willOpen);
+    $('btn-toggle-extra-layers')?.setAttribute('aria-expanded', String(willOpen));
+  });
+
+  for (const slot of EXTRA_SLOTS) {
+    $(`btn-clear-${slot}`)?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      ++slotSeq[slot];
+      state.sources[slot] = null;
+      applyNormalizedSlot(slot);
+      showToast(`已移除${EXTRA_LAYER_META[slot].label}`);
+    });
+  }
+
   $('btn-reset-holo-demo').addEventListener('click', () => {
     ++slotSeq.background;
     ++slotSeq.subject;
     ++slotSeq.lineart;
+    for (const slot of EXTRA_SLOTS) {
+      ++slotSeq[slot];
+      state.sources[slot] = builtinSources[slot] || null;
+    }
     state.subjectPrecomposed = false;
     state.sources.background = builtinSources.background;
     state.sources.subject = builtinSources.subject;
@@ -262,6 +379,13 @@ export function bindUploadControls({
     applyNormalizedSlot('background');
     applyNormalizedSlot('subject');
     applyNormalizedSlot('lineart');
+    for (const slot of EXTRA_SLOTS) {
+      applyNormalizedSlot(slot);
+      if (state.sources[slot]) {
+        const mEl = $(`meta-${slot}`);
+        if (mEl) mEl.textContent = '默认示例 · 含透明通道';
+      }
+    }
     if ($('sl-scale')) $('sl-scale').value = '1.00';
     if ($('val-scale')) $('val-scale').textContent = '100%';
     engine.setHoloParam('uScale', 1.0);
@@ -285,5 +409,5 @@ export function bindUploadControls({
     showToast('已恢复默认示例');
   });
 
-  return { rebuildAllLayerCanvases, applyNormalizedSlot };
+  return { rebuildAllLayerCanvases, applyNormalizedSlot, syncExtraLayersUI };
 }

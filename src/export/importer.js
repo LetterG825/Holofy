@@ -5,11 +5,13 @@
  * - Decodes embedded lossless PNG DataURLs concurrently into HTMLImageElement instances.
  */
 
+import { mergeTcgData } from '../canvas/tcg-frames.js';
+
 const INVALID_HTML_ERR = '未检测到有效的闪卡工坊 HTML 数据';
 const DEFAULT_FONT_STACK =
   '-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif';
 const VALID_ORIENTATIONS = new Set(['vertical', 'horizontal']);
-const VALID_ASPECTS = new Set(['1:1', '2:3', '3:4', '9:16']);
+const VALID_ASPECTS = new Set(['1:1', '2:3', '5:7', '3:4', '9:16']);
 
 function extractBalancedDataJson(html) {
   if (typeof html !== 'string' || !html) return null;
@@ -79,11 +81,12 @@ function inferOrientationAndAspect(data) {
     const ratio = Math.min(w, h) / Math.max(w, h);
     const candidates = [
       ['1:1', 1],
+      ['5:7', 5 / 7],
       ['3:4', 3 / 4],
       ['2:3', 2 / 3],
       ['9:16', 9 / 16]
     ];
-    let best = '3:4';
+    let best = '5:7';
     let bestDiff = Infinity;
     for (const [key, val] of candidates) {
       const diff = Math.abs(ratio - val);
@@ -170,7 +173,7 @@ export function extractStandaloneCardPayload(htmlString) {
     titleColor: m.titleColor || '#FFFFFF',
     subtitleColor: m.subtitleColor || '#F5B971',
     frontFont: m.frontFont || DEFAULT_FONT_STACK,
-    frontWeight: Number(m.frontWeight) || 700,
+    frontWeight: Number(m.frontWeight) || 500,
     rarity: String(m.rarity ?? ''),
     badgeStyle: m.badgeStyle || 'plain',
     rarityColor: m.rarityColor || m.accentColor || '#F5B971',
@@ -197,7 +200,12 @@ export function extractStandaloneCardPayload(htmlString) {
     edgeColor1,
     edgeColor2,
     backNote: String(m.backNote ?? ''),
-    backNoteColor: m.backNoteColor || '#EBF0FA'
+    backNoteColor: m.backNoteColor || '#EBF0FA',
+    tcgBgColor: m.tcgBgColor || '#0D121F',
+    tcgBgAlpha: m.tcgBgAlpha != null ? Number(m.tcgBgAlpha) : 0.72,
+    tcgFontScale: m.tcgFontScale != null ? Number(m.tcgFontScale) : 1.0,
+    tcgAttrColor: m.tcgAttrColor || '#D83F31',
+    tcgData: mergeTcgData(m.tcgData)
   };
 
   const rawShift =
@@ -218,6 +226,12 @@ export function extractStandaloneCardPayload(htmlString) {
     uScale: Number(h.uScale ?? 1.0),
     uDepth: Number(h.uDepth ?? 0.42),
     uBgDepth: Number(h.uBgDepth ?? -0.26),
+    uHasAtmosphere: Number(h.uHasAtmosphere ?? (data.assets?.atmosphere ? 1.0 : 0.0)),
+    uHasFloating: Number(h.uHasFloating ?? (data.assets?.floating ? 1.0 : 0.0)),
+    uHasForeground: Number(h.uHasForeground ?? (data.assets?.foreground ? 1.0 : 0.0)),
+    uAtmoDepth: Number(h.uAtmoDepth ?? -0.14),
+    uFloatDepth: Number(h.uFloatDepth ?? 0.10),
+    uForeDepth: Number(h.uForeDepth ?? 0.68),
     uLineGlow: Number(h.uLineGlow ?? 0.0),
     uTexAlpha: Number(uTexAlpha),
     uGlare: Number(h.uGlare ?? 0.42),
@@ -277,14 +291,17 @@ export async function parseAndDecodeStandaloneHTML(fileOrHtmlString) {
 
   let images;
   if (parsed.mode === 'holographic') {
-    const [background, subject, lineart, back, customEmblem] = await Promise.all([
+    const [background, subject, lineart, atmosphere, floating, foreground, back, customEmblem] = await Promise.all([
       decodeDataUrlImage(assets.background, true),
       decodeDataUrlImage(assets.subject, true),
       decodeDataUrlImage(assets.lineart, false),
+      decodeDataUrlImage(assets.atmosphere, false),
+      decodeDataUrlImage(assets.floating, false),
+      decodeDataUrlImage(assets.foreground, false),
       decodeDataUrlImage(assets.back, false),
       decodeDataUrlImage(customEmblemDataUrl, false)
     ]);
-    images = { background, subject, lineart, back, customEmblem };
+    images = { background, subject, lineart, atmosphere, floating, foreground, back, customEmblem };
   } else {
     const [imageA, imageB, back, customEmblem] = await Promise.all([
       decodeDataUrlImage(assets.imageA, true),

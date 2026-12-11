@@ -22,11 +22,14 @@ export async function loadHoloPresetSources(onProgress) {
   const urls = [
     './presets/holo-background.jpg',
     './presets/holo-subject.png',
-    './presets/holo-lineart.jpg'
+    './presets/holo-lineart.jpg',
+    './presets/holo-atmosphere.png',
+    './presets/holo-floating.png',
+    './presets/holo-foreground.png'
   ];
   let done = 0;
   const total = urls.length;
-  const [background, subject, lineart] = await Promise.all(
+  const [background, subject, lineart, atmosphere, floating, foreground] = await Promise.all(
     urls.map((url) =>
       loadRawImage(url).then((img) => {
         done += 1;
@@ -36,7 +39,7 @@ export async function loadHoloPresetSources(onProgress) {
     )
   );
 
-  return { background, subject, lineart };
+  return { background, subject, lineart, atmosphere, floating, foreground };
 }
 
 export async function loadLenticularPresetSources() {

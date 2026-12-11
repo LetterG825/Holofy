@@ -6,6 +6,26 @@
   flex-shrink: 0;
 }
 
+.form-row-2-tight {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+}
+
+.form-row-2-tight > .form-group {
+  margin-bottom: 0;
+}
+
+#btn-palette-eyedropper[aria-pressed='true'] {
+  border-color: var(--brand-gold);
+  color: var(--brand-gold);
+}
+
+body.eyedropper-picking #stage,
+body.eyedropper-picking #stage canvas {
+  cursor: crosshair !important;
+}
+
 .form-row-color-right {
   display: grid;
   grid-template-columns: 1fr 1fr;
