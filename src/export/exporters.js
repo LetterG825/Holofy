@@ -151,7 +151,7 @@ export async function exportStandaloneHTML({
   .loader-bar{width:min(240px,70vw);height:4px;border-radius:999px;background:var(--track);overflow:hidden}
   .loader-fill{height:100%;width:12%;border-radius:999px;background:var(--bar);transition:width 0.18s ease}
   .loader-meta{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
-  .loader-tip{font-size:11.5px;color:var(--muted);opacity:0.78}
+  .loader-tip{margin-top:-4px;font-size:11px;color:var(--muted);opacity:0.68}
   .hud-top{position:fixed;top:calc(14px + env(safe-area-inset-top, 0px));left:16px;right:16px;display:flex;justify-content:space-between;align-items:center;pointer-events:none;z-index:10;gap:8px}
   .hud-right{display:flex;align-items:center;gap:8px;pointer-events:auto}
   .pill{pointer-events:auto;display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 14px;border-radius:999px;background:var(--surface);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid var(--border);box-shadow:0 8px 24px rgba(0,0,0,0.12);font-size:12px;font-weight:700;max-width:60vw;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
