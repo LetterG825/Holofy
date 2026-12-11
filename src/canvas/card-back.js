@@ -1,6 +1,7 @@
 /**
  * Card Back Canvas Renderer (custom header, 6 vector/image emblems, inscription & footer).
  */
+import { resolveRenderFontFamily } from '../ui/font-picker.js';
 import {
   CARD_W,
   CARD_H,
@@ -151,9 +152,7 @@ export function renderBackCanvas(meta, customEmblemImg = null, layout = null) {
   const subtleLine = isLightBack ? 'rgba(22, 27, 38, 0.22)' : 'rgba(255, 255, 255, 0.24)';
   const backHeaderColor = meta.backHeaderColor || backAccent;
   const backNoteColor = meta.backNoteColor || secondaryText;
-  const backFont =
-    meta.backFont ||
-    '-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif';
+  const backFont = resolveRenderFontFamily(meta.backFont, meta.backFontStyle);
   const backWeight = Number(meta.backWeight) || 500;
   const backTitleWeight = Math.min(900, backWeight + 200);
 

@@ -10,6 +10,7 @@ import {
   normalizeImageToCardCanvas,
   renderImageWithPlacement
 } from '../canvas/frame-text.js';
+import { compositeStandaloneHtmlFront, parseAndDecodeStandaloneHTML } from '../export/importer.js';
 
 const MAX_SAFE_SOURCE_EDGE = 4096;
 
@@ -97,8 +98,21 @@ export function bindUploadControls({
   builtinSources,
   ensureLenticularPresets,
   onSmartSourceReady,
+  onLentHtmlOverlayImported,
   showToast
 }) {
+  const lentHtmlSources = { imageA: null, imageB: null };
+  let includeLentHtmlOverlay = true;
+  const isHtmlFile = (f) => Boolean(f && (/\.html?$/i.test(f.name || '') || f.type === 'text/html'));
+
+  function syncLentHtmlOverlayUI() {
+    const btn = $('btn-lent-html-overlay');
+    if (!btn) return;
+    const hasHtml = Boolean(lentHtmlSources.imageA || lentHtmlSources.imageB);
+    btn.classList.toggle('hidden', !hasHtml);
+    btn.textContent = includeLentHtmlOverlay ? '含原卡版式' : '仅提取画面';
+    btn.setAttribute('aria-pressed', String(includeLentHtmlOverlay));
+  }
   function syncExtraLayersUI() {
     let activeCount = 0;
     for (const slot of EXTRA_SLOTS) {
@@ -238,8 +252,43 @@ export function bindUploadControls({
   };
 
   async function handleSlotFile(slot, file) {
-    if (!file || !file.type.startsWith('image/')) {
-      showToast('仅支持 PNG、JPG、WebP 格式图片');
+    const isLentSlot = slot === 'imageA' || slot === 'imageB';
+    if (!file) return;
+
+    if (isLentSlot && isHtmlFile(file)) {
+      const seq = ++slotSeq[slot];
+      try {
+        showToast(`正在解析 HTML 成品并合层...`);
+        const decoded = await parseAndDecodeStandaloneHTML(file);
+        if (seq !== slotSeq[slot]) return;
+        const flattened = compositeStandaloneHtmlFront(decoded, { includeOverlay: includeLentHtmlOverlay });
+        lentHtmlSources[slot] = { decoded, fileName: file.name };
+        state.sources[slot] = flattened;
+        applyNormalizedSlot(slot);
+
+        const slotLabel = slot === 'imageA' ? '形态 A' : '形态 B';
+        const modeTag = decoded.mode === 'holographic' ? 'HTML 合层' : 'HTML 成品';
+        $(`meta-${slot}`).textContent = `${file.name} · ${modeTag} ${flattened.width}×${flattened.height}`;
+        if (slot === 'imageA') onSmartSourceReady?.(flattened);
+
+        let switchedClean = false;
+        if (includeLentHtmlOverlay && decoded.meta?.frameStyle !== 'none') {
+          switchedClean = Boolean(onLentHtmlOverlayImported?.(decoded));
+        }
+        syncLentHtmlOverlayUI();
+        showToast(
+          switchedClean
+            ? `已导入${slotLabel}（${modeTag}），已自动切换纯画面避免边框重叠`
+            : `已导入${slotLabel}（${modeTag}）`
+        );
+      } catch (err) {
+        showToast(err?.message || 'HTML 成品解析失败，请确认由闪卡工坊导出');
+      }
+      return;
+    }
+
+    if (!file.type.startsWith('image/')) {
+      showToast(isLentSlot ? '仅支持 PNG / JPG / WebP 图片或 Holofy HTML 成品' : '仅支持 PNG、JPG、WebP 格式图片');
       return;
     }
 
@@ -292,15 +341,19 @@ export function bindUploadControls({
         }
         showToast(info.hasAlpha ? `已启用${cfg.label}` : `${cfg.label}已上传，建议使用透明背景 PNG`);
       } else if (slot === 'imageA') {
+        lentHtmlSources.imageA = null;
         state.sources.imageA = img;
         applyNormalizedSlot('imageA');
         $('meta-imageA').textContent = `${file.name} · ${info.width}×${info.height}`;
+        syncLentHtmlOverlayUI();
         onSmartSourceReady?.(img);
         showToast('已更新形态 A 并智能适配卡面配色');
       } else if (slot === 'imageB') {
+        lentHtmlSources.imageB = null;
         state.sources.imageB = img;
         applyNormalizedSlot('imageB');
         $('meta-imageB').textContent = `${file.name} · ${info.width}×${info.height}`;
+        syncLentHtmlOverlayUI();
         showToast('已更新形态 B');
       }
     } catch (err) {
@@ -395,19 +448,45 @@ export function bindUploadControls({
     showToast('已恢复默认示例');
   });
 
+  $('btn-lent-html-overlay')?.addEventListener('click', () => {
+    includeLentHtmlOverlay = !includeLentHtmlOverlay;
+    let hasVisibleSourceOverlay = false;
+    for (const slot of ['imageA', 'imageB']) {
+      const entry = lentHtmlSources[slot];
+      if (!entry) continue;
+      if (entry.decoded.meta?.frameStyle !== 'none') hasVisibleSourceOverlay = true;
+      state.sources[slot] = compositeStandaloneHtmlFront(entry.decoded, { includeOverlay: includeLentHtmlOverlay });
+      applyNormalizedSlot(slot);
+    }
+    if (includeLentHtmlOverlay && hasVisibleSourceOverlay) {
+      onLentHtmlOverlayImported?.();
+    }
+    syncLentHtmlOverlayUI();
+    showToast(
+      includeLentHtmlOverlay
+        ? '已切换为含原卡版式（保留 HTML 成品原边框与文字）'
+        : '已切换为仅提取画面（可在「版式」中统一设置边框与文字）'
+    );
+  });
+
   $('btn-reset-lent-demo').addEventListener('click', async () => {
     const seqA = ++slotSeq.imageA;
     const seqB = ++slotSeq.imageB;
     if (ensureLenticularPresets) await ensureLenticularPresets();
     if (seqA !== slotSeq.imageA || seqB !== slotSeq.imageB) return;
+    lentHtmlSources.imageA = null;
+    lentHtmlSources.imageB = null;
     state.sources.imageA = builtinSources.imageA;
     state.sources.imageB = builtinSources.imageB;
     applyNormalizedSlot('imageA');
     applyNormalizedSlot('imageB');
-    $('meta-imageA').textContent = '默认示例';
-    $('meta-imageB').textContent = '默认示例';
+    $('meta-imageA').textContent = '默认示例 · 支持图片 / HTML';
+    $('meta-imageB').textContent = '默认示例 · 支持图片 / HTML';
+    syncLentHtmlOverlayUI();
     showToast('已恢复默认示例');
   });
+
+  syncLentHtmlOverlayUI();
 
   return { rebuildAllLayerCanvases, applyNormalizedSlot, syncExtraLayersUI };
 }

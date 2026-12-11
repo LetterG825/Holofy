@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="description" content="闪卡工坊 Holofy — 纯前端实时 3D 全息分层卡与双图光栅收藏卡制作工坊，支持多画幅智能抠图、光学微调与离线 HTML / 视频 / PNG 本地导出。" />
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23ff7eb3'/%3E%3Cstop offset='50%25' stop-color='%23ffd86f'/%3E%3Cstop offset='100%25' stop-color='%236ce5ff'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='10' y='4' width='44' height='56' rx='8' fill='%23121622' stroke='url(%23g)' stroke-width='4'/%3E%3Cpolygon points='32,16 36,28 48,32 36,36 32,48 28,36 16,32 28,28' fill='url(%23g)'/%3E%3C/svg%3E" />
-    <title>闪卡工坊 Holofy v2.2.1 · by @Letter_G</title>
+    <title>闪卡工坊 Holofy v2.2.2 · by @Letter_G</title>
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body data-theme="dark">
@@ -15,7 +15,7 @@
           <div class="brand-badge">
             <span class="brand-dot" aria-hidden="true"></span>
             <span class="brand-name">闪卡工坊 Holofy</span>
-            <span class="brand-ver">v2.2.1</span>
+            <span class="brand-ver">v2.2.2</span>
             <span class="brand-author">by @Letter_G</span>
           </div>
           <div class="stage-top-actions">
@@ -50,6 +50,7 @@
               <span id="stage-loader-text">正在加载工坊核心模块...</span>
               <span id="stage-loader-pct">10%</span>
             </div>
+            <div class="stage-loader-tip">首次加载耗时较长，请耐心等待。</div>
           </div>
         </div>
 
@@ -237,25 +238,28 @@
             <div id="lent-assets-group" class="panel-section hidden">
               <div class="section-head">
                 <span class="section-title">双图素材</span>
-                <button type="button" class="mini-btn" id="btn-reset-lent-demo">恢复示例</button>
+                <div class="head-actions">
+                  <button type="button" class="mini-btn hidden" id="btn-lent-html-overlay" title="切换 HTML 成品导入时是否保留原卡边框与文字">含原卡版式</button>
+                  <button type="button" class="mini-btn" id="btn-reset-lent-demo">恢复示例</button>
+                </div>
               </div>
-              <p class="section-caption">上传两张尺寸与构图对齐的完整卡面。</p>
+              <p class="section-caption">支持 PNG / JPG / WebP 图片，或直接导入已导出的 Holofy HTML 成品自动合层。</p>
               <div class="upload-grid">
                 <div class="upload-card" data-slot="imageA">
-                  <input type="file" accept="image/*" hidden />
+                  <input type="file" accept="image/*,.html,.htm,text/html" hidden />
                   <div class="upload-thumb" id="thumb-imageA"></div>
                   <div class="upload-info">
                     <div class="upload-title">形态 A <span class="badge accent">正视</span></div>
-                    <div class="upload-meta" id="meta-imageA">默认示例</div>
+                    <div class="upload-meta" id="meta-imageA">默认示例 · 支持图片 / HTML</div>
                   </div>
                   <div class="upload-actions"><span class="mini-btn">替换</span></div>
                 </div>
                 <div class="upload-card" data-slot="imageB">
-                  <input type="file" accept="image/*" hidden />
+                  <input type="file" accept="image/*,.html,.htm,text/html" hidden />
                   <div class="upload-thumb" id="thumb-imageB"></div>
                   <div class="upload-info">
                     <div class="upload-title">形态 B <span class="badge">侧视</span></div>
-                    <div class="upload-meta" id="meta-imageB">默认示例</div>
+                    <div class="upload-meta" id="meta-imageB">默认示例 · 支持图片 / HTML</div>
                   </div>
                   <div class="upload-actions"><span class="mini-btn">替换</span></div>
                 </div>

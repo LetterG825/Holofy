@@ -1,5 +1,5 @@
 /**
- * 闪卡工坊 Holofy v2.2.1 — Application Entry Point.
+ * 闪卡工坊 Holofy v2.2.2 — Application Entry Point.
  */
 import { loadHoloPresetSources, loadLenticularPresetSources } from './canvas/demo-art.js';
 import { extractSmartCardPalette } from './canvas/smart-palette.js';
@@ -151,6 +151,7 @@ async function bootstrap() {
       subtitleColor: '#F5B971',
       frontFont: DEFAULT_FONT_STACK,
       frontWeight: 500,
+      frontFontStyle: '',
       rarity: 'SSR',
       badgeStyle: 'plain',
       rarityColor: '#F5B971',
@@ -162,6 +163,7 @@ async function bootstrap() {
       backHeaderColor: '#F5B971',
       backFont: DEFAULT_FONT_STACK,
       backWeight: 500,
+      backFontStyle: '',
       backEmblem: 'star8',
       backFrameStyle: 'classic',
       backAccentColor: '#F5B971',
@@ -307,6 +309,20 @@ async function bootstrap() {
     onSmartSourceReady(img) {
       applySmartPaletteVariant(img, 0);
       state.smartPaletteVariant = 1;
+    },
+    onLentHtmlOverlayImported() {
+      if (state.meta.frameStyle !== 'none') {
+        state.meta.frameStyle = 'none';
+        const frameSel = $('sel-frame');
+        if (frameSel) {
+          frameSel.value = 'none';
+          customSelects.refreshSelect(frameSel);
+        }
+        syncTcgFieldsVisibility();
+        refreshAllCardOverlays();
+        return true;
+      }
+      return false;
     },
     showToast
   });
@@ -904,7 +920,8 @@ async function bootstrap() {
 
     for (const k of [
       'title', 'subtitle', 'rarity', 'badgeStyle', 'edition', 'frameStyle',
-      'backHeader', 'backEmblem', 'backFrameStyle', 'backPatternScope', 'backNote', 'frontFont', 'backFont'
+      'backHeader', 'backEmblem', 'backFrameStyle', 'backPatternScope', 'backNote',
+      'frontFont', 'frontFontStyle', 'backFont', 'backFontStyle'
     ]) {
       if (m[k] != null) state.meta[k] = String(m[k]);
     }

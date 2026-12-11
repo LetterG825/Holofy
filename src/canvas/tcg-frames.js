@@ -5,6 +5,7 @@
  * - tcg-mtg     : Fantasy Spell (MTG Borderless / Showcase inspired)
  * - tcg-dossier : Character Dossier (Universal collector profile card)
  */
+import { resolveRenderFontFamily } from '../ui/font-picker.js';
 import { drawDiamond, roundRect } from './image-ops.js';
 import { getRepresentativeHex, isFillColorLight, resolveCanvasColor } from './color-fill.js';
 import {
@@ -345,9 +346,7 @@ export function renderTcgTypographyLayer(ctx, meta, W, H, s) {
   const safeTitleColor = plate.light && isFillColorLight(titleColor) ? '#151924' : titleColor;
   const safeEditionColor = plate.light && isFillColorLight(editionColor) ? '#262E40' : editionColor;
 
-  const font =
-    meta.frontFont ||
-    '-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif';
+  const font = resolveRenderFontFamily(meta.frontFont, meta.frontFontStyle);
   const monoFont = 'ui-monospace, "Cascadia Mono", "Consolas", monospace';
   const weight = Number(meta.frontWeight) || 500;
   const subWeight = Math.max(400, Math.min(700, weight - 100));

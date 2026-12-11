@@ -174,6 +174,7 @@ export function extractStandaloneCardPayload(htmlString) {
     subtitleColor: m.subtitleColor || '#F5B971',
     frontFont: m.frontFont || DEFAULT_FONT_STACK,
     frontWeight: Number(m.frontWeight) || 500,
+    frontFontStyle: String(m.frontFontStyle ?? ''),
     rarity: String(m.rarity ?? ''),
     badgeStyle: m.badgeStyle || 'plain',
     rarityColor: m.rarityColor || m.accentColor || '#F5B971',
@@ -185,6 +186,7 @@ export function extractStandaloneCardPayload(htmlString) {
     backHeaderColor: m.backHeaderColor || m.accentColor || '#F5B971',
     backFont: m.backFont || DEFAULT_FONT_STACK,
     backWeight: Number(m.backWeight) || 500,
+    backFontStyle: String(m.backFontStyle ?? ''),
     backEmblem: m.backEmblem === 'custom' && !customEmblemDataUrl ? 'star8' : m.backEmblem || 'star8',
     backFrameStyle: m.backFrameStyle || 'classic',
     backAccentColor: m.backAccentColor || m.accentColor || '#F5B971',
@@ -291,25 +293,30 @@ export async function parseAndDecodeStandaloneHTML(fileOrHtmlString) {
 
   let images;
   if (parsed.mode === 'holographic') {
-    const [background, subject, lineart, atmosphere, floating, foreground, back, customEmblem] = await Promise.all([
-      decodeDataUrlImage(assets.background, true),
-      decodeDataUrlImage(assets.subject, true),
-      decodeDataUrlImage(assets.lineart, false),
-      decodeDataUrlImage(assets.atmosphere, false),
-      decodeDataUrlImage(assets.floating, false),
-      decodeDataUrlImage(assets.foreground, false),
-      decodeDataUrlImage(assets.back, false),
-      decodeDataUrlImage(customEmblemDataUrl, false)
-    ]);
-    images = { background, subject, lineart, atmosphere, floating, foreground, back, customEmblem };
+    const [background, subject, lineart, atmosphere, floating, foreground, frame, text, back, customEmblem] =
+      await Promise.all([
+        decodeDataUrlImage(assets.background, true),
+        decodeDataUrlImage(assets.subject, true),
+        decodeDataUrlImage(assets.lineart, false),
+        decodeDataUrlImage(assets.atmosphere, false),
+        decodeDataUrlImage(assets.floating, false),
+        decodeDataUrlImage(assets.foreground, false),
+        decodeDataUrlImage(assets.frame, false),
+        decodeDataUrlImage(assets.text, false),
+        decodeDataUrlImage(assets.back, false),
+        decodeDataUrlImage(customEmblemDataUrl, false)
+      ]);
+    images = { background, subject, lineart, atmosphere, floating, foreground, frame, text, back, customEmblem };
   } else {
-    const [imageA, imageB, back, customEmblem] = await Promise.all([
+    const [imageA, imageB, frame, text, back, customEmblem] = await Promise.all([
       decodeDataUrlImage(assets.imageA, true),
       decodeDataUrlImage(assets.imageB, true),
+      decodeDataUrlImage(assets.frame, false),
+      decodeDataUrlImage(assets.text, false),
       decodeDataUrlImage(assets.back, false),
       decodeDataUrlImage(customEmblemDataUrl, false)
     ]);
-    images = { imageA, imageB, back, customEmblem };
+    images = { imageA, imageB, frame, text, back, customEmblem };
   }
 
   return {
@@ -325,4 +332,105 @@ export async function parseAndDecodeStandaloneHTML(fileOrHtmlString) {
     images,
     customEmblemDataUrl
   };
+}
+
+/**
+ * Flatten a decoded standalone Holofy HTML card into a single crisp high-resolution front canvas
+ * suitable for direct use as Lenticular Form A / Form B.
+ * Mirrors holo.js exact layer order (background -> atmosphere -> floating -> [frame if breakout] ->
+ * subject with uScale -> [frame if window] -> foreground -> bottom scrim -> text) and color grading.
+ */
+export function compositeStandaloneHtmlFront(decoded, { includeOverlay = true } = {}) {
+  const imgs = decoded?.images || {};
+  const baseImg = decoded?.mode === 'holographic' ? imgs.background : imgs.imageA;
+  if (!baseImg) throw new Error('HTML 成品中未找到可用的正面画面图层');
+
+  const W = baseImg.naturalWidth || baseImg.width || 1096;
+  const H = baseImg.naturalHeight || baseImg.height || 1536;
+  const h = decoded.holoParams || {};
+  const meta = decoded.meta || {};
+
+  const bgBright = Math.max(0, Math.min(2, Number(h.uBgBrightness ?? 1.0)));
+  const subBright = Math.max(0, Math.min(2, Number(h.uBrightness ?? 1.0)));
+  const contrast = Math.max(0.2, Math.min(2.5, Number(h.uContrast ?? 1.0)));
+  const saturation = Math.max(0, Math.min(2.5, Number(h.uSaturation ?? 1.0)));
+  const uScale = Math.max(0, Math.min(2.0, Number(h.uScale ?? 1.0)));
+  const breakout = Number(h.uBreakout ?? 1.0) > 0.5;
+  const textScrim = Number(h.uTextScrim ?? 1.0);
+  const frameStyle = meta.frameStyle || 'classic';
+
+  // Step 1: Composite artwork layers onto an intermediate canvas so global contrast/saturation matches shader
+  const artCanvas = document.createElement('canvas');
+  artCanvas.width = W;
+  artCanvas.height = H;
+  const actx = artCanvas.getContext('2d');
+  actx.imageSmoothingEnabled = true;
+  actx.imageSmoothingQuality = 'high';
+
+  const drawWithBrightness = (img, bright, dx = 0, dy = 0, dw = W, dh = H) => {
+    if (!img) return;
+    actx.save();
+    if (Math.abs(bright - 1.0) > 0.005) {
+      actx.filter = `brightness(${bright.toFixed(3)})`;
+    }
+    actx.drawImage(img, dx, dy, dw, dh);
+    actx.restore();
+  };
+
+  if (decoded.mode === 'holographic') {
+    drawWithBrightness(imgs.background, bgBright);
+    if (imgs.atmosphere) {
+      drawWithBrightness(imgs.atmosphere, bgBright + (subBright - bgBright) * 0.35);
+    }
+    if (imgs.floating) {
+      drawWithBrightness(imgs.floating, bgBright + (subBright - bgBright) * 0.72);
+    }
+    if (includeOverlay && imgs.frame && breakout) {
+      actx.drawImage(imgs.frame, 0, 0, W, H);
+    }
+    if (imgs.subject && uScale > 0.005) {
+      const dw = W * uScale;
+      const dh = H * uScale;
+      drawWithBrightness(imgs.subject, subBright, (W - dw) / 2, (H - dh) / 2, dw, dh);
+    }
+    if (includeOverlay && imgs.frame && !breakout) {
+      actx.drawImage(imgs.frame, 0, 0, W, H);
+    }
+    if (imgs.foreground) {
+      drawWithBrightness(imgs.foreground, subBright);
+    }
+  } else {
+    drawWithBrightness(imgs.imageA, subBright);
+    if (includeOverlay && imgs.frame) {
+      actx.drawImage(imgs.frame, 0, 0, W, H);
+    }
+  }
+
+  // Step 2: Apply global contrast + saturation to art layers, then overlay optional bottom scrim & text crisp on top
+  const outCanvas = document.createElement('canvas');
+  outCanvas.width = W;
+  outCanvas.height = H;
+  const ctx = outCanvas.getContext('2d');
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+
+  ctx.save();
+  if (Math.abs(contrast - 1.0) > 0.005 || Math.abs(saturation - 1.0) > 0.005) {
+    ctx.filter = `contrast(${contrast.toFixed(3)}) saturate(${saturation.toFixed(3)})`;
+  }
+  ctx.drawImage(artCanvas, 0, 0, W, H);
+  ctx.restore();
+
+  if (includeOverlay && imgs.text) {
+    if (textScrim > 0.05 && !String(frameStyle).startsWith('tcg-') && frameStyle !== 'none') {
+      const scrimGrad = ctx.createLinearGradient(0, H * 0.62, 0, H);
+      scrimGrad.addColorStop(0, 'rgba(0, 0, 0, 0)');
+      scrimGrad.addColorStop(1, `rgba(0, 0, 0, ${(0.56 * Math.min(1, textScrim)).toFixed(3)})`);
+      ctx.fillStyle = scrimGrad;
+      ctx.fillRect(0, H * 0.62, W, H * 0.38);
+    }
+    ctx.drawImage(imgs.text, 0, 0, W, H);
+  }
+
+  return outCanvas;
 }

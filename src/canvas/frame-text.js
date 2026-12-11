@@ -1,6 +1,7 @@
 /**
  * Front Frame & Typography Canvas Renderers (with re-exports for card-back & image-ops).
  */
+import { resolveRenderFontFamily } from '../ui/font-picker.js';
 import { CARD_W, CARD_H, drawDiamond, roundRect } from './image-ops.js';
 import { resolveCanvasColor } from './color-fill.js';
 import {
@@ -215,9 +216,7 @@ export function renderTypographyCanvas(meta, layout = null) {
   const subtitleColor = meta.subtitleColor || '#F5B971';
   const rarityColor = meta.rarityColor || '#F5B971';
   const editionColor = meta.editionColor || '#FFFFFF';
-  const frontFont =
-    meta.frontFont ||
-    '-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif';
+  const frontFont = resolveRenderFontFamily(meta.frontFont, meta.frontFontStyle);
   const frontWeight = Number(meta.frontWeight) || 500;
   const subWeight = Math.max(300, Math.min(700, frontWeight - 100));
 

@@ -1,6 +1,6 @@
 /**
- * Shared v2.2.1 Studio Material, Edge & Layout Spec Blocks for Meta-Prompts.
- * Brand-agnostic, zero emojis, 100% synced with the v2.2.1 UI tabs and controls.
+ * Shared v2.2.2 Studio Material, Edge & Layout Spec Blocks for Meta-Prompts.
+ * Brand-agnostic, zero emojis, 100% synced with the v2.2.2 UI tabs and controls.
  */
 
 const buildEdgeSpec = (pad = '    ') => `${pad}- **切边样式**（6 选 1）：纯色金属 / 双色渐变 / 全息虹彩 / 拉丝镀铬 / 流动霓虹 / 锻打锤纹

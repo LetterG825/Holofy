@@ -298,6 +298,14 @@ body[data-theme='dark'] #theme-toggle .ico-sun {
   flex-shrink: 0;
 }
 
+.stage-loader-tip {
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--text-dim);
+  padding-top: 2px;
+  border-top: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
+}
+
 /* Bottom Floating Dock */
 .stage-bottom-dock {
   position: absolute;
