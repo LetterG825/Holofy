@@ -4,21 +4,44 @@ on:
   push:
     tags:
       - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing v* tag to package and publish (leave empty for latest v* tag)'
+        required: false
+        default: ''
 
 permissions:
   contents: write
 
 jobs:
   release:
-    name: Build & Publish Latest Release
+    name: Build & Publish Windows + macOS Releases
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      TAG: ${{ github.ref_name }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+
+      - name: Resolve release tag
+        id: meta
+        run: |
+          if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
+            TAG="${{ github.event.inputs.tag }}"
+            if [ -z "${TAG}" ]; then
+              TAG="$(git tag --list 'v*' --sort=-v:refname | head -n 1)"
+            fi
+            if [ -z "${TAG}" ]; then
+              echo "No v* tag found" >&2
+              exit 1
+            fi
+            git checkout "refs/tags/${TAG}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+          fi
+          echo "tag=${TAG}" >> "${GITHUB_OUTPUT}"
 
       - uses: actions/setup-node@v4
         with:
@@ -30,9 +53,47 @@ jobs:
           npm ci
           npm run build
 
-      - name: Publish Latest Release
+      - name: Package Windows and macOS release archives
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          STAGE="${RUNNER_TEMP}/release-stage"
+          OUT="${RUNNER_TEMP}/release-assets"
+          rm -rf "${STAGE}" "${OUT}"
+          mkdir -p "${STAGE}" "${OUT}"
+
+          # 1) Windows standalone package (pre-built dist + .bat + Node/PowerShell fallback server)
+          WIN_DIR="Holofy-${TAG}-Windows"
+          mkdir -p "${STAGE}/${WIN_DIR}/scripts"
+          cp -r dist "${STAGE}/${WIN_DIR}/dist"
+          cp scripts/serve-dist.mjs "${STAGE}/${WIN_DIR}/scripts/"
+          cp scripts/serve-dist.ps1 "${STAGE}/${WIN_DIR}/scripts/"
+          cp "启动闪卡工坊.bat" "${STAGE}/${WIN_DIR}/"
+          cp README.md LICENSE "${STAGE}/${WIN_DIR}/"
+          (cd "${STAGE}" && zip -r "${OUT}/${WIN_DIR}.zip" "${WIN_DIR}")
+
+          # 2) macOS standalone package (pre-built dist + executable LF .command + Node/Python3 server)
+          MAC_DIR="Holofy-${TAG}-macOS"
+          mkdir -p "${STAGE}/${MAC_DIR}/scripts"
+          cp -r dist "${STAGE}/${MAC_DIR}/dist"
+          cp scripts/serve-dist.mjs "${STAGE}/${MAC_DIR}/scripts/"
+          cp "启动闪卡工坊.command" "${STAGE}/${MAC_DIR}/"
+          sed -i 's/\r$//' "${STAGE}/${MAC_DIR}/启动闪卡工坊.command"
+          chmod 755 "${STAGE}/${MAC_DIR}/启动闪卡工坊.command"
+          cp README.md LICENSE "${STAGE}/${MAC_DIR}/"
+          (cd "${STAGE}" && zip -r "${OUT}/${MAC_DIR}.zip" "${MAC_DIR}")
+
+          ls -lh "${OUT}"
+
+      - name: Publish Latest Release with split OS assets
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
         run: |
           NOTES="${RUNNER_TEMP}/release-notes.md"
+          OUT="${RUNNER_TEMP}/release-assets"
+          WIN_ZIP="${OUT}/Holofy-${TAG}-Windows.zip"
+          MAC_ZIP="${OUT}/Holofy-${TAG}-macOS.zip"
+
           git fetch origin "refs/tags/${TAG}:refs/tags/${TAG}" --force
           if [ "$(git cat-file -t "refs/tags/${TAG}" 2>/dev/null)" = "tag" ]; then
             git for-each-ref "refs/tags/${TAG}" --format='%(contents)' > "${NOTES}"
@@ -41,6 +102,7 @@ jobs:
           fi
           LINES=$(grep -cve '^\s*$' "${NOTES}" || true)
           TITLE="闪卡工坊 Holofy ${TAG}"
+
           if gh release view "${TAG}" >/dev/null 2>&1; then
             if [ "${LINES}" -gt 1 ]; then
               gh release edit "${TAG}" --title "${TITLE}" --notes-file "${NOTES}" --latest
@@ -53,7 +115,14 @@ jobs:
             gh release create "${TAG}" --title "${TITLE}" --generate-notes --latest
           fi
 
+          gh release upload "${TAG}" \
+            "${WIN_ZIP}#Holofy ${TAG} (Windows 版 · 双击即开)" \
+            "${MAC_ZIP}#Holofy ${TAG} (macOS 版 · 双击即开)" \
+            --clobber
+
       - name: Prune legacy Releases and tags
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
         run: |
           for rel in $(gh release list --limit 100 --json tagName --jq '.[].tagName'); do
             [ "${rel}" != "${TAG}" ] && gh release delete "${rel}" --cleanup-tag --yes || true

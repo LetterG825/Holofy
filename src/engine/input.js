@@ -13,15 +13,16 @@ export function bindStageInteractions(engine) {
 
   const onPointerDown = (e) => {
     if (engine._recordAnim || activePointerId !== null) return;
-    if (e.button === 0) {
+    const isPanTrigger = e.button === 2 || e.button === 1 || (e.button === 0 && (e.shiftKey || e.altKey));
+    if (isPanTrigger) {
+      dragMode = 'pan';
+      engine.dragging = true;
+      el.classList.add('panning');
+    } else if (e.button === 0) {
       dragMode = 'rotate';
       engine.dragging = true;
       engine.auto = false;
       el.classList.add('rotating');
-    } else if (e.button === 2) {
-      dragMode = 'pan';
-      engine.dragging = true;
-      el.classList.add('panning');
     } else {
       return;
     }
@@ -63,9 +64,31 @@ export function bindStageInteractions(engine) {
   const onWheel = (e) => {
     e.preventDefault();
     if (engine._recordAnim) return;
-    engine.setZoom(engine.targetZoom - e.deltaY * 0.0012);
+    const rawDelta = e.deltaMode === 1 ? e.deltaY * 24 : e.deltaY;
+    const zoomStep = e.ctrlKey ? 0.0085 : 0.0012;
+    engine.setZoom(engine.targetZoom - rawDelta * zoomStep);
   };
   el.addEventListener('wheel', onWheel, { passive: false });
+
+  // macOS Safari native two-finger pinch gesture zoom
+  let gestureBaseZoom = null;
+  const onGestureStart = (e) => {
+    e.preventDefault();
+    if (engine._recordAnim) return;
+    gestureBaseZoom = engine.targetZoom;
+  };
+  const onGestureChange = (e) => {
+    e.preventDefault();
+    if (engine._recordAnim || gestureBaseZoom === null) return;
+    engine.setZoom(gestureBaseZoom * (e.scale || 1));
+  };
+  const onGestureEnd = (e) => {
+    e.preventDefault();
+    gestureBaseZoom = null;
+  };
+  el.addEventListener('gesturestart', onGestureStart, { passive: false });
+  el.addEventListener('gesturechange', onGestureChange, { passive: false });
+  el.addEventListener('gestureend', onGestureEnd, { passive: false });
 
   const onKeyDown = (e) => {
     if (engine._recordAnim) return;
@@ -122,6 +145,9 @@ export function bindStageInteractions(engine) {
     el.removeEventListener('pointercancel', endDrag);
     el.removeEventListener('lostpointercapture', endDrag);
     el.removeEventListener('wheel', onWheel);
+    el.removeEventListener('gesturestart', onGestureStart);
+    el.removeEventListener('gesturechange', onGestureChange);
+    el.removeEventListener('gestureend', onGestureEnd);
     window.removeEventListener('keydown', onKeyDown);
   };
 }

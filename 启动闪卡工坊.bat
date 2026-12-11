@@ -15,11 +15,38 @@ cd /d "%~dp0"
 echo ==================================================
 echo   闪卡工坊 Holofy 本地启动器
 echo   默认地址: http://127.0.0.1:5173/
-echo   (若 5173 端口被占用将自动顺延，请以下方 Local 实际输出为准)
+echo   (若 5173 端口被占用将自动顺延，请以下方实际输出为准)
 echo   关闭本窗口即可停止本地服务
 echo ==================================================
 echo.
 
+REM Mode 1: Pre-built Release package (dist\ ready, zero npm install required)
+if not exist "dist\index.html" goto :_dev_mode
+if exist "src\main.js" goto :_dev_mode
+
+where node >nul 2>&1
+if not errorlevel 1 if exist "scripts\serve-dist.mjs" goto :_serve_node
+if exist "scripts\serve-dist.ps1" goto :_serve_ps
+goto :_no_node
+
+:_serve_node
+node "scripts\serve-dist.mjs" "%~dp0dist"
+if not errorlevel 1 goto :_done
+echo.
+echo [错误] 服务启动失败，请查看上方报错信息。
+pause
+exit /b 1
+
+:_serve_ps
+powershell -NoProfile -ExecutionPolicy Bypass -File "scripts\serve-dist.ps1" -Root "%~dp0dist"
+if not errorlevel 1 goto :_done
+echo.
+echo [错误] 服务启动失败，请查看上方报错信息。
+pause
+exit /b 1
+
+REM Mode 2: Source code repository (dev server via npm)
+:_dev_mode
 where node >nul 2>&1
 if errorlevel 1 goto :_no_node
 

@@ -69,14 +69,25 @@
 ## 快速开始
 
 ### 环境要求
-- Node.js >= 18
 - 支持 WebGL2 的现代桌面或移动浏览器（读取本机安装字体推荐使用桌面端 Chrome / Edge 103+）
+- **Release 预构建发行包**：开箱即用，**无需 `npm install`**（Windows 版即使未安装 Node.js 也可直接通过系统内置服务运行；macOS 版有 Node.js 或 Python 3 即可秒开）
+- **源码二次开发**：需要 Node.js >= 18
 
-### Windows 一键启动（推荐）
-下载并解压源码包后，双击根目录下的 **`启动闪卡工坊.bat`**：
-- 自动检测本机 Node.js 环境；首次运行若尚未安装依赖会自动执行 `npm install`，随后启动本地服务并打开浏览器访问 `http://127.0.0.1:5173/`。
+### 发行包一键启动（推荐 · Windows / macOS 分包下载）
 
-### 命令行运行（macOS / Linux / Windows）
+前往 [GitHub Releases](https://github.com/LetterG825/Holofy/releases) 下载对应系统的预构建压缩包：
+
+- **Windows 版（`Holofy-vX.Y.Z-Windows.zip`）**
+  - 解压后直接双击根目录下的 **`启动闪卡工坊.bat`**，自动启动本地服务并打开浏览器访问 `http://127.0.0.1:5173/`。
+  - 若本机已安装 Node.js，自动使用内置轻量 Node 静态服务；未安装 Node.js 时自动回退 Windows 系统自带 PowerShell 服务，零依赖秒开。
+  - 若 Windows SmartScreen 弹出提示，点击「更多信息」→「仍要运行」即可。
+- **macOS 版（`Holofy-vX.Y.Z-macOS.zip`）**
+  - 解压后双击根目录下的 **`启动闪卡工坊.command`**，自动查找本机 Node.js（支持官方安装包、Homebrew、nvm、fnm、Volta、asdf、mise）或 Python 3，一键启动并打开默认浏览器。
+  - **macOS 首次启动提示**：由于下载的脚本带有系统隔离属性，若双击提示“无法验证开发者”，请**右键点击 `启动闪卡工坊.command` → 选择「打开」**（仅首次需要）。
+
+### 源码运行（macOS / Linux / Windows）
+
+下载源码或 `git clone` 后，也可直接双击 **`启动闪卡工坊.bat`**（Windows）或 **`启动闪卡工坊.command`**（macOS）自动安装依赖并启动，或在终端手动执行：
 
 ```bash
 # 安装依赖
@@ -94,8 +105,8 @@ npm run preview
 
 ### 常用交互快捷键
 - **鼠标左键拖拽**：360° 自由旋转查看正反面、切边与全息流光
-- **鼠标右键拖拽**：上下左右平移卡片位置
-- **鼠标滚轮 / `+` `-` 键**：50%–200% 平滑缩放画布
+- **鼠标右键 / 中键 / `Shift`（或 `Option`）+ 左键拖拽**：上下左右平移卡片位置（适配 macOS 触控板）
+- **鼠标滚轮 / 触控板双指捏合 / `+` `-` 键**：50%–200% 平滑缩放画布
 - **鼠标滚轮（聚焦下拉框）**：快速切换下拉选项
 - **`R` 键**：重置默认视角、位置与缩放比例
 - **`空格` 键**：开启或暂停自动旋转展示
@@ -109,7 +120,9 @@ Holofy/
 ├── index.html                  # 主页面结构、舞台加载进度与四标签工作区
 ├── package.json                # 项目版本、依赖与脚本配置
 ├── vite.config.js              # Vite 构建与独立运行时内联插件配置
-├── 启动闪卡工坊.bat             # Windows 一键环境检测与启动脚本
+├── 启动闪卡工坊.bat             # Windows 一键启动器（发行包零依赖即开 / 源码自动装依赖）
+├── 启动闪卡工坊.command         # macOS 一键启动器（支持 Homebrew/nvm/Node/Python3）
+├── scripts/                    # 发行包免依赖本地静态服务脚本（Node.js / PowerShell）
 ├── LICENSE                     # MIT 开源协议
 ├── docs/                       # 实机预览截图
 ├── public/

@@ -808,14 +808,15 @@ export async function exportStandaloneHTML({
   stage.addEventListener('contextmenu', (e) => e.preventDefault());
   stage.onpointerdown = (e) => {
     if (recordAnim || activePid !== null) return;
-    if (e.button === 0) {
+    const isPanTrigger = e.button === 2 || e.button === 1 || (e.button === 0 && (e.shiftKey || e.altKey));
+    if (isPanTrigger) {
+      dragMode = 'pan';
+      stage.classList.add('panning');
+    } else if (e.button === 0) {
       dragMode = 'rotate';
       auto = false;
       syncAutoBtn();
       stage.classList.add('rotating');
-    } else if (e.button === 2) {
-      dragMode = 'pan';
-      stage.classList.add('panning');
     } else {
       return;
     }
@@ -848,7 +849,24 @@ export async function exportStandaloneHTML({
   stage.addEventListener('wheel', (e) => {
     e.preventDefault();
     if (recordAnim) return;
-    setZoom(zoom - e.deltaY * 0.0012);
+    const rawDelta = e.deltaMode === 1 ? e.deltaY * 24 : e.deltaY;
+    const zoomStep = e.ctrlKey ? 0.0085 : 0.0012;
+    setZoom(zoom - rawDelta * zoomStep);
+  }, { passive: false });
+  let gestureBaseZoom = null;
+  stage.addEventListener('gesturestart', (e) => {
+    e.preventDefault();
+    if (recordAnim) return;
+    gestureBaseZoom = zoom;
+  }, { passive: false });
+  stage.addEventListener('gesturechange', (e) => {
+    e.preventDefault();
+    if (recordAnim || gestureBaseZoom === null) return;
+    setZoom(gestureBaseZoom * (e.scale || 1));
+  }, { passive: false });
+  stage.addEventListener('gestureend', (e) => {
+    e.preventDefault();
+    gestureBaseZoom = null;
   }, { passive: false });
 
   const resetPose = () => {

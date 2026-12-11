@@ -1,3 +1,7 @@
-# Preserve Windows CRLF verbatim in Git index and GitHub Release source archives
+# Preserve Windows CRLF verbatim in Git index and archives
 *.bat -text
 *.cmd -text
+
+# Enforce Unix LF for macOS / Linux shell launchers
+*.command text eol=lf
+*.sh text eol=lf
