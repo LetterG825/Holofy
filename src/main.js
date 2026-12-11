@@ -1,5 +1,5 @@
 /**
- * 闪卡工坊 Holofy v2.2.0 — Application Entry Point.
+ * 闪卡工坊 Holofy v2.2.1 — Application Entry Point.
  */
 import { loadHoloPresetSources, loadLenticularPresetSources } from './canvas/demo-art.js';
 import { extractSmartCardPalette } from './canvas/smart-palette.js';

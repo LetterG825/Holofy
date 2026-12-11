@@ -1,4 +1,4 @@
-# 闪卡工坊 Holofy `v2.2.0`
+# 闪卡工坊 Holofy `v2.2.1`
 
 <p>
   <a href="https://github.com/LetterG825"><img src="https://img.shields.io/badge/by-Letter__G-c99738?style=flat&logo=github&logoColor=f5d487&labelColor=181c28" alt="by Letter_G" /></a>
